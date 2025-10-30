@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="EventFinder - Discover, create, and connect at events near you. Find concerts, festivals, meetups and more.">
+    <meta name="keywords" content="event finder, find events, local events, concerts, festivals, meetups, event app">
+    <meta name="author" content="123myway">
+    <title>EventFinder - Discover Events Near You</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎉</text></svg>">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        header {
+            text-align: center;
+            padding: 100px 20px 60px;
+        }
+        .logo {
+            font-size: 5em;
+            margin-bottom: 10px;
+            animation: bounce 2s infinite;
+        }
+        h1 {
+            font-size: 3.5em;
+            margin-bottom: 20px;
+            animation: fadeInDown 1s;
+        }
+        .tagline {
+            font-size: 1.8em;
+            margin-bottom: 40px;
+            opacity: 0.95;
+            animation: fadeInUp 1s;
+            line-height: 1.4;
+        }
+        .buttons {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .cta-button {
+            display: inline-block;
+            padding: 18px 50px;
+            background: white;
+            color: #667eea;
+            text-decoration: none;
+            border-radius: 50px;
+            font-weight: bold;
+            font-size: 1.3em;
+            transition: all 0.3s;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .cta-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+        }
+        .cta-button.secondary {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            backdrop-filter: blur(10px);
+        }
+        .features {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+            padding: 80px 20px;
+        }
+        .feature {
+            background: rgba(255,255,255,0.1);
+            padding: 40px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .feature:hover {
+            transform: translateY(-5px);
+            background: rgba(255,255,255,0.15);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+        }
+        .feature-icon {
+            font-size: 3em;
+            margin-bottom: 20px;
+        }
+        .feature h3 {
+            font-size: 1.6em;
+            margin-bottom: 15px;
+        }
+        .feature p {
+            line-height: 1.7;
+            opacity: 0.9;
+            font-size: 1.05em;
+        }
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+            padding: 60px 20px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 20px;
+            margin: 40px 0;
+        }
+        .stat {
+            text-align: center;
+            padding: 20px;
+        }
+        .stat-number {
+            font-size: 3em;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .stat-label {
+            font-size: 1.2em;
+            opacity: 0.8;
+        }
+        footer {
+            text-align: center;
+            padding: 60px 20px 40px;
+            background: rgba(0,0,0,0.2);
+            margin-top: 60px;
+        }
+        .footer-links {
+            margin-bottom: 30px;
+        }
+        footer a {
+            color: white;
+            text-decoration: none;
+            margin: 0 20px;
+            opacity: 0.8;
+            transition: opacity 0.3s;
+            font-size: 1.1em;
+        }
+        footer a:hover {
+            opacity: 1;
+            text-decoration: underline;
+        }
+        .social-links {
+            margin: 30px 0;
+        }
+        .social-links a {
+            font-size: 2em;
+            margin: 0 15px;
+        }
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        @keyframes bounce {
+            0%, 100% {
+                transform: translateY(0);
+            }
+            50% {
+                transform: translateY(-20px);
+            }
+        }
+        @media (max-width: 768px) {
+            h1 { font-size: 2.5em; }
+            .tagline { font-size: 1.4em; }
+            .logo { font-size: 3em; }
+            .cta-button { 
+                padding: 15px 35px;
+                font-size: 1.1em; 
+            }
+            .feature { padding: 30px 25px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="logo">🎉</div>
+            <h1>EventFinder</h1>
+            <p class="tagline">Discover, Create, and Connect at Events Near You</p>
+            <div class="buttons">
+                <a href="https://play.google.com/store/apps/details?id=com.carlitoswy.eventfinder" class="cta-button" target="_blank">
+                    📱 Download on Google Play
+                </a>
+                <a href="#features" class="cta-button secondary">
+                    ✨ Learn More
+                </a>
+            </div>
+        </header>
+
+        <div class="stats">
+            <div class="stat">
+                <div class="stat-number">🌍</div>
+                <div class="stat-label">3 Languages</div>
+            </div>
+            <div class="stat">
+                <div class="stat-number">💬</div>
+                <div class="stat-label">Real-time Chat</div>
+            </div>
+            <div class="stat">
+                <div class="stat-number">📱</div>
+                <div class="stat-label">Android App</div>
+            </div>
+        </div>
+
+        <div id="features" class="features">
+            <div class="feature">
+                <div class="feature-icon">🔍</div>
+                <h3>Discover Events</h3>
+                <p>Find concerts, festivals, conferences, meetups and more on an interactive map. Filter by category, date, and distance to discover events you'll love.</p>
+            </div>
+            <div class="feature">
+                <div class="feature-icon">📅</div>
+                <h3>Create Events</h3>
+                <p>Easy event creation with photos, location, and real-time attendance tracking. Promote your events to local audiences and grow your community.</p>
+            </div>
+            <div class="feature">
+                <div class="feature-icon">💬</div>
+                <h3>Event Chat</h3>
+                <p>Connect with attendees in real-time with smart channels, role badges, and instant messaging. Chat before, during, and after events.</p>
+            </div>
+            <div class="feature">
+                <div class="feature-icon">📢</div>
+                <h3>Share & Promote</h3>
+                <p>Share events on WhatsApp, Facebook, Instagram, and more. Create targeted advertising campaigns with detailed analytics and insights.</p>
+            </div>
+            <div class="feature">
+                <div class="feature-icon">🌍</div>
+                <h3>Multilingual</h3>
+                <p>Available in English, Spanish, and French. Automatic language detection and easy switching make EventFinder accessible to everyone.</p>
+            </div>
+            <div class="feature">
+                <div class="feature-icon">🎨</div>
+                <h3>Beautiful Design</h3>
+                <p>Modern Material Design 3 with dark mode support, smooth animations, and an intuitive interface that makes event discovery a joy.</p>
+            </div>
+        </div>
+
+        <div style="text-align: center; padding: 60px 20px;">
+            <h2 style="font-size: 2.5em; margin-bottom: 30px;">Ready to Discover Events?</h2>
+            <p style="font-size: 1.3em; margin-bottom: 40px; opacity: 0.9;">Download EventFinder now and never miss an event again!</p>
+            <a href="https://play.google.com/store/apps/details?id=com.carlitoswy.eventfinder" class="cta-button" target="_blank">
+                Get Started Free
+            </a>
+        </div>
+    </div>
+
+    <footer>
+        <div class="social-links">
+            <a href="mailto:support@geteventfinder.com" title="Email">📧</a>
+            <a href="https://instagram.com/eventfinder" title="Instagram" target="_blank">📷</a>
+            <a href="https://twitter.com/eventfinder" title="Twitter" target="_blank">🐦</a>
+        </div>
+        <div class="footer-links">
+            <a href="privacy.html">Privacy Policy</a>
+            <a href="mailto:support@geteventfinder.com">Contact</a>
+            <a href="https://123myway.com" target="_blank">By 123myway</a>
+        </div>
+        <p style="opacity: 0.6; margin-top: 30px;">&copy; 2024 EventFinder. All rights reserved.</p>
+    </footer>
+</body>
+</html>
