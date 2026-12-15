@@ -1,0 +1,30 @@
+---
+import { CATEGORIES, eventPath, formatDate, formatPlace, formatTime, type SiteEvent } from '../lib/events.ts';
+
+interface Props {
+  events: SiteEvent[];
+}
+const { events } = Astro.props;
+---
+
+<ul class="events">
+  {
+    events.map((e) => (
+      <li>
+        <article class="event-card">
+          {e.imageUrl ? (
+            <img src={e.imageUrl} alt="" width="640" height="360" loading="lazy" referrerpolicy="no-referrer" />
+          ) : (
+            <div class="noimg" />
+          )}
+          <div class="body">
+            <h3><a href={eventPath(e)}>{e.title}</a></h3>
+            <p class="when">{[formatDate(e), formatTime(e)].filter(Boolean).join(' · ')}</p>
+            <p>{formatPlace(e)}</p>
+            <p>{CATEGORIES[e.category]}</p>
+          </div>
+        </article>
+      </li>
+    ))
+  }
+</ul>

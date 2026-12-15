@@ -1,0 +1,90 @@
+---
+import Base from '../../layouts/Base.astro';
+import { PLAY_URL } from '../../lib/site.ts';
+---
+
+<Base title="Event - EventFinder" description="Event details on EventFinder." noindex>
+  <div class="wrap event">
+    <p class="crumbs"><a href="/">All events</a></p>
+    <p id="status" role="status">Loading event…</p>
+    <noscript><p>This page needs JavaScript to load the event.</p></noscript>
+    <article id="event" hidden>
+      <p class="notice" id="notice" hidden></p>
+      <h1 id="title"></h1>
+      <img class="photo" id="photo" alt="" referrerpolicy="no-referrer" hidden />
+      <dl class="facts" id="facts"></dl>
+      <p class="description" id="description"></p>
+      <div class="actions" id="actions"><a class="btn" href={PLAY_URL}>Get the app</a></div>
+    </article>
+  </div>
+</Base>
+
+<script>
+  import {
+    CATEGORIES, FIRESTORE_EVENTS, formatDate, formatPlace, formatPrice, formatTime, isPast, isValidId, mapUrl,
+    parseEvent, type SiteEvent,
+  } from '../../lib/events.ts';
+
+  // User text only ever goes through textContent and checked URLs.
+  const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+  function link(text: string, href: string, rel: string) {
+    const a = document.createElement('a');
+    a.className = 'btn outline';
+    a.textContent = text;
+    a.href = href;
+    a.rel = rel;
+    el('actions').append(a);
+  }
+
+  function render(e: SiteEvent) {
+    document.title = `${e.title} - EventFinder`;
+    el('title').textContent = e.title;
+    el('description').textContent = e.description;
+    const notice = e.cancelled ? 'This event has been cancelled.' : isPast(e, Date.now()) ? 'This event has ended.' : '';
+    el('notice').textContent = notice;
+    el('notice').hidden = !notice;
+    const facts: [string, string][] = [
+      ['Date', formatDate(e)],
+      ['Time', formatTime(e)],
+      ['Where', formatPlace(e)],
+      ['Category', CATEGORIES[e.category]],
+      ['Price', formatPrice(e)],
+    ];
+    for (const [name, value] of facts) {
+      if (!value) continue;
+      const dt = document.createElement('dt');
+      const dd = document.createElement('dd');
+      dt.textContent = name;
+      dd.textContent = value;
+      el('facts').append(dt, dd);
+    }
+    if (e.imageUrl) {
+      const photo = el<HTMLImageElement>('photo');
+      photo.src = e.imageUrl;
+      photo.hidden = false;
+    }
+    const map = mapUrl(e);
+    if (map) link('Open in Google Maps', map, 'noopener');
+    if (e.externalUrl) link('Event website', e.externalUrl, 'nofollow ugc noopener');
+    el('status').hidden = true;
+    el('event').hidden = false;
+  }
+
+  async function main() {
+    const notFound = 'We could not find this event. It may have been removed.';
+    const id = new URLSearchParams(location.search).get('id') ?? '';
+    if (!isValidId(id)) return void (el('status').textContent = notFound);
+    try {
+      const res = await fetch(`${FIRESTORE_EVENTS}/${id}`);
+      if (!res.ok && res.status !== 404) throw new Error(String(res.status));
+      const event = res.ok ? parseEvent(await res.json()) : null;
+      if (event) render(event);
+      else el('status').textContent = notFound;
+    } catch {
+      el('status').textContent = 'We could not load this event. Check your connection and try again.';
+    }
+  }
+
+  void main();
+</script>

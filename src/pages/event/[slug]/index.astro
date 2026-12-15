@@ -1,0 +1,55 @@
+---
+import Base from '../../../layouts/Base.astro';
+import {
+  CATEGORIES, eventJsonLd, eventPath, eventSlug, formatDate, formatPlace, formatPrice, formatTime,
+  isIndexable, isPast, mapUrl, type SiteEvent,
+} from '../../../lib/events.ts';
+import { BUILD_TIME, loadEvents } from '../../../lib/load-events.ts';
+import { findCity, PLAY_URL, SITE_URL } from '../../../lib/site.ts';
+
+export async function getStaticPaths() {
+  return (await loadEvents()).map((event) => ({ params: { slug: eventSlug(event) }, props: { event } }));
+}
+
+const { event: e } = Astro.props as { event: SiteEvent };
+const path = eventPath(e);
+const past = isPast(e, BUILD_TIME);
+const city = findCity(e.citySlug);
+const time = formatTime(e);
+const place = formatPlace(e);
+const price = formatPrice(e);
+const map = mapUrl(e);
+const summary = [formatDate(e), time, place].filter(Boolean).join(' · ');
+const text = e.description.replace(/\s+/g, ' ');
+const description = text ? `${summary}. ${text}`.slice(0, 160) : summary;
+---
+
+<Base
+  title={`${e.title} - EventFinder`}
+  description={description}
+  path={path}
+  noindex={!isIndexable(e, BUILD_TIME)}
+  image={e.imageUrl}
+  jsonLd={eventJsonLd(e, `${SITE_URL}${path}`)}
+>
+  <article class="wrap event">
+    <p class="crumbs">{city ? <a href={`/${city.slug}/`}>Events in {city.name}</a> : <a href="/">All events</a>}</p>
+    {e.cancelled && <p class="notice">This event has been cancelled.</p>}
+    {!e.cancelled && past && <p class="notice">This event has ended.</p>}
+    <h1>{e.title}</h1>
+    {e.imageUrl && <img class="photo" src={e.imageUrl} alt="" referrerpolicy="no-referrer" />}
+    <dl class="facts">
+      <dt>Date</dt><dd>{formatDate(e)}</dd>
+      {time && <><dt>Time</dt><dd>{time}</dd></>}
+      {place && <><dt>Where</dt><dd>{place}</dd></>}
+      <dt>Category</dt><dd>{CATEGORIES[e.category]}</dd>
+      {price && <><dt>Price</dt><dd>{price}</dd></>}
+    </dl>
+    {e.description && <p class="description">{e.description}</p>}
+    <div class="actions">
+      <a class="btn" href={PLAY_URL}>Get the app</a>
+      {map && <a class="btn outline" href={map} rel="noopener">Open in Google Maps</a>}
+      {e.externalUrl && <a class="btn outline" href={e.externalUrl} rel="nofollow ugc noopener">Event website</a>}
+    </div>
+  </article>
+</Base>

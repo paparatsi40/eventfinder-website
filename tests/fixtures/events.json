@@ -1,0 +1,267 @@
+{
+ "documents": [
+  {
+   "name": "p/d/documents/events/weekendxxxxxxxxxxxxx",
+   "fields": {
+    "citySlug": {
+     "stringValue": "el-centro"
+    },
+    "city": {
+     "stringValue": "El Centro"
+    },
+    "state": {
+     "stringValue": "CA"
+    },
+    "timezone": {
+     "stringValue": "America/Los_Angeles"
+    },
+    "venueName": {
+     "stringValue": "Bucklin Park"
+    },
+    "address": {
+     "stringValue": "800 S 8th St"
+    },
+    "category": {
+     "stringValue": "MUSIC"
+    },
+    "price": {
+     "doubleValue": 0
+    },
+    "status": {
+     "stringValue": "published"
+    },
+    "title": {
+     "stringValue": "Friday <b>Concert</b> & \"Friends\""
+    },
+    "description": {
+     "stringValue": "Line one\n<img src=x onerror=alert(1)></script><script>alert(2)</script>"
+    },
+    "startAt": {
+     "integerValue": "1797649200000"
+    },
+    "endAt": {
+     "integerValue": "1797660000000"
+    },
+    "externalUrl": {
+     "stringValue": "https://example.com/?a=1&b=2"
+    }
+   }
+  },
+  {
+   "name": "p/d/documents/events/laterxxxxxxxxxxxxxxx",
+   "fields": {
+    "citySlug": {
+     "stringValue": "el-centro"
+    },
+    "city": {
+     "stringValue": "El Centro"
+    },
+    "state": {
+     "stringValue": "CA"
+    },
+    "timezone": {
+     "stringValue": "America/Los_Angeles"
+    },
+    "venueName": {
+     "stringValue": "Bucklin Park"
+    },
+    "address": {
+     "stringValue": "800 S 8th St"
+    },
+    "category": {
+     "stringValue": "MUSIC"
+    },
+    "price": {
+     "doubleValue": 12.5
+    },
+    "status": {
+     "stringValue": "published"
+    },
+    "title": {
+     "stringValue": "New Year Market"
+    },
+    "startAt": {
+     "integerValue": "1799517600000"
+    }
+   }
+  },
+  {
+   "name": "p/d/documents/events/endedxxxxxxxxxxxxxxx",
+   "fields": {
+    "citySlug": {
+     "stringValue": "el-centro"
+    },
+    "city": {
+     "stringValue": "El Centro"
+    },
+    "state": {
+     "stringValue": "CA"
+    },
+    "timezone": {
+     "stringValue": "America/Los_Angeles"
+    },
+    "venueName": {
+     "stringValue": "Bucklin Park"
+    },
+    "address": {
+     "stringValue": "800 S 8th St"
+    },
+    "category": {
+     "stringValue": "MUSIC"
+    },
+    "price": {
+     "doubleValue": 0
+    },
+    "status": {
+     "stringValue": "published"
+    },
+    "title": {
+     "stringValue": "Old concert"
+    },
+    "startAt": {
+     "integerValue": "1793556000000"
+    }
+   }
+  },
+  {
+   "name": "p/d/documents/events/nocityxxxxxxxxxxxxxx",
+   "fields": {
+    "citySlug": {
+     "stringValue": ""
+    },
+    "city": {
+     "stringValue": ""
+    },
+    "state": {
+     "stringValue": "CA"
+    },
+    "timezone": {
+     "stringValue": "America/Los_Angeles"
+    },
+    "venueName": {
+     "stringValue": "Bucklin Park"
+    },
+    "address": {
+     "stringValue": "800 S 8th St"
+    },
+    "category": {
+     "stringValue": "MUSIC"
+    },
+    "price": {
+     "doubleValue": 0
+    },
+    "status": {
+     "stringValue": "published"
+    },
+    "title": {
+     "stringValue": "No city"
+    },
+    "startAt": {
+     "integerValue": "1799517600000"
+    }
+   }
+  },
+  {
+   "name": "p/d/documents/events/cancelledxxxxxxxxxxx",
+   "fields": {
+    "citySlug": {
+     "stringValue": "el-centro"
+    },
+    "city": {
+     "stringValue": "El Centro"
+    },
+    "state": {
+     "stringValue": "CA"
+    },
+    "timezone": {
+     "stringValue": "America/Los_Angeles"
+    },
+    "venueName": {
+     "stringValue": "Bucklin Park"
+    },
+    "address": {
+     "stringValue": "800 S 8th St"
+    },
+    "category": {
+     "stringValue": "MUSIC"
+    },
+    "price": {
+     "doubleValue": 0
+    },
+    "status": {
+     "stringValue": "cancelled"
+    },
+    "title": {
+     "stringValue": "Cancelled show"
+    },
+    "startAt": {
+     "integerValue": "1799604000000"
+    }
+   }
+  },
+  {
+   "name": "p/d/documents/events/draftxxxxxxxxxxxxxxx",
+   "fields": {
+    "citySlug": {
+     "stringValue": "el-centro"
+    },
+    "city": {
+     "stringValue": "El Centro"
+    },
+    "state": {
+     "stringValue": "CA"
+    },
+    "timezone": {
+     "stringValue": "America/Los_Angeles"
+    },
+    "venueName": {
+     "stringValue": "Bucklin Park"
+    },
+    "address": {
+     "stringValue": "800 S 8th St"
+    },
+    "category": {
+     "stringValue": "MUSIC"
+    },
+    "price": {
+     "doubleValue": 0
+    },
+    "status": {
+     "stringValue": "draft"
+    },
+    "title": {
+     "stringValue": "Draft"
+    },
+    "startAt": {
+     "integerValue": "1799604000000"
+    }
+   }
+  },
+  {
+   "name": "p/d/documents/events/legacyxxxxxxxxxxxxxx",
+   "fields": {
+    "title": {
+     "stringValue": "Legacy"
+    },
+    "date": {
+     "integerValue": "1797724800000"
+    },
+    "time": {
+     "stringValue": ""
+    },
+    "location": {
+     "stringValue": "San Diego"
+    },
+    "latitude": {
+     "doubleValue": 0
+    },
+    "longitude": {
+     "doubleValue": 0
+    },
+    "category": {
+     "stringValue": "weird"
+    }
+   }
+  }
+ ]
+}

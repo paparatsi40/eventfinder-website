@@ -1,0 +1,54 @@
+---
+import EventList from '../../components/EventList.astro';
+import PostPrompt from '../../components/PostPrompt.astro';
+import Base from '../../layouts/Base.astro';
+import { isThisWeekend, isUpcoming } from '../../lib/events.ts';
+import { BUILD_TIME, loadEvents } from '../../lib/load-events.ts';
+import { CITIES, type City } from '../../lib/site.ts';
+
+export function getStaticPaths() {
+  return CITIES.map((city) => ({ params: { citySlug: city.slug }, props: { city } }));
+}
+
+const { city } = Astro.props as { city: City };
+const upcoming = (await loadEvents()).filter((e) => e.citySlug === city.slug && isUpcoming(e, BUILD_TIME));
+const weekend = upcoming.filter((e) => isThisWeekend(e, BUILD_TIME, city.timezone));
+const later = upcoming.filter((e) => !weekend.includes(e));
+---
+
+<Base
+  title={`Events in ${city.name}, ${city.state} - EventFinder`}
+  description={`Upcoming events in ${city.name}, California: what is on this weekend and in the coming weeks.`}
+  path={`/${city.slug}/`}
+  noindex={upcoming.length === 0}
+>
+  <div class="hero">
+    <div class="wrap">
+      <p class="crumbs"><a href="/">All cities</a></p>
+      <h1>Events in {city.name}, {city.state}</h1>
+    </div>
+  </div>
+  <div class="wrap">
+    {upcoming.length === 0 && <PostPrompt place={city.name} />}
+    {
+      weekend.length > 0 && (
+        <section>
+          <h2>This weekend</h2>
+          <EventList events={weekend} />
+        </section>
+      )
+    }
+    {
+      later.length > 0 && (
+        <section>
+          <h2>Coming up</h2>
+          <EventList events={later} />
+        </section>
+      )
+    }
+    <h2>Nearby cities</h2>
+    <ul class="cities">
+      {CITIES.filter((c) => c !== city).map((c) => <li><a href={`/${c.slug}/`}>{c.name}</a></li>)}
+    </ul>
+  </div>
+</Base>

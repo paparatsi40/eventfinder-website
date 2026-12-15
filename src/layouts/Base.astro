@@ -1,0 +1,65 @@
+---
+import '../styles/global.css';
+import { jsonForScript } from '../lib/events.ts';
+import { PLAY_URL, SITE_NAME, SITE_URL, SUPPORT_EMAIL } from '../lib/site.ts';
+
+interface Props {
+  title: string;
+  description: string;
+  /** Path of the canonical URL. Left out on pages that have none (404, /e/). */
+  path?: string;
+  noindex?: boolean;
+  image?: string | null;
+  jsonLd?: Record<string, unknown> | null;
+}
+
+const { title, description, path, noindex = false, image, jsonLd } = Astro.props;
+const canonical = path ? new URL(path, SITE_URL).href : null;
+const ogImage = image ?? `${SITE_URL}/og.png`;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
+    {canonical && <link rel="canonical" href={canonical} />}
+    <meta property="og:site_name" content={SITE_NAME} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    {canonical && <meta property="og:url" content={canonical} />}
+    <meta property="og:image" content={ogImage} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#5a6fd8" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {jsonLd && <script is:inline type="application/ld+json" set:html={jsonForScript(jsonLd)} />}
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="/"><span aria-hidden="true">🎉</span> {SITE_NAME}</a>
+        <div class="actions">
+          <a class="btn ghost" href="/post-your-event/">Post your event</a>
+          <a class="btn light" href={PLAY_URL}>Get the app</a>
+        </div>
+      </div>
+    </header>
+    <main id="main"><slot /></main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <nav aria-label="Footer">
+          <a href="/privacy">Privacy Policy</a>
+          <a href="/terms">Terms of Service</a>
+          <a href="/delete-account">Delete account</a>
+          <a href={`mailto:${SUPPORT_EMAIL}`}>Contact</a>
+        </nav>
+        <p>© {new Date().getUTCFullYear()} EventFinder. All rights reserved.</p>
+      </div>
+    </footer>
+  </body>
+</html>

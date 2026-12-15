@@ -1,0 +1,41 @@
+---
+import EventList from '../components/EventList.astro';
+import PostPrompt from '../components/PostPrompt.astro';
+import Base from '../layouts/Base.astro';
+import { isUpcoming } from '../lib/events.ts';
+import { BUILD_TIME, loadEvents } from '../lib/load-events.ts';
+import { CITIES } from '../lib/site.ts';
+
+const upcoming = (await loadEvents()).filter((e) => isUpcoming(e, BUILD_TIME));
+const count = (slug: string) => upcoming.filter((e) => e.citySlug === slug).length;
+const label = (n: number) => (n === 0 ? 'No events yet' : n === 1 ? '1 event' : `${n} events`);
+---
+
+<Base
+  title="EventFinder - Events in Imperial Valley, California"
+  description="Find concerts, festivals, markets and meetups in El Centro, Imperial, Calexico, Brawley, Holtville and Seeley."
+  path="/"
+>
+  <div class="hero">
+    <div class="wrap">
+      <h1>Find events near you in Imperial Valley</h1>
+      <p>Concerts, festivals, markets and meetups, from Calexico to Brawley.</p>
+    </div>
+  </div>
+  <div class="wrap">
+    <h2>Browse by city</h2>
+    <ul class="cities">
+      {CITIES.map((c) => <li><a href={`/${c.slug}/`}>{c.name}<span>{label(count(c.slug))}</span></a></li>)}
+    </ul>
+    {
+      upcoming.length > 0 ? (
+        <section>
+          <h2>Upcoming events</h2>
+          <EventList events={upcoming.slice(0, 24)} />
+        </section>
+      ) : (
+        <PostPrompt />
+      )
+    }
+  </div>
+</Base>

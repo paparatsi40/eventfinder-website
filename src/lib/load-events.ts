@@ -1,0 +1,52 @@
+// Build-time loader. Reads the public events collection over REST, without keys.
+import { readFile } from 'node:fs/promises';
+import { byStart, FIRESTORE_EVENTS, parseEvent, type FirestoreDocument, type SiteEvent } from './events.ts';
+
+interface Page {
+  documents?: FirestoreDocument[];
+  nextPageToken?: string;
+}
+
+async function getPage(url: string): Promise<Page> {
+  let failure: unknown;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 2 ** attempt * 1000));
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+      if (res.ok) return (await res.json()) as Page;
+      failure = new Error(`Firestore answered ${res.status}`);
+      if (res.status < 500 && res.status !== 429) break;
+    } catch (error) {
+      failure = error;
+    }
+  }
+  // Fail the build: the site already online is better than one without events.
+  throw new Error('Could not read events from Firestore', { cause: failure });
+}
+
+async function load(): Promise<SiteEvent[]> {
+  const docs: FirestoreDocument[] = [];
+  const fixture = process.env.EVENTS_FIXTURE;
+  if (fixture) {
+    docs.push(...((JSON.parse(await readFile(fixture, 'utf8')) as Page).documents ?? []));
+  } else {
+    let token: string | undefined;
+    do {
+      const url = new URL(FIRESTORE_EVENTS);
+      url.searchParams.set('pageSize', '300');
+      if (token) url.searchParams.set('pageToken', token);
+      const page = await getPage(url.href);
+      docs.push(...(page.documents ?? []));
+      token = page.nextPageToken;
+    } while (token);
+  }
+  const events = docs.map(parseEvent).filter((e): e is SiteEvent => e !== null);
+  console.log(`[events] ${docs.length} documents read, ${events.length} usable`);
+  return events.sort(byStart);
+}
+
+let cache: Promise<SiteEvent[]> | undefined;
+export const loadEvents = (): Promise<SiteEvent[]> => (cache ??= load());
+
+/** One clock for the whole build, so every page agrees on what is past. */
+export const BUILD_TIME = process.env.BUILD_TIME ? Date.parse(process.env.BUILD_TIME) : Date.now();

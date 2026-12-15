@@ -1,0 +1,20 @@
+---
+import Base from '../../layouts/Base.astro';
+import { PLAY_URL } from '../../lib/site.ts';
+---
+
+<Base
+  title="Post your event - EventFinder"
+  description="Posting events from the web is coming soon. You can already post from the EventFinder app."
+  path="/post-your-event/"
+  noindex
+>
+  <div class="wrap event">
+    <h1>Posting from the web is coming soon</h1>
+    <p>Until then, you can create your event for free in the EventFinder app for Android.</p>
+    <div class="actions">
+      <a class="btn" href={PLAY_URL}>Get the app</a>
+      <a class="btn outline" href="/">Browse events</a>
+    </div>
+  </div>
+</Base>
