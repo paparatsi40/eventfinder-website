@@ -2,7 +2,7 @@
 import EventList from '../../components/EventList.astro';
 import PostPrompt from '../../components/PostPrompt.astro';
 import Base from '../../layouts/Base.astro';
-import { isThisWeekend, isUpcoming } from '../../lib/events.ts';
+import { isIndexable, isThisWeekend, isUpcoming } from '../../lib/events.ts';
 import { BUILD_TIME, loadEvents } from '../../lib/load-events.ts';
 import { CITIES, type City } from '../../lib/site.ts';
 
@@ -20,7 +20,7 @@ const later = upcoming.filter((e) => !weekend.includes(e));
   title={`Events in ${city.name}, ${city.state} - EventFinder`}
   description={`Upcoming events in ${city.name}, California: what is on this weekend and in the coming weeks.`}
   path={`/${city.slug}/`}
-  noindex={upcoming.length === 0}
+  noindex={!upcoming.some((e) => isIndexable(e, BUILD_TIME))}
 >
   <div class="hero">
     <div class="wrap">

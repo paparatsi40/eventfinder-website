@@ -1,0 +1,83 @@
+---
+import AuthGate from '../../components/AuthGate.astro';
+import Base from '../../layouts/Base.astro';
+---
+
+<Base title="My events - EventFinder" description="Edit, cancel or delete the events you posted." noindex>
+  <div class="wrap event">
+    <h1>My events</h1>
+    <AuthGate reason="You need your account to manage your events.">
+      <p><a class="btn" href="/post-your-event/">Post an event</a></p>
+      <p id="message" role="status">Loading your events…</p>
+      <ul class="manage" id="list"></ul>
+      <p class="hint">The public pages are updated within an hour.</p>
+    </AuthGate>
+  </div>
+</Base>
+
+<script>
+  import { withUser } from '../../lib/auth-gate.ts';
+  import { cancelEvent, deleteEvent, listEventsOf, type OwnedEvent } from '../../lib/backend.ts';
+  import { formatDate, formatPlace, formatTime, isPast, startsAt } from '../../lib/events.ts';
+  import { el, messageFor, node } from '../../lib/ui.ts';
+
+  const say = (text: string) => (el('message').textContent = text);
+
+  function stateOf(e: OwnedEvent): string {
+    if (e.status === 'hidden') return 'Hidden by EventFinder';
+    if (e.status === 'cancelled') return 'Cancelled';
+    return isPast(e, Date.now()) ? 'Ended' : 'Published';
+  }
+
+  withUser(async (user) => {
+    async function load() {
+      const events = await listEventsOf(user.uid);
+      events.sort((a, b) => (startsAt(b) ?? 0) - (startsAt(a) ?? 0));
+      el('list').replaceChildren(...events.map(item));
+      say(events.length === 0 ? 'You have not posted any events yet.' : '');
+    }
+
+    function action(text: string, question: string, done: string, run: () => Promise<unknown>) {
+      const button = node('button', text, { type: 'button', className: 'link' });
+      button.addEventListener('click', async () => {
+        if (!confirm(question)) return;
+        button.disabled = true;
+        try {
+          await run();
+          await load();
+          say(done);
+        } catch (error) {
+          say(messageFor(error));
+          button.disabled = false;
+        }
+      });
+      return button;
+    }
+
+    function item(e: OwnedEvent) {
+      const links = node('div', '', { className: 'links' });
+      if (e.status !== 'hidden') links.append(node('a', 'View', { href: `/e/?id=${e.id}` }));
+      links.append(node('a', 'Edit', { href: `/post-your-event/?edit=${e.id}` }));
+      if (stateOf(e) === 'Published') {
+        links.append(
+          action('Cancel event', `Cancel "${e.title}"? This cannot be undone.`, 'Event cancelled.', () => cancelEvent(e.id)),
+        );
+      }
+      links.append(action('Delete', `Delete "${e.title}"? This cannot be undone.`, 'Event deleted.', () => deleteEvent(e.id)));
+      const li = node('li');
+      li.append(
+        node('strong', e.title),
+        node('p', [formatDate(e), formatTime(e), formatPlace(e)].filter(Boolean).join(' · ')),
+        node('p', stateOf(e), { className: 'tag' }),
+        links,
+      );
+      return li;
+    }
+
+    try {
+      await load();
+    } catch (error) {
+      say(messageFor(error));
+    }
+  });
+</script>

@@ -1,0 +1,118 @@
+// Reads the CSV of curated events. No DOM and no Firebase here.
+import { validateEvent, type EventInput } from './event-input.ts';
+import { safeUrl, type SiteEvent } from './events.ts';
+
+export const CSV_HEADERS = [
+  'title', 'description', 'category', 'date', 'start_time', 'end_time', 'city', 'venue', 'address', 'price',
+  'image_url', 'external_url',
+] as const;
+
+const MAX_ROWS = 200;
+
+/** RFC 4180: quoted fields may hold commas, quotes and line breaks. */
+export function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let quoted = false;
+  const src = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+  const endField = () => {
+    row.push(field);
+    field = '';
+  };
+  const endRow = () => {
+    endField();
+    if (row.some((x) => x.trim())) rows.push(row);
+    row = [];
+  };
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (quoted) {
+      if (ch !== '"') field += ch;
+      else if (src[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else quoted = false;
+    } else if (ch === '"' && field === '') quoted = true;
+    else if (ch === ',') endField();
+    else if (ch === '\n') endRow();
+    else field += ch;
+  }
+  if (quoted) throw new Error('A quoted field is never closed.');
+  endRow();
+  return rows;
+}
+
+/** 2026-12-20, or 12/20/2026 as Excel rewrites it. */
+function csvDate(value: string): string {
+  const us = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  return us ? `${us[3]}-${us[1].padStart(2, '0')}-${us[2].padStart(2, '0')}` : value;
+}
+
+/** 19:00, 7:00 PM or 19:00:00. */
+function csvTime(value: string): string {
+  const m = value.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]m)?$/i);
+  if (!m) return value;
+  let hour = Number(m[1]);
+  if (m[3]) {
+    if (hour < 1 || hour > 12) return value;
+    hour = (hour % 12) + (m[3].toLowerCase() === 'pm' ? 12 : 0);
+  }
+  return `${String(hour).padStart(2, '0')}:${m[2]}`;
+}
+
+export interface ImportRow {
+  /** Position of the event in the file; the header is row 1. */
+  line: number;
+  title: string;
+  errors: string[];
+  duplicate: boolean;
+  value: EventInput | null;
+  imageUrl: string;
+  externalUrl: string | null;
+}
+
+const duplicateKey = (title: string, startAt: number | null, citySlug: string | null) =>
+  `${title.trim().toLowerCase()}|${startAt}|${citySlug}`;
+
+/** Throws when the file as a whole is unusable; row problems go in each row. */
+export function readImport(text: string, existing: SiteEvent[], now: number): ImportRow[] {
+  const [header, ...rows] = parseCsv(text);
+  if (!header) throw new Error('The file is empty.');
+  const names = header.map((h) => h.trim().toLowerCase());
+  const missing = CSV_HEADERS.filter((h) => !names.includes(h));
+  if (missing.length > 0) throw new Error(`Missing columns: ${missing.join(', ')}.`);
+  if (rows.length === 0) throw new Error('The file has no events.');
+  if (rows.length > MAX_ROWS) throw new Error(`Import at most ${MAX_ROWS} events at a time.`);
+
+  const seen = new Set(existing.map((e) => duplicateKey(e.title, e.startAt, e.citySlug)));
+  return rows.map((cells, i) => {
+    const get = (name: (typeof CSV_HEADERS)[number]) => (cells[names.indexOf(name)] ?? '').trim();
+    const { errors, value } = validateEvent(
+      {
+        title: get('title'),
+        description: get('description'),
+        category: get('category').toUpperCase(),
+        date: csvDate(get('date')),
+        startTime: csvTime(get('start_time')),
+        endTime: csvTime(get('end_time')),
+        citySlug: get('city').toLowerCase().replace(/\s+/g, '-'),
+        venueName: get('venue'),
+        address: get('address'),
+        price: get('price'),
+      },
+      now,
+    );
+    if (cells.length > header.length) errors.push('Too many columns: put quotes around text that has commas.');
+    const imageUrl = get('image_url') ? safeUrl(get('image_url'), true) : '';
+    if (imageUrl === null) errors.push('image_url must start with https://.');
+    const externalUrl = get('external_url') ? safeUrl(get('external_url')) : null;
+    if (get('external_url') && (externalUrl === null || externalUrl.length > 2048)) {
+      errors.push('external_url must be a web address.');
+    }
+    const key = value && duplicateKey(value.title, value.startAt, value.citySlug);
+    const duplicate = key !== null && seen.has(key);
+    if (key !== null) seen.add(key);
+    return { line: i + 2, title: get('title'), errors, duplicate, value, imageUrl: imageUrl ?? '', externalUrl };
+  });
+}

@@ -12,7 +12,7 @@ const required = [
   'index.html', '404.html', 'CNAME', 'robots.txt', 'sitemap.xml', 'og.png',
   // GitHub Pages serves name.html at both /name and /name.html.
   'privacy.html', 'terms.html', 'delete-account.html',
-  'e/index.html', 'post-your-event/index.html',
+  'e/index.html', 'post-your-event/index.html', 'my-events/index.html', 'admin/index.html', 'events-template.csv',
   ...cities.map((c) => `${c}/index.html`),
 ];
 for (const f of required) if (!existsSync(join(dist, f))) problems.push(`missing ${f}`);
@@ -40,6 +40,11 @@ for (const f of files) {
     try { JSON.parse(json); } catch { problems.push(`${path}: invalid JSON-LD`); }
   }
 }
+
+for (const p of ['/404', '/e/', '/my-events/', '/admin/'])
+  if (!hidden.includes(p)) problems.push(`${p}: must be noindex`);
+for (const f of readdirSync(join(dist, '_astro')))
+  if (f.endsWith('.js') && read(`_astro/${f}`).includes('demo-eventfinder')) problems.push(`${f}: built for the emulators`);
 
 const listed = [...read('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1].replace(SITE, ''));
 for (const p of indexable) if (!listed.includes(p)) problems.push(`${p}: indexable but not in the sitemap`);

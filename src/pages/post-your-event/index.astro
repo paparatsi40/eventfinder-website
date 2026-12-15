@@ -1,20 +1,168 @@
 ---
+import AuthGate from '../../components/AuthGate.astro';
 import Base from '../../layouts/Base.astro';
-import { PLAY_URL } from '../../lib/site.ts';
+import { LIMITS } from '../../lib/event-input.ts';
+import { CATEGORIES } from '../../lib/events.ts';
+import { CITIES } from '../../lib/site.ts';
 ---
 
 <Base
   title="Post your event - EventFinder"
-  description="Posting events from the web is coming soon. You can already post from the EventFinder app."
+  description="Post your event for free in El Centro, Imperial, Calexico, Brawley, Holtville or Seeley."
   path="/post-your-event/"
-  noindex
 >
   <div class="wrap event">
-    <h1>Posting from the web is coming soon</h1>
-    <p>Until then, you can create your event for free in the EventFinder app for Android.</p>
-    <div class="actions">
-      <a class="btn" href={PLAY_URL}>Get the app</a>
-      <a class="btn outline" href="/">Browse events</a>
-    </div>
+    <h1 id="page-title">Post your event</h1>
+    <p id="page-intro">It is free, and it also appears in the EventFinder app.</p>
+    <AuthGate reason="You need an account to post an event.">
+      <p><a href="/my-events/">My events</a></p>
+      <p class="error" id="load-error" role="alert" hidden></p>
+      <form id="event-form" class="form" novalidate>
+        <label>Title <input name="title" maxlength={LIMITS.title} required /></label>
+        <label>
+          Description <span class="hint">Optional</span>
+          <textarea name="description" rows="6" maxlength={LIMITS.description}></textarea>
+        </label>
+        <label>
+          Category
+          <select name="category" required>
+            <option value="">Choose one</option>
+            {Object.entries(CATEGORIES).map(([id, name]) => <option value={id}>{name}</option>)}
+          </select>
+        </label>
+        <div class="row">
+          <label>Date <input type="date" name="date" required /></label>
+          <label>Start time <input type="time" name="startTime" required /></label>
+          <label>End time <span class="hint">Optional</span> <input type="time" name="endTime" /></label>
+        </div>
+        <p class="hint">Pacific Time. An end time before the start means the next day.</p>
+        <label>
+          City
+          <select name="citySlug" required>
+            <option value="">Choose one</option>
+            {CITIES.map((c) => <option value={c.slug}>{c.name}</option>)}
+          </select>
+        </label>
+        <label>Venue <input name="venueName" maxlength={LIMITS.venueName} placeholder="Community Center" required /></label>
+        <label>Street address <input name="address" maxlength={LIMITS.address} placeholder="123 Main St" required /></label>
+        <p class="hint">The address is public and is sent to OpenStreetMap to place the event on the map.</p>
+        <fieldset>
+          <legend>Price</legend>
+          <label class="inline"><input type="radio" name="cost" value="free" checked /> Free</label>
+          <label class="inline"><input type="radio" name="cost" value="paid" /> Paid</label>
+          <label id="price-field" hidden>Price in US dollars <input name="price" inputmode="decimal" placeholder="12.50" /></label>
+        </fieldset>
+        <label>Image <span class="hint">Optional</span> <input type="file" name="image" accept="image/*" /></label>
+        <label class="inline" id="keep-image" hidden>
+          <input type="checkbox" name="removeImage" /> Remove the current image
+        </label>
+        {/* Trap for bots: people never see it. */}
+        <div class="trap" aria-hidden="true">
+          <label>Company fax <input name="company_fax" tabindex="-1" autocomplete="off" /></label>
+        </div>
+        <ul class="error" id="form-errors" role="alert" hidden></ul>
+        <div class="actions"><button class="btn" id="submit">Publish event</button></div>
+      </form>
+    </AuthGate>
   </div>
 </Base>
+
+<script>
+  import type { User } from 'firebase/auth';
+  import { withUser } from '../../lib/auth-gate.ts';
+  import { createEvent, getEvent, updateEvent, uploadImage, type OwnedEvent } from '../../lib/backend.ts';
+  import { toLocal, toRaw, validateEvent } from '../../lib/event-input.ts';
+  import { isValidId } from '../../lib/events.ts';
+  import { compressImage } from '../../lib/image.ts';
+  import { DEFAULT_TIMEZONE } from '../../lib/site.ts';
+  import { el, messageFor, node } from '../../lib/ui.ts';
+
+  const form = el<HTMLFormElement>('event-form');
+  const submit = el<HTMLButtonElement>('submit');
+  const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+  const isPaid = () => new FormData(form).get('cost') === 'paid';
+  const showPrice = () => (el('price-field').hidden = !isPaid());
+
+  function showErrors(errors: string[]) {
+    el('form-errors').replaceChildren(...errors.map((e) => node('li', e)));
+    el('form-errors').hidden = errors.length === 0;
+    if (errors.length > 0) el('form-errors').scrollIntoView({ block: 'center' });
+  }
+
+  async function loadForEdit(id: string, user: User): Promise<OwnedEvent> {
+    const event = isValidId(id) ? await getEvent(id) : null;
+    if (!event || event.organizerId !== user.uid) throw new Error('We could not find this event among yours.');
+    const raw = toRaw(event);
+    for (const [name, value] of Object.entries(raw)) field(name).value = value;
+    form.querySelector<HTMLInputElement>(`[name=cost][value=${raw.price ? 'paid' : 'free'}]`)!.checked = true;
+    showPrice();
+    el('keep-image').hidden = !event.imageUrl;
+    return event;
+  }
+
+  withUser(async (user) => {
+    const editId = new URLSearchParams(location.search).get('edit');
+    let editing: OwnedEvent | null = null;
+    if (editId !== null) {
+      form.hidden = true;
+      document.title = 'Edit event - EventFinder';
+      el('page-title').textContent = 'Edit event';
+      el('page-intro').hidden = true;
+      submit.textContent = 'Save changes';
+      try {
+        editing = await loadForEdit(editId, user);
+      } catch (error) {
+        el('load-error').textContent = messageFor(error);
+        el('load-error').hidden = false;
+        return;
+      }
+      form.hidden = false;
+    } else {
+      field('date').min = toLocal(Date.now(), DEFAULT_TIMEZONE).date;
+    }
+    form.addEventListener('change', showPrice);
+
+    // Kept between attempts, so that a retry does not upload the picture twice.
+    let uploaded: { file: File; url: string } | null = null;
+    const imageUrl = async () => {
+      const file = field('image').files?.[0];
+      if (!file) return editing?.imageUrl && !field('removeImage').checked ? editing.imageUrl : '';
+      if (uploaded?.file !== file) uploaded = { file, url: await uploadImage(await compressImage(file)) };
+      return uploaded.url;
+    };
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      const get = (name: string) => field(name).value;
+      const { errors, value } = validateEvent(
+        {
+          title: get('title'), description: get('description'), category: get('category'), date: get('date'),
+          startTime: get('startTime'), endTime: get('endTime'), citySlug: get('citySlug'),
+          venueName: get('venueName'), address: get('address'), price: isPaid() ? get('price') : '',
+        },
+        Date.now(),
+        { allowPast: editing !== null },
+      );
+      if (isPaid() && (!get('price').trim() || value?.price === 0)) errors.push('Enter the price, or choose Free.');
+      if (get('company_fax')) errors.push('We could not publish this event. Reload the page and try again.');
+      showErrors(errors);
+      if (!value || errors.length > 0) return;
+
+      const label = submit.textContent;
+      submit.disabled = true;
+      submit.textContent = 'Saving…';
+      try {
+        const image = await imageUrl();
+        let id = editing?.id;
+        if (editing) await updateEvent(editing, value, image);
+        else id = await createEvent(user.uid, value, image);
+        location.assign(`/e/?id=${id}&saved=${editing ? 'edit' : 'new'}`);
+      } catch (error) {
+        showErrors([messageFor(error)]);
+        submit.disabled = false;
+        submit.textContent = label;
+      }
+    });
+  });
+</script>

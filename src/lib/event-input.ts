@@ -1,0 +1,168 @@
+// Validation and Firestore shape of an event typed in the form or imported from CSV.
+// No DOM and no Firebase here.
+import { CATEGORIES, type SiteEvent } from './events.ts';
+import { DEFAULT_TIMEZONE, findCity } from './site.ts';
+
+/** The same limits as firestore.rules. */
+export const LIMITS = { title: 200, description: 5000, venueName: 200, address: 200 } as const;
+
+const DAY = 86_400_000;
+const MAX_PRICE = 100_000;
+
+export interface RawEvent {
+  title: string;
+  description: string;
+  category: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** HH:MM, 24 hours */
+  startTime: string;
+  /** HH:MM or empty. Not later than the start means the next day. */
+  endTime: string;
+  citySlug: string;
+  venueName: string;
+  address: string;
+  /** Empty means free. */
+  price: string;
+}
+
+export interface EventInput extends Omit<RawEvent, 'price' | 'endTime'> {
+  startAt: number;
+  endAt: number | null;
+  price: number;
+}
+
+/** Local date and time in a time zone. */
+export function toLocal(ms: number, timeZone: string): { date: string; time: string } {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+    }).formatToParts(ms).map((x) => [x.type, x.value]),
+  );
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+}
+
+/** UTC midnight of a calendar day, or null when the day does not exist. */
+function dayUtc(date: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const ms = Date.parse(`${date}T00:00:00Z`);
+  return Number.isFinite(ms) && new Date(ms).toISOString().startsWith(date) ? ms : null;
+}
+
+/** The instant of a local time, or null when it does not exist (spring clock change). */
+export function zonedToUtc(date: string, time: string, timeZone: string): number | null {
+  const day = dayUtc(date);
+  if (day === null || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
+  const wanted = Date.parse(`${date}T${time}:00Z`);
+  let guess = wanted;
+  for (let i = 0; i < 2; i++) {
+    const local = toLocal(guess, timeZone);
+    guess += wanted - Date.parse(`${local.date}T${local.time}:00Z`);
+  }
+  const check = toLocal(guess, timeZone);
+  return check.date === date && check.time === time ? guess : null;
+}
+
+export function validateEvent(
+  raw: RawEvent,
+  now: number,
+  { allowPast = false } = {},
+): { errors: string[]; value: EventInput | null } {
+  const errors: string[] = [];
+  const text = (name: keyof typeof LIMITS, label: string, required: boolean) => {
+    const value = raw[name].trim();
+    if (required && !value) errors.push(`${label} is required.`);
+    if (value.length > LIMITS[name]) errors.push(`${label} is longer than ${LIMITS[name]} characters.`);
+    return value;
+  };
+  const title = text('title', 'Title', true);
+  const description = text('description', 'Description', false);
+  const venueName = text('venueName', 'Venue', true);
+  const address = text('address', 'Address', true);
+  if (!Object.hasOwn(CATEGORIES, raw.category)) errors.push('Choose a category from the list.');
+  if (!findCity(raw.citySlug)) errors.push('Choose a city from the list.');
+
+  const startAt = zonedToUtc(raw.date, raw.startTime, DEFAULT_TIMEZONE);
+  if (startAt === null) errors.push('Enter a valid date and start time.');
+  else if (!allowPast && startAt <= now) errors.push('The event must start in the future.');
+  else if (startAt > now + 730 * DAY) errors.push('The event must start within the next two years.');
+
+  let endAt: number | null = null;
+  if (startAt !== null && raw.endTime) {
+    const day = dayUtc(raw.date)!;
+    const endDate = raw.endTime > raw.startTime ? raw.date : new Date(day + DAY).toISOString().slice(0, 10);
+    endAt = zonedToUtc(endDate, raw.endTime, DEFAULT_TIMEZONE);
+    if (endAt === null) errors.push('Enter a valid end time.');
+  }
+
+  const priceText = raw.price.trim().replace(/^\$/, '');
+  const price = priceText === '' ? 0 : Number(priceText);
+  if (!/^(\d+(\.\d{1,2})?)?$/.test(priceText) || price > MAX_PRICE) errors.push('Enter a valid price, such as 12.50.');
+
+  if (errors.length > 0 || startAt === null) return { errors, value: null };
+  const { date, startTime, category, citySlug } = raw;
+  return {
+    errors,
+    value: { title, description, category, date, startTime, citySlug, venueName, address, startAt, endAt, price },
+  };
+}
+
+/**
+ * The fields of an event that its content decides: the canonical schema plus
+ * the fields the Android app reads (date, time, location, latitude, longitude).
+ * The caller adds geoPoint, the image and the ownership fields.
+ */
+export function eventFields(e: EventInput, coords: { lat: number; lng: number }): Record<string, unknown> {
+  const city = findCity(e.citySlug)!;
+  return {
+    title: e.title,
+    description: e.description,
+    category: e.category,
+    price: e.price,
+    startAt: e.startAt,
+    endAt: e.endAt,
+    timezone: DEFAULT_TIMEZONE,
+    city: city.name,
+    citySlug: city.slug,
+    state: city.state,
+    country: 'US',
+    venueName: e.venueName,
+    address: e.address,
+    date: dayUtc(e.date),
+    time: e.startTime,
+    location: `${e.venueName}, ${e.address}, ${city.name}, ${city.state}`,
+    latitude: coords.lat,
+    longitude: coords.lng,
+  };
+}
+
+/** Fields that only a new event gets. curatedUrl: undefined makes a user event. */
+export const newEventFields = (organizerId: string, now: number, curatedUrl?: string | null) => ({
+  organizerId,
+  createdAt: now,
+  status: 'published',
+  reviewed: false,
+  source: curatedUrl === undefined ? 'user' : 'curated',
+  externalUrl: curatedUrl ?? null,
+  attendeeCount: 0,
+  views: 0,
+  shares: 0,
+  clicks: 0,
+});
+
+/** Form values for an existing event, including old ones that lack the new fields. */
+export function toRaw(e: SiteEvent): RawEvent {
+  const start = e.startAt !== null ? toLocal(e.startAt, DEFAULT_TIMEZONE) : null;
+  return {
+    title: e.title,
+    description: e.description,
+    category: e.category,
+    date: start?.date ?? (e.legacyDate !== null ? new Date(e.legacyDate).toISOString().slice(0, 10) : ''),
+    startTime: start?.time ?? (/^\d{2}:\d{2}$/.test(e.legacyTime) ? e.legacyTime : ''),
+    endTime: e.endAt !== null ? toLocal(e.endAt, DEFAULT_TIMEZONE).time : '',
+    citySlug: e.citySlug ?? '',
+    venueName: e.venueName,
+    address: e.address || (e.venueName ? '' : e.legacyLocation),
+    price: e.price ? String(e.price) : '',
+  };
+}

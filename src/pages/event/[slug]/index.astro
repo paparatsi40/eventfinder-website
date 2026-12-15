@@ -34,8 +34,8 @@ const description = text ? `${summary}. ${text}`.slice(0, 160) : summary;
 >
   <article class="wrap event">
     <p class="crumbs">{city ? <a href={`/${city.slug}/`}>Events in {city.name}</a> : <a href="/">All events</a>}</p>
-    {e.cancelled && <p class="notice">This event has been cancelled.</p>}
-    {!e.cancelled && past && <p class="notice">This event has ended.</p>}
+    {e.status === 'cancelled' && <p class="notice">This event has been cancelled.</p>}
+    {e.status !== 'cancelled' && past && <p class="notice">This event has ended.</p>}
     <h1>{e.title}</h1>
     {e.imageUrl && <img class="photo" src={e.imageUrl} alt="" referrerpolicy="no-referrer" />}
     <dl class="facts">

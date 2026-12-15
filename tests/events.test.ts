@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   eventJsonLd, eventSlug, formatDate, formatPlace, formatTime, isIndexable, isoWithOffset, isPast,
-  isThisWeekend, isUpcoming, jsonForScript, parseEvent, type FirestoreDocument, type SiteEvent,
+  isThisWeekend, isUpcoming, isVisible, jsonForScript, parseEvent, type FirestoreDocument, type SiteEvent,
 } from '../src/lib/events.ts';
 
 const s = (stringValue: string) => ({ stringValue });
@@ -19,7 +19,7 @@ const parse = (fields: FirestoreDocument['fields']): SiteEvent => {
 
 const NOW = Date.parse('2026-12-15T20:00:00Z'); // Tuesday noon in California
 const START = Date.parse('2026-12-19T03:00:00Z'); // Friday 18, 7 PM in California
-const full = { startAt: i(START), citySlug: s('el-centro'), venueName: s('Hall'), timezone: s('America/Los_Angeles') };
+const full = { startAt: i(START), citySlug: s('el-centro'), venueName: s('Hall'), timezone: s('America/Los_Angeles'), source: s('curated') };
 
 test('old document: UTC day, no time, 0,0 ignored, unknown category', () => {
   const e = parse({
@@ -68,8 +68,20 @@ test('past, cancelled and incomplete events are not indexable', () => {
   assert.equal(isPast(parse({}), NOW), true);
 });
 
-test('drafts and unusable documents are dropped', () => {
-  assert.equal(parseEvent(doc({ status: s('draft') })), null);
+test('only curated or reviewed events are indexable', () => {
+  const user = { ...full, source: s('user') };
+  assert.equal(isIndexable(parse(user), NOW), false);
+  assert.equal(isUpcoming(parse(user), NOW), true);
+  assert.equal(isIndexable(parse({ ...user, reviewed: { booleanValue: true } }), NOW), true);
+  assert.equal(isIndexable(parse({ ...user, reviewed: s('true') }), NOW), false);
+  assert.equal(isIndexable(parse({ ...full, status: s('hidden') }), NOW), false);
+});
+
+test('hidden, unknown and unusable documents are not shown', () => {
+  assert.equal(isVisible(parse({})), true);
+  assert.equal(isVisible(parse({ status: s('cancelled') })), true);
+  for (const status of ['hidden', 'draft', '']) assert.equal(isVisible(parse({ status: s(status) })), false);
+  assert.equal(isVisible(parse({ status: { nullValue: null } })), false);
   assert.equal(parseEvent(doc({ title: s('  ') })), null);
   assert.equal(parseEvent(doc({}, 'a b')), null);
 });

@@ -1,6 +1,6 @@
 // Build-time loader. Reads the public events collection over REST, without keys.
 import { readFile } from 'node:fs/promises';
-import { byStart, FIRESTORE_EVENTS, parseEvent, type FirestoreDocument, type SiteEvent } from './events.ts';
+import { byStart, FIRESTORE_EVENTS, isVisible, parseEvent, type FirestoreDocument, type SiteEvent } from './events.ts';
 
 interface Page {
   documents?: FirestoreDocument[];
@@ -40,8 +40,8 @@ async function load(): Promise<SiteEvent[]> {
       token = page.nextPageToken;
     } while (token);
   }
-  const events = docs.map(parseEvent).filter((e): e is SiteEvent => e !== null);
-  console.log(`[events] ${docs.length} documents read, ${events.length} usable`);
+  const events = docs.map(parseEvent).filter((e): e is SiteEvent => e !== null && isVisible(e));
+  console.log(`[events] ${docs.length} documents read, ${events.length} shown`);
   return events.sort(byStart);
 }
 

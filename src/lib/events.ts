@@ -1,6 +1,6 @@
 // Event model shared by the build and by the browser page /e/.
 // No DOM and no Node APIs here.
-import { DEFAULT_TIMEZONE, findCity } from './site.ts';
+import { CITIES, DEFAULT_TIMEZONE, findCity } from './site.ts';
 
 export const FIRESTORE_EVENTS =
   'https://firestore.googleapis.com/v1/projects/eventfinder-1e921/databases/(default)/documents/events';
@@ -22,6 +22,8 @@ export const CATEGORIES: Record<string, string> = {
   NETWORKING: 'Networking',
   OTHER: 'Other',
 };
+
+export type EventStatus = 'published' | 'hidden' | 'cancelled';
 
 export interface SiteEvent {
   id: string;
@@ -48,7 +50,11 @@ export interface SiteEvent {
   price: number | null;
   imageUrl: string | null;
   externalUrl: string | null;
-  cancelled: boolean;
+  status: EventStatus;
+  /** Added by an admin. */
+  curated: boolean;
+  /** Checked by an admin. */
+  reviewed: boolean;
 }
 
 export interface FirestoreDocument {
@@ -60,21 +66,19 @@ type FirestoreValue = Record<string, unknown>;
 
 export const isValidId = (id: string): boolean => /^[A-Za-z0-9_-]{1,128}$/.test(id);
 
-function str(v: FirestoreValue | undefined): string {
-  return typeof v?.stringValue === 'string' ? v.stringValue.trim() : '';
+/** REST value to the plain value the web SDK would return. */
+function decode(v: FirestoreValue): unknown {
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('timestampValue' in v) return Date.parse(String(v.timestampValue));
+  return v.stringValue ?? v.doubleValue ?? v.booleanValue ?? v.geoPointValue ?? null;
 }
 
-function num(v: FirestoreValue | undefined): number | null {
-  if (!v) return null;
-  const raw = v.integerValue ?? v.doubleValue;
-  if (raw === undefined || raw === null) return null;
-  const n = Number(raw);
-  return Number.isFinite(n) ? n : null;
-}
+const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
-/** Accepts ms since epoch or a Firestore timestamp. Rejects values Date cannot represent. */
-function instant(v: FirestoreValue | undefined): number | null {
-  const n = typeof v?.timestampValue === 'string' ? Date.parse(v.timestampValue) : num(v);
+/** Ms since epoch, or an SDK Timestamp. Rejects values Date cannot represent. */
+function instant(v: unknown): number | null {
+  const n = num((v as { toMillis?: () => number } | null)?.toMillis?.() ?? v);
   return n !== null && n > 0 && n < 8.64e15 ? n : null;
 }
 
@@ -99,10 +103,10 @@ function validTimezone(tz: string): boolean {
   }
 }
 
-function coordinates(fields: Record<string, FirestoreValue>): SiteEvent['coords'] {
-  const geo = fields.geoPoint?.geoPointValue as { latitude?: number; longitude?: number } | undefined;
+function coordinates(fields: Record<string, unknown>): SiteEvent['coords'] {
+  const geo = fields.geoPoint as { latitude?: number; longitude?: number } | null | undefined;
   const pairs = [
-    geo ? [geo.latitude ?? 0, geo.longitude ?? 0] : null,
+    geo ? [num(geo.latitude ?? 0), num(geo.longitude ?? 0)] : null,
     [num(fields.latitude), num(fields.longitude)],
   ];
   for (const pair of pairs) {
@@ -114,20 +118,16 @@ function coordinates(fields: Record<string, FirestoreValue>): SiteEvent['coords'
   return null;
 }
 
-/**
- * Returns null for documents that must not be shown: no usable id or title, or
- * a status other than published/active/cancelled. A missing status means an old
- * document, which counts as published.
- */
-export function parseEvent(doc: FirestoreDocument): SiteEvent | null {
-  const id = doc.name.split('/').pop() ?? '';
-  const f = doc.fields ?? {};
+/** A missing status means published, as in the Firestore rules. Anything unknown stays hidden. */
+function parseStatus(value: unknown): EventStatus {
+  if (value === undefined || value === 'published') return 'published';
+  return value === 'cancelled' ? 'cancelled' : 'hidden';
+}
+
+/** Null when the document has no usable id or title. Check isVisible before showing it. */
+export function parseEventData(id: string, f: Record<string, unknown>): SiteEvent | null {
   const title = str(f.title);
   if (!isValidId(id) || !title) return null;
-
-  const status = str(f.status).toLowerCase();
-  const cancelled = status === 'cancelled' || status === 'canceled';
-  if (status && !cancelled && status !== 'published' && status !== 'active') return null;
 
   const city = findCity(str(f.citySlug));
   const tz = str(f.timezone);
@@ -157,9 +157,17 @@ export function parseEvent(doc: FirestoreDocument): SiteEvent | null {
     price: price !== null && price >= 0 ? price : null,
     imageUrl: safeUrl(str(f.imageUrl), true),
     externalUrl: safeUrl(str(f.externalUrl)),
-    cancelled,
+    status: parseStatus(f.status),
+    curated: f.source === 'curated',
+    reviewed: f.reviewed === true,
   };
 }
+
+export const parseEvent = (doc: FirestoreDocument): SiteEvent | null =>
+  parseEventData(
+    doc.name.split('/').pop() ?? '',
+    Object.fromEntries(Object.entries(doc.fields ?? {}).map(([k, v]) => [k, decode(v)])),
+  );
 
 export function slugify(text: string): string {
   const slug = text
@@ -184,10 +192,13 @@ export function isPast(e: SiteEvent, now: number): boolean {
   return e.legacyDate === null || e.legacyDate + LEGACY_DAY_OVER < now;
 }
 
-export const isUpcoming = (e: SiteEvent, now: number): boolean => !e.cancelled && !isPast(e, now);
+export const isVisible = (e: SiteEvent): boolean => e.status !== 'hidden';
 
+export const isUpcoming = (e: SiteEvent, now: number): boolean => e.status === 'published' && !isPast(e, now);
+
+/** Only events that an admin added or checked reach search engines. */
 export const isIndexable = (e: SiteEvent, now: number): boolean =>
-  e.startAt !== null && e.citySlug !== null && isUpcoming(e, now);
+  e.startAt !== null && e.citySlug !== null && isUpcoming(e, now) && (e.curated || e.reviewed);
 
 export const byStart = (a: SiteEvent, b: SiteEvent): number =>
   (startsAt(a) ?? Infinity) - (startsAt(b) ?? Infinity);
@@ -262,7 +273,7 @@ export function eventJsonLd(e: SiteEvent, pageUrl: string): Record<string, unkno
     name: e.title,
     startDate: isoWithOffset(e.startAt, e.timezone),
     ...(e.endAt !== null && { endDate: isoWithOffset(e.endAt, e.timezone) }),
-    eventStatus: `https://schema.org/${e.cancelled ? 'EventCancelled' : 'EventScheduled'}`,
+    eventStatus: `https://schema.org/${e.status === 'cancelled' ? 'EventCancelled' : 'EventScheduled'}`,
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
     url: pageUrl,
     ...(e.description && { description: e.description }),
@@ -277,7 +288,8 @@ export function eventJsonLd(e: SiteEvent, pageUrl: string): Record<string, unkno
         ...(e.state && { addressRegion: e.state }),
         ...(e.country && { addressCountry: e.country }),
       },
-      ...(e.coords && {
+      // The city center stands in for an address that could not be located.
+      ...(e.coords && !CITIES.some((c) => c.lat === e.coords?.lat && c.lng === e.coords.lng) && {
         geo: { '@type': 'GeoCoordinates', latitude: e.coords.lat, longitude: e.coords.lng },
       }),
     },

@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { eventPath, isIndexable, isUpcoming } from '../lib/events.ts';
+import { eventPath, isIndexable } from '../lib/events.ts';
 import { BUILD_TIME, loadEvents } from '../lib/load-events.ts';
 import { CITIES, SITE_URL } from '../lib/site.ts';
 
@@ -8,10 +8,11 @@ export const GET: APIRoute = async () => {
   const events = await loadEvents();
   const paths = [
     '/',
-    ...CITIES.filter((c) => events.some((e) => e.citySlug === c.slug && isUpcoming(e, BUILD_TIME))).map(
+    ...CITIES.filter((c) => events.some((e) => e.citySlug === c.slug && isIndexable(e, BUILD_TIME))).map(
       (c) => `/${c.slug}/`,
     ),
     ...events.filter((e) => isIndexable(e, BUILD_TIME)).map(eventPath),
+    '/post-your-event/',
     '/privacy',
     '/terms',
     '/delete-account',
