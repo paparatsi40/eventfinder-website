@@ -6,17 +6,18 @@ import { STATES } from './places.ts';
 /**
  * Zones that show the same time. Near a border the table may
  * give the one of the other country, and some are too new for the browsers of some people.
- * A test compares them with the current rules: Alberta and British Columbia left in 2026.
+ * A test compares them with the current rules. British Columbia, Alberta, the Northwest
+ * Territories and Manitoba stopped changing their clocks in 2026, so they are in no group.
  */
 export const SAME_CLOCK: readonly (readonly string[])[] = [
   ['America/Los_Angeles', 'America/Tijuana'],
-  ['America/Denver', 'America/Boise', 'America/Ciudad_Juarez', 'America/Inuvik', 'America/Cambridge_Bay'],
+  ['America/Denver', 'America/Boise', 'America/Ciudad_Juarez', 'America/Cambridge_Bay'],
   [
     'America/Phoenix', 'America/Hermosillo', 'America/Mazatlan', 'America/Creston', 'America/Whitehorse', 'America/Dawson',
     'America/Dawson_Creek', 'America/Fort_Nelson',
   ],
   [
-    'America/Chicago', 'America/Winnipeg', 'America/Matamoros', 'America/Ojinaga', 'America/Rankin_Inlet', 'America/Resolute',
+    'America/Chicago', 'America/Matamoros', 'America/Ojinaga', 'America/Rankin_Inlet', 'America/Resolute',
     'America/Menominee', 'America/Indiana/Knox', 'America/Indiana/Tell_City', 'America/North_Dakota/Beulah',
     'America/North_Dakota/Center', 'America/North_Dakota/New_Salem',
   ],

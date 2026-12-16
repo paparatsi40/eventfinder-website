@@ -53,7 +53,7 @@ const DATA = {
     language: 'en', region: 'province-territory', postal: 'postal', box: [41.6, -141.1, 83.2, -52.5],
     zones: [
       'America/Toronto', 'America/Winnipeg', 'America/Regina', 'America/Edmonton', 'America/Vancouver', 'America/Whitehorse',
-      'America/Inuvik', 'America/Halifax', 'America/St_Johns',
+      'America/Inuvik', 'America/Cambridge_Bay', 'America/Rankin_Inlet', 'America/Atikokan', 'America/Halifax', 'America/St_Johns',
     ],
     codes: codes(
       'AB:Alberta|BC:British Columbia|MB:Manitoba|NB:New Brunswick|NL:Newfoundland and Labrador|NS:Nova Scotia|' +
