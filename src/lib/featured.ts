@@ -2,7 +2,7 @@
 // the mark away: when that moment passes, they are like the rest.
 import { pageLang, t } from '../i18n/index.ts';
 import { localeOf } from './countries.ts';
-import { endsAt, isUpcoming, isVisible, type SiteEvent } from './events.ts';
+import { endsAt, isUpcoming, isVisible, startsAt, type SiteEvent } from './events.ts';
 import { ACTIVATION_HOURS, FEATURED_CURRENCY, FEATURED_MAX_DAYS, FEATURED_PRICE, SALES_LINK } from './featured-config.ts';
 import { node } from './ui.ts';
 
@@ -10,6 +10,7 @@ import { node } from './ui.ts';
 export const TOP = 2;
 
 const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 
 export const isFeatured = (e: Pick<SiteEvent, 'featuredUntil' | 'status'>, now: number): boolean =>
   e.status === 'published' && (e.featuredUntil ?? 0) > now;
@@ -21,7 +22,7 @@ export function lift<T>(list: T[], now: number, untilOf: (item: T) => number | n
 }
 
 /** When the place of an event would end if it started now. */
-export const featuredLimit = (e: SiteEvent, now: number): number => Math.min(endsAt(e) ?? 0, now + FEATURED_MAX_DAYS * 24 * HOUR);
+export const featuredLimit = (e: SiteEvent, now: number): number => Math.min(endsAt(e) ?? 0, now + FEATURED_MAX_DAYS * DAY);
 
 /** "Jan 9, 2027, 4:00 PM", where the event is. */
 export const momentText = (ms: number, e: Pick<SiteEvent, 'country' | 'timezone'>, lang = pageLang()): string =>
@@ -33,14 +34,18 @@ export function priceText(lang = pageLang()): string {
   return lang === 'es' ? `${price} ${FEATURED_CURRENCY}` : price;
 }
 
+/** When its place goes on sale: earlier, it could be over before the event. */
+export const onSaleFrom = (e: SiteEvent): number => startsAt(e)! - FEATURED_MAX_DAYS * DAY;
+
 /** Why an event cannot be bought a place, or null when it can. */
-export function whyNot(e: SiteEvent, now: number): 'hidden' | 'cancelled' | 'past' | 'already' | 'soon' | null {
+export function whyNot(e: SiteEvent, now: number): 'hidden' | 'cancelled' | 'past' | 'already' | 'early' | 'soon' | null {
   if (!isVisible(e)) return 'hidden';
   if (e.status === 'cancelled') return 'cancelled';
   if (!isUpcoming(e, now)) return 'past';
   if (isFeatured(e, now)) return 'already';
+  if (now < onSaleFrom(e)) return 'early';
   // It could be over before somebody activates it.
-  return endsAt(e)! < now + ACTIVATION_HOURS * HOUR ? 'soon' : null;
+  return endsAt(e)! <= now + ACTIVATION_HOURS * HOUR ? 'soon' : null;
 }
 
 /**

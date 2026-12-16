@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../src/i18n/all.ts';
 import { eventJsonLd, isIndexable, isValidId, parseEventData } from '../src/lib/events.ts';
-import { featuredLimit, isFeatured, lift, momentText, priceText, TOP, whyNot } from '../src/lib/featured.ts';
+import { featuredLimit, isFeatured, lift, momentText, onSaleFrom, priceText, TOP, whyNot } from '../src/lib/featured.ts';
 import { toFeed } from '../src/lib/feed.ts';
 
 const HOUR = 3_600_000;
@@ -42,14 +42,25 @@ test('until the event ends, and seven days at most', () => {
 });
 
 test('which events can be bought a place', () => {
-  assert.equal(whyNot(event(), now), null);
+  const at = (start: number, end: number, more = {}) => event({ startAt: now + start, endAt: now + end, ...more });
+  const inside = at(5 * DAY, 5 * DAY + HOUR);
+  assert.equal(whyNot(inside, now), null);
   assert.equal(whyNot(event({ status: 'hidden' }), now), 'hidden');
   assert.equal(whyNot(event({ status: 'cancelled' }), now), 'cancelled');
   assert.equal(whyNot(event({ startAt: now - DAY, endAt: now - DAY + HOUR }), now), 'past');
   assert.equal(whyNot(event({ featuredUntil: now + DAY }), now), 'already');
   assert.equal(whyNot(event({ startAt: now + 5 * HOUR, endAt: now + 7 * HOUR }), now), 'soon');
   // The place of before is over: it can have another.
-  assert.equal(whyNot(event({ featuredUntil: now - DAY }), now), null);
+  assert.equal(whyNot(event({ startAt: now + 5 * DAY, endAt: now + 5 * DAY + HOUR, featuredUntil: now - DAY }), now), null);
+  // From seven days before it starts.
+  assert.equal(whyNot(event(), now), 'early');
+  assert.equal(onSaleFrom(event()), now + 13 * DAY);
+  assert.equal(whyNot(at(7 * DAY, 7 * DAY + HOUR), now), null);
+  assert.equal(whyNot(at(7 * DAY + 1, 7 * DAY + HOUR), now), 'early');
+  // Until a day before it ends, also when it has started.
+  assert.equal(whyNot(at(20 * HOUR, 24 * HOUR), now), 'soon');
+  assert.equal(whyNot(at(20 * HOUR, 24 * HOUR + 1), now), null);
+  assert.equal(whyNot(at(-DAY, 3 * DAY), now), null);
 });
 
 test('it does not change what search engines get', () => {

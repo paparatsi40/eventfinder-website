@@ -23,6 +23,7 @@ const tr = textsOf(lang);
   <h2>{tr('feature.rules')}</h2>
   <ul>
     <li>{tr('feature.price', { price: priceText(lang) })}</li>
+    <li>{tr('feature.window', { days: FEATURED_MAX_DAYS, hours: ACTIVATION_HOURS })}</li>
     <li>{tr('feature.duration', { days: FEATURED_MAX_DAYS })}</li>
     <li>{tr('feature.manual', { hours: ACTIVATION_HOURS })}</li>
     <li>{tr('feature.refunds')}</li>

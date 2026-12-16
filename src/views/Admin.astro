@@ -90,7 +90,7 @@ const tr = textsOf(lang);
   import { withUser } from '../lib/auth-gate.ts';
   import {
     createEvent, deleteEvent, deleteOldReports, deleteReport, featureEvent, isAdmin, listActivations, listAllEvents, listReports, moderate,
-    movePin, resolveReport, unfeatureEvent, type Activation, type OwnedEvent, type Report,
+    movePin, reopenReport, resolveReport, unfeatureEvent, type Activation, type OwnedEvent, type Report,
   } from '../lib/backend.ts';
   import { duplicateKey, readImport, type ImportRow } from '../lib/csv-import.ts';
   import { COUNTRIES, countryName, isCountry } from '../lib/countries.ts';
@@ -173,9 +173,9 @@ const tr = textsOf(lang);
     if (event && event.status !== 'hidden') links.append(node('a', t('admin.viewEvent'), { href: livePath(event.id), target: '_blank' }));
     if (event) links.append(hideButton(event));
     links.append(
-      r.resolvedAt
-        ? action(t('admin.deleteReport'), () => deleteReport(r.id), t('admin.sureDeleteReport'))
-        : action(t('admin.resolve'), () => resolveReport(r.id)),
+      ...(r.resolved
+        ? [action(t('admin.reopen'), () => reopenReport(r.id)), action(t('admin.deleteReport'), () => deleteReport(r.id), t('admin.sureDeleteReport'))]
+        : [action(t('admin.resolve'), () => resolveReport(r.id))]),
     );
     const date = new Intl.DateTimeFormat(pageLang(), { dateStyle: 'medium', timeStyle: 'short' });
     const facts = [

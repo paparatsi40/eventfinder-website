@@ -4,7 +4,7 @@ import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth } from 'firebase/auth';
 import {
   addDoc, collection, connectFirestoreEmulator, deleteDoc, doc, GeoPoint, getDoc, getDocs, getFirestore, query,
-  serverTimestamp, Timestamp, updateDoc, where, writeBatch, type Query,
+  deleteField, serverTimestamp, Timestamp, updateDoc, where, writeBatch, type Query,
 } from 'firebase/firestore/lite';
 import { eventFields, newEventFields, REVIEWED_FIELDS, type EventInput } from './event-input.ts';
 import { parseEventData, type SiteEvent } from './events.ts';
@@ -143,7 +143,8 @@ export interface Report {
   reason: Reason;
   comment: string;
   at: number;
-  /** Zero while it is open. */
+  resolved: boolean;
+  /** Zero while it is open, and in those resolved before the date was kept. */
   resolvedAt: number;
 }
 
@@ -161,13 +162,15 @@ export async function listReports(status: 'open' | 'resolved'): Promise<Report[]
       const reason = REASONS.find((r) => r === data.reason) ?? 'other';
       return {
         id: d.id, eventId: String(data.eventId), reason, comment: String(data.comment),
-        at: data.createdAt?.toMillis?.() ?? 0, resolvedAt: data.resolvedAt?.toMillis?.() ?? 0,
+        at: data.createdAt?.toMillis?.() ?? 0,
+        resolved: status === 'resolved', resolvedAt: data.resolvedAt?.toMillis?.() ?? 0,
       };
     })
     .sort((a, b) => b.at - a.at);
 }
 
 export const resolveReport = (id: string) => updateDoc(doc(reports, id), { status: 'resolved', resolvedAt: serverTimestamp() });
+export const reopenReport = (id: string) => updateDoc(doc(reports, id), { status: 'open', resolvedAt: deleteField() });
 export const deleteReport = (id: string) => deleteDoc(doc(reports, id));
 
 /** Only resolved reports have "resolvedAt", so this reads nothing but what it deletes. Only for admins. */

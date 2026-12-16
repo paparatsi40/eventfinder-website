@@ -7,7 +7,7 @@ const PAYMENT_LINK: string = '';
 /** What the pages say. What is charged is decided in the Payment Link: both must be the same. */
 export const FEATURED_PRICE = 5;
 export const FEATURED_CURRENCY = 'USD';
-/** From the activation, and never beyond the end of the event. */
+/** From the activation, and never beyond the end of the event. Also how long before the event it goes on sale. */
 export const FEATURED_MAX_DAYS = 7;
 /** How long somebody who paid may have to wait, at most. */
 export const ACTIVATION_HOURS = 24;

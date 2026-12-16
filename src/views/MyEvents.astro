@@ -36,7 +36,7 @@ const to = (path: string) => localPath(path, lang);
   import { withUser } from '../lib/auth-gate.ts';
   import { cancelEvent, deleteEvent, listEventsOf, type OwnedEvent } from '../lib/backend.ts';
   import { formatDate, formatPlace, formatTime, isPast, livePath, startsAt } from '../lib/events.ts';
-  import { momentText, priceText, whyNot } from '../lib/featured.ts';
+  import { momentText, onSaleFrom, priceText, whyNot } from '../lib/featured.ts';
   import { SALES_LINK } from '../lib/featured-config.ts';
   import { el, messageFor, node } from '../lib/ui.ts';
 
@@ -87,12 +87,16 @@ const to = (path: string) => localPath(path, lang);
         );
       }
       links.append(action(t('account.delete'), t('account.sureDelete', { title: e.title }), t('account.nowDeleted'), () => deleteEvent(e.id)));
+      const place = SALES_LINK ? whyNot(e, Date.now()) : null;
+      const about =
+        place === 'already' ? t('feature.until', { date: momentText(e.featuredUntil!, e) })
+        : place === 'early' ? t('feature.early', { date: momentText(onSaleFrom(e), e) }) : '';
       const li = node('li');
       li.append(
         node('strong', e.title),
         node('p', [formatDate(e), formatTime(e), formatPlace(e)].filter(Boolean).join(' · ')),
         node('p', stateOf(e), { className: 'tag' }),
-        ...(SALES_LINK && whyNot(e, Date.now()) === 'already' ? [node('p', t('feature.until', { date: momentText(e.featuredUntil!, e) }))] : []),
+        ...(about ? [node('p', about)] : []),
         links,
       );
       return li;
