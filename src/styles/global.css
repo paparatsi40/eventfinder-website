@@ -159,6 +159,7 @@ ul.error { padding-left: 1.25rem; }
 .manage li { background: var(--white); border: var(--border); border-radius: var(--radius); padding: 1rem 1.125rem; }
 .manage strong { font-weight: 800; font-size: 1.125rem; }
 .manage p { margin: .25rem 0; }
+.manage .reported { width: fit-content; padding: .125rem .625rem; border: var(--border); border-radius: var(--pill); background: var(--yellow); font-size: .875rem; font-weight: 700; }
 .manage .tag { color: var(--muted); font-size: .875rem; }
 .manage .links { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.25rem; }
 .manage .links a { font-weight: 700; padding-block: .375rem; }

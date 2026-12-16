@@ -1,5 +1,6 @@
 ---
 import { localPath, textsOf, type Lang } from '../i18n/index.ts';
+import Report from '../components/Report.astro';
 import Base from '../layouts/Base.astro';
 import { PLAY_URL } from '../lib/site.ts';
 
@@ -16,7 +17,7 @@ const to = (path: string) => localPath(path, lang);
   title={tr('page.eventTitle')}
   description={tr('page.eventDescription')}
   livePath="/e/"
-  texts={['type', 'site']}
+  texts={['type', 'site', 'report']}
   noindex
 >
   <div class="wrap event">
@@ -39,6 +40,7 @@ const to = (path: string) => localPath(path, lang);
         <p class="hint" id="approximate" hidden>{tr('page.approximate')}</p>
         <div class="map small" id="place-map"></div>
       </section>
+      <Report lang={lang} />
     </article>
   </div>
 </Base>
@@ -71,6 +73,7 @@ const to = (path: string) => localPath(path, lang);
 
   function render(e: SiteEvent) {
     document.title = `${e.title} - EventFinder`;
+    el('report').dataset.event = e.id;
     el('title').textContent = e.title;
     el('description').textContent = e.description;
     const notice = e.status === 'cancelled' ? t('site.cancelled') : isPast(e, Date.now()) ? t('site.ended') : '';

@@ -1,5 +1,6 @@
 ---
 import { localPath, textsOf, type Lang } from '../i18n/index.ts';
+import Report from '../components/Report.astro';
 import Base from '../layouts/Base.astro';
 import { upcomingCities } from '../lib/cities.ts';
 import {
@@ -34,7 +35,7 @@ const description = text ? `${summary}. ${text}`.slice(0, 160) : summary;
   title={`${e.title} - EventFinder`}
   description={description}
   path={path}
-  texts={e.coords ? ['site'] : []}
+  texts={e.coords ? ['site', 'report'] : ['report']}
   noindex={!isIndexable(e, BUILD_TIME)}
   image={e.imageUrl}
   jsonLd={eventJsonLd(e, SITE_URL + to(path))}
@@ -87,6 +88,7 @@ const description = text ? `${summary}. ${text}`.slice(0, 160) : summary;
         ></div>
       </section>
     )}
+    <Report lang={lang} event={e.id} />
   </article>
 </Base>
 

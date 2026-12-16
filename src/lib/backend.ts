@@ -4,7 +4,7 @@ import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth } from 'firebase/auth';
 import {
   addDoc, collection, connectFirestoreEmulator, deleteDoc, doc, GeoPoint, getDoc, getDocs, getFirestore, query,
-  updateDoc, where, type Query,
+  serverTimestamp, updateDoc, where, type Query,
 } from 'firebase/firestore/lite';
 import { eventFields, newEventFields, REVIEWED_FIELDS, type EventInput } from './event-input.ts';
 import { parseEventData, type SiteEvent } from './events.ts';
@@ -12,6 +12,7 @@ import { firebaseConfig } from './firebase-config.ts';
 import type { Coords, Location } from './geocode.ts';
 import { forgetLive } from './live.ts';
 import { keepPicture } from './pictures.ts';
+import { REASONS, type Reason } from './reports.ts';
 
 // Set only for local tests; Vite drops the branch from the real build.
 const EMULATORS = import.meta.env.PUBLIC_USE_EMULATORS === '1';
@@ -101,6 +102,38 @@ export async function deleteEvent(id: string) {
   await deleteDoc(doc(events, id));
   forgetLive();
 }
+
+const reports = collection(db, 'reports');
+
+export interface Report {
+  id: string;
+  eventId: string;
+  reason: Reason;
+  comment: string;
+  at: number;
+  /** Only when whoever sent it had a session. */
+  uid: string;
+}
+
+export async function sendReport(eventId: string, reason: Reason, comment: string) {
+  await auth.authStateReady();
+  const uid = auth.currentUser?.uid;
+  await addDoc(reports, { eventId, reason, comment, status: 'open', createdAt: serverTimestamp(), ...(uid && { uid }) });
+}
+
+/** The newest first. Only for admins. */
+export async function openReports(): Promise<Report[]> {
+  const found = await getDocs(query(reports, where('status', '==', 'open')));
+  return found.docs
+    .map((d) => {
+      const data = d.data();
+      const reason = REASONS.find((r) => r === data.reason) ?? 'other';
+      return { id: d.id, eventId: String(data.eventId), reason, comment: String(data.comment), at: data.createdAt?.toMillis?.() ?? 0, uid: String(data.uid ?? '') };
+    })
+    .sort((a, b) => b.at - a.at);
+}
+
+export const resolveReport = (id: string) => updateDoc(doc(reports, id), { status: 'resolved' });
 
 /** Uploads a JPEG under a random name, which is all the Storage rules accept. */
 export async function uploadImage(image: Blob): Promise<string> {

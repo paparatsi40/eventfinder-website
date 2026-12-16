@@ -1,0 +1,84 @@
+---
+// "Report this event", at the foot of its page. Set data-event before the form is used.
+import { textsOf, type Lang } from '../i18n/index.ts';
+import { MAX_COMMENT, REASONS } from '../lib/reports.ts';
+
+interface Props {
+  lang: Lang;
+  event?: string;
+}
+const { lang, event } = Astro.props;
+const tr = textsOf(lang);
+---
+
+<details class="report" id="report" data-event={event}>
+  <summary>{tr('page.report')}</summary>
+  <form class="form" id="report-form">
+    <label>
+      {tr('page.reportReason')}
+      <select name="reason" required>
+        <option value="">{tr('page.reportChoose')}</option>
+        {REASONS.map((r) => <option value={r}>{tr(`reason.${r}`)}</option>)}
+      </select>
+    </label>
+    <label>
+      {tr('page.reportComment')} <span class="hint">{tr('page.optional')}</span>
+      <textarea name="comment" rows="3" maxlength={MAX_COMMENT}></textarea>
+    </label>
+    <p class="hint">{tr('page.reportHint')}</p>
+    <button class="btn outline" type="submit">{tr('page.reportSend')}</button>
+  </form>
+  <p id="report-message" role="status"></p>
+</details>
+
+<script>
+  import { t, type Key } from '../i18n/index.ts';
+  import { mayReport, rememberReport, type Reason } from '../lib/reports.ts';
+  import { el } from '../lib/ui.ts';
+
+  const box = el<HTMLDetailsElement>('report');
+  const form = el<HTMLFormElement>('report-form');
+  const button = form.querySelector('button')!;
+  const say = (key: Key) => (el('report-message').textContent = t(key));
+
+  /** False when this event was already reported here. */
+  function open(): boolean {
+    const already = mayReport(box.dataset.event!) === 'already';
+    form.hidden = already;
+    if (already) say('report.already');
+    return !already;
+  }
+  box.addEventListener('toggle', () => {
+    if (box.open && !button.disabled) open();
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const event = box.dataset.event!;
+    if (!open()) return; // Reported in another tab.
+    if (mayReport(event) === 'wait') return void say('report.wait');
+    const data = new FormData(form);
+    button.disabled = true;
+    say('report.sending');
+    try {
+      const { sendReport } = await import('../lib/backend.ts');
+      await sendReport(event, data.get('reason') as Reason, String(data.get('comment')).trim());
+      rememberReport(event);
+      form.hidden = true;
+      say('report.sent');
+    } catch (error) {
+      console.error(error);
+      say('report.failed');
+    }
+    button.disabled = false;
+  });
+</script>
+
+<style>
+  .report { margin-top: var(--space-8); }
+  .report summary { display: inline-block; padding-block: .625rem; color: var(--muted); font-size: .9375rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .report summary::marker { content: ''; }
+  .report summary::-webkit-details-marker { display: none; }
+  .report form { margin-top: .5rem; justify-items: start; }
+  .report form label { width: 100%; }
+  #report-message:empty { display: none; }
+</style>

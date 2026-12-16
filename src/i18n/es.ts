@@ -114,7 +114,16 @@ export const es: Texts = {
     editTitle: 'Editar evento', save: 'Guardar cambios', saving: 'Guardando…',
     checkPin: 'Revisa el marcador y vuelve a presionar “{button}”.',
   },
+  reason: {
+    inappropriate: 'Contenido inapropiado', scam: 'Estafa o engaño', wrong: 'Datos incorrectos', duplicate: 'Evento duplicado', other: 'Otro motivo',
+  },
+  report: {
+    sending: 'Enviando…', sent: 'Gracias. Vamos a revisar este evento.', already: 'Ya reportaste este evento. Gracias.',
+    wait: 'Acabas de enviar un reporte. Espera un minuto e inténtalo de nuevo.', failed: 'No se pudo enviar el reporte. Revisa tu conexión e inténtalo de nuevo.',
+  },
   admin: {
+    reports: 'Reportes ({n})', noReports: 'No hay reportes abiertos.', openReports: 'Reportes abiertos: {n}', viewEvent: 'Ver el evento', resolve: 'Marcar como resuelto',
+    eventGone: '(este evento se borró)', reporter: 'enviado por {id}',
     nothing: 'No hay nada aquí.', saved: 'Guardado.',
     correctPin: 'Corregir el marcador', savePin: 'Guardar el marcador', close: 'Cerrar',
     newPosition: 'Posición nueva: {at}',
@@ -218,6 +227,8 @@ export const es: Texts = {
     reviewHint: 'EventFinder ya revisó este evento. Si cambias el título, la descripción, la fecha, el lugar o la imagen, se revisará de nuevo antes de aparecer en los buscadores.',
     publish: 'Publicar evento',
     adminTitle: 'Administración - EventFinder', adminDescription: 'Administración de EventFinder.', admin: 'Administración', adminReason: 'Solo para administradores.',
+    report: 'Reportar este evento', reportReason: 'Motivo', reportChoose: 'Elige uno', reportComment: 'Comentario', reportSend: 'Enviar reporte',
+    reportHint: 'No necesitas una cuenta. No escribas datos personales.', reports: 'Reportes',
     eventsHeading: 'Eventos', show: 'Mostrar', toReview: 'Por revisar', all: 'Todos', hidden: 'Ocultos',
     adminHint: 'Solo los eventos revisados y los seleccionados pueden aparecer en los buscadores. Las páginas públicas se actualizan en menos de una hora.',
     importHeading: 'Importar eventos seleccionados', template: 'Descarga la plantilla CSV',

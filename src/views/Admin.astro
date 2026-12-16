@@ -18,7 +18,7 @@ const tr = textsOf(lang);
   title={tr('page.adminTitle')}
   description={tr('page.adminDescription')}
   livePath="/admin/"
-  texts={['type', 'site', 'account', 'form', 'admin']}
+  texts={['type', 'site', 'account', 'form', 'admin', 'reason']}
   noindex
 >
   <div class="wrap">
@@ -26,6 +26,10 @@ const tr = textsOf(lang);
     <AuthGate lang={lang} reason={tr('page.adminReason')}>
       <p id="message" role="status">{tr('page.loading')}</p>
       <div id="admin" hidden>
+        <section>
+          <h2 id="reports-title">{tr('page.reports')}</h2>
+          <ul class="manage" id="reports"></ul>
+        </section>
         <section>
           <h2>{tr('page.eventsHeading')}</h2>
           <label>
@@ -70,7 +74,7 @@ const tr = textsOf(lang);
   import { pageLang, t } from '../i18n/index.ts';
   import { withUser } from '../lib/auth-gate.ts';
   import {
-    createEvent, deleteEvent, isAdmin, listAllEvents, moderate, movePin, type OwnedEvent,
+    createEvent, deleteEvent, isAdmin, listAllEvents, moderate, movePin, openReports, resolveReport, type OwnedEvent, type Report,
   } from '../lib/backend.ts';
   import { duplicateKey, readImport, type ImportRow } from '../lib/csv-import.ts';
   import { COUNTRIES, countryName, isCountry } from '../lib/countries.ts';
@@ -81,6 +85,7 @@ const tr = textsOf(lang);
   import { el, messageFor, node } from '../lib/ui.ts';
 
   let events: OwnedEvent[] = [];
+  let reports: Report[] = [];
   const say = (text: string) => (el('message').textContent = text);
   const filter = el<HTMLSelectElement>('filter');
 
@@ -95,10 +100,12 @@ const tr = textsOf(lang);
   function render() {
     const shown = events.filter(isShown);
     el('list').replaceChildren(...(shown.length > 0 ? shown.map(item) : [node('li', t('admin.nothing'))]));
+    el('reports-title').textContent = t('admin.reports', { n: reports.length });
+    el('reports').replaceChildren(...(reports.length > 0 ? reports.map(reportItem) : [node('li', t('admin.noReports'))]));
   }
 
   async function reload() {
-    events = await listAllEvents();
+    [events, reports] = await Promise.all([listAllEvents(), openReports()]);
     events.sort((a, b) => (startsAt(b) ?? 0) - (startsAt(a) ?? 0));
     render();
   }
@@ -118,6 +125,30 @@ const tr = textsOf(lang);
       }
     });
     return button;
+  }
+
+  const hideButton = (e: OwnedEvent) =>
+    e.status === 'hidden'
+      ? action(t('admin.show'), () => moderate(e.id, { status: 'published' }))
+      : action(t('admin.hide'), () => moderate(e.id, { status: 'hidden' }));
+
+  function reportItem(r: Report) {
+    const event = events.find((e) => e.id === r.eventId);
+    const links = node('div', '', { className: 'links' });
+    if (event && event.status !== 'hidden') links.append(node('a', t('admin.viewEvent'), { href: livePath(event.id), target: '_blank' }));
+    if (event) links.append(hideButton(event));
+    links.append(action(t('admin.resolve'), () => resolveReport(r.id)));
+    const at = new Intl.DateTimeFormat(pageLang(), { dateStyle: 'medium', timeStyle: 'short' }).format(r.at);
+    const facts = [at, event ? t(`admin.${event.status}`) : '', r.uid && t('admin.reporter', { id: r.uid })];
+    const li = node('li');
+    li.append(
+      node('strong', event?.title ?? t('admin.eventGone')),
+      node('p', t(`reason.${r.reason}`)),
+      ...(r.comment ? [node('p', r.comment, { className: 'description' })] : []),
+      node('p', facts.filter(Boolean).join(' · '), { className: 'tag' }),
+      links,
+    );
+    return li;
   }
 
   /** Opens a map under the event to correct its pin. */
@@ -181,9 +212,7 @@ const tr = textsOf(lang);
     if (e.status !== 'hidden') links.append(node('a', t('account.view'), { href: livePath(e.id), target: '_blank' }));
     links.append(
       action(t(e.reviewed ? 'admin.unreview' : 'admin.review'), () => moderate(e.id, { reviewed: !e.reviewed })),
-      e.status === 'hidden'
-        ? action(t('admin.show'), () => moderate(e.id, { status: 'published' }))
-        : action(t('admin.hide'), () => moderate(e.id, { status: 'hidden' })),
+      hideButton(e),
       pinButton(e),
       action(t('account.delete'), () => deleteEvent(e.id), t('account.sureDelete', { title: e.title })),
     );
@@ -193,8 +222,10 @@ const tr = textsOf(lang);
       !e.coords ? t('admin.withoutPin') : e.approximate ? t('admin.approximatePin') : '', t('admin.organizer', { id: e.organizerId }),
     ];
     const li = node('li');
+    const open = reports.filter((r) => r.eventId === e.id).length;
     li.append(
       node('strong', e.title),
+      ...(open > 0 ? [node('p', t('admin.openReports', { n: open }), { className: 'reported' })] : []),
       node('p', [formatDate(e), formatTime(e), formatPlace(e)].filter(Boolean).join(' · ')),
       node('p', e.description, { className: 'description' }),
       node('p', facts.filter(Boolean).join(' · '), { className: 'tag' }),

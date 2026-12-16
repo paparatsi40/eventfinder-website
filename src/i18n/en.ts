@@ -116,7 +116,16 @@ export const en = {
     editTitle: 'Edit event', save: 'Save changes', saving: 'Saving…',
     checkPin: 'Check the pin, then press {button} again.',
   },
+  reason: {
+    inappropriate: 'Inappropriate content', scam: 'Scam or deception', wrong: 'Wrong information', duplicate: 'Duplicate event', other: 'Something else',
+  },
+  report: {
+    sending: 'Sending…', sent: 'Thank you. We will review this event.', already: 'You already reported this event. Thank you.',
+    wait: 'You just sent a report. Wait a minute and try again.', failed: 'The report was not sent. Check your connection and try again.',
+  },
   admin: {
+    reports: 'Reports ({n})', noReports: 'No open reports.', openReports: 'Open reports: {n}', viewEvent: 'View the event', resolve: 'Mark as resolved',
+    eventGone: '(this event was deleted)', reporter: 'sent by {id}',
     nothing: 'Nothing here.', saved: 'Saved.',
     correctPin: 'Correct the pin', savePin: 'Save the pin', close: 'Close',
     newPosition: 'New position: {at}',
@@ -223,6 +232,8 @@ export const en = {
     reviewHint: 'EventFinder has reviewed this event. If you change its title, description, date, place or image, it will be reviewed again before it appears in search engines.',
     publish: 'Publish event',
     adminTitle: 'Admin - EventFinder', adminDescription: 'EventFinder administration.', admin: 'Admin', adminReason: 'Administrators only.',
+    report: 'Report this event', reportReason: 'Reason', reportChoose: 'Choose one', reportComment: 'Comment', reportSend: 'Send the report',
+    reportHint: 'You do not need an account. Do not write personal information.', reports: 'Reports',
     eventsHeading: 'Events', show: 'Show', toReview: 'To review', all: 'All', hidden: 'Hidden',
     adminHint: 'Only reviewed and curated events can appear in search engines. The public pages are updated within an hour.',
     importHeading: 'Import curated events', template: 'Download the CSV template',
