@@ -68,18 +68,14 @@ const later = city?.events.filter((e) => !weekend.includes(e)) ?? [];
       </div>
       <div class="wrap">
         <Browse events={city.events} city={city.slug}>
-          {weekend.length > 0 && (
-            <section>
-              <h2>This weekend</h2>
-              <EventList events={weekend} />
-            </section>
-          )}
-          {later.length > 0 && (
-            <section>
-              <h2>Coming up</h2>
-              <EventList events={later} />
-            </section>
-          )}
+          <section hidden={weekend.length === 0}>
+            <h2>This weekend</h2>
+            <EventList events={weekend} group="weekend" />
+          </section>
+          <section hidden={later.length === 0}>
+            <h2>Coming up</h2>
+            <EventList events={later} group="later" />
+          </section>
         </Browse>
         {props.others.length > 0 && (
           <section>

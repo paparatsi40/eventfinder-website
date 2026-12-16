@@ -53,6 +53,9 @@
     },
     "externalUrl": {
      "stringValue": "https://example.com/?a=1&b=2"
+    },
+    "date": {
+     "integerValue": "1797552000000"
     }
    }
   },
@@ -103,6 +106,9 @@
     },
     "eventType": {
      "stringValue": "farmers-market"
+    },
+    "date": {
+     "integerValue": "1799452800000"
     }
    }
   },
@@ -156,6 +162,9 @@
     },
     "eventType": {
      "stringValue": "yard-sale"
+    },
+    "date": {
+     "integerValue": "1799539200000"
     }
    }
   },
@@ -206,6 +215,9 @@
     },
     "eventType": {
      "stringValue": "farmers-market"
+    },
+    "date": {
+     "integerValue": "1800057600000"
     }
    }
   },
@@ -250,6 +262,9 @@
     },
     "startAt": {
      "integerValue": "1800201600000"
+    },
+    "date": {
+     "integerValue": "1800144000000"
     }
    }
   },
@@ -297,6 +312,9 @@
     },
     "startAt": {
      "integerValue": "1799690400000"
+    },
+    "date": {
+     "integerValue": "1799625600000"
     }
    }
   },
@@ -344,6 +362,9 @@
     },
     "startAt": {
      "integerValue": "1793556000000"
+    },
+    "date": {
+     "integerValue": "1793491200000"
     }
    }
   },
@@ -391,6 +412,9 @@
     },
     "startAt": {
      "integerValue": "1799604000000"
+    },
+    "date": {
+     "integerValue": "1799539200000"
     }
    }
   },
@@ -438,6 +462,9 @@
     },
     "startAt": {
      "integerValue": "1799604000000"
+    },
+    "date": {
+     "integerValue": "1799539200000"
     }
    }
   },

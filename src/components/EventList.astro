@@ -4,14 +4,17 @@ import { eventPath, formatDate, formatPlace, formatTime, type SiteEvent } from '
 
 interface Props {
   events: SiteEvent[];
+  /** For src/lib/live-list.ts: which events belong here, and how many at most. */
+  group?: 'weekend' | 'later';
+  limit?: number;
 }
-const { events } = Astro.props;
+const { events, group, limit } = Astro.props;
 ---
 
-<ul class="events">
+<ul class="events" data-group={group} data-limit={limit}>
   {
-    events.map((e) => (
-      <li>
+    events.slice(0, limit).map((e) => (
+      <li data-id={e.id}>
         <article class="event-card">
           {e.imageUrl ? (
             <img src={e.imageUrl} alt="" width="640" height="360" loading="lazy" referrerpolicy="no-referrer" />

@@ -4,6 +4,7 @@ import { endsAt, eventPath, formatDate, formatPlace, formatTime, type SiteEvent 
 import { slugBase, STATES } from './places.ts';
 
 export interface FeedEvent {
+  id: string;
   path: string;
   title: string;
   when: string;
@@ -27,6 +28,7 @@ const MAX_DESCRIPTION = 1000;
 const normalize = (text: string): string => slugBase(text).replaceAll('-', ' ');
 
 export const toFeed = (e: SiteEvent): FeedEvent => ({
+  id: e.id,
   path: eventPath(e),
   title: e.title,
   when: [formatDate(e), formatTime(e)].filter(Boolean).join(' · '),

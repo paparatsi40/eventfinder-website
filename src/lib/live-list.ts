@@ -1,0 +1,154 @@
+// Puts the live events into the list of the HTML without moving what is on screen.
+import { isThisWeekend, type SiteEvent } from './events.ts';
+import { EVENT_TYPES } from './event-types.ts';
+import { toFeed, type FeedEvent } from './feed.ts';
+import { livePath } from './live.ts';
+import { el, node } from './ui.ts';
+
+/** The same card as src/components/EventList.astro. */
+export function card(e: FeedEvent): HTMLLIElement {
+  const body = node('div', '', { className: 'body' });
+  const title = node('h3');
+  title.append(node('a', e.title, { href: e.path }));
+  body.append(title, node('p', e.when, { className: 'when' }), node('p', e.place), node('p', EVENT_TYPES[e.type].name));
+  const article = node('article', '', { className: 'event-card' });
+  article.append(
+    e.image
+      ? node('img', '', { referrerPolicy: 'no-referrer', loading: 'lazy', alt: '', width: 640, height: 360, src: e.image })
+      : node('div', '', { className: 'noimg' }),
+    body,
+  );
+  const item = node('li');
+  item.dataset.id = e.id;
+  item.append(article);
+  return item;
+}
+
+/** What a card shows. Browsers may put other kinds of space inside times. */
+const look = (item: HTMLElement): string =>
+  [item.querySelector('img')?.src, ...[...item.querySelectorAll('h3, p')].map((x) => x.textContent)]
+    .join('|')
+    .replace(/\s+/g, ' ');
+
+const itemsOf = (list: HTMLElement) => [...list.children] as HTMLElement[];
+
+/** Makes these the children, without touching the ones already in place. */
+function place(list: HTMLElement, items: HTMLElement[]): void {
+  const keep = new Set(items);
+  for (const item of itemsOf(list)) if (!keep.has(item)) item.remove();
+  items.forEach((item, i) => {
+    if (list.children[i] !== item) list.insertBefore(item, list.children[i] ?? null);
+  });
+}
+
+const onScreen = (r: DOMRect) => r.height > 0 && r.bottom > 0 && r.top < innerHeight;
+
+/** Notes where everything is; the result tells whether anything moved on, into or out of the screen. */
+function watchScreen(): () => boolean {
+  const watched = document.querySelectorAll<HTMLElement>(
+    '.tools > *, #cities h2, #cities li, #results li, #no-results, #map, #static-list h2, #static-list li, #browse ~ *, .site-footer',
+  );
+  const before = [...watched].flatMap((item) => {
+    const r = item.getBoundingClientRect();
+    return r.height > 0 ? [{ item, id: item.dataset.id, top: r.top, left: r.left, seen: onScreen(r) }] : [];
+  });
+  return () =>
+    before.some(({ item, id, top, left, seen }) => {
+      // A changed card is a new element in the place of the old one.
+      const now = item.isConnected ? item : id && document.querySelector<HTMLElement>(`#static-list [data-id="${id}"]`);
+      if (!now) return false; // Removed, and everything else is checked on its own.
+      const r = now.getBoundingClientRect();
+      if (r.height === 0) return false; // Hidden: the same.
+      return (seen || onScreen(r)) && (Math.abs(r.top - top) > 1 || Math.abs(r.left - left) > 1);
+    });
+}
+
+const countText = (n: number) => (n === 1 ? '1 event' : `${n} events`);
+
+/** With "still", a city is added or removed only if nothing on screen moves. */
+export function updateCities(events: SiteEvent[], still: boolean): void {
+  const list = document.querySelector<HTMLElement>('#cities ul');
+  if (!list) return;
+  const groups = new Map<string, SiteEvent[]>();
+  for (const e of events) {
+    if (e.citySlug) groups.set(e.citySlug, [...(groups.get(e.citySlug) ?? []), e]);
+  }
+  const before = itemsOf(list);
+  const moved = watchScreen();
+  for (const item of before) {
+    const count = groups.get(item.dataset.city!)?.length ?? 0;
+    item.querySelector('span')!.textContent = countText(count);
+    if (count === 0) item.remove();
+    groups.delete(item.dataset.city!);
+  }
+  for (const [slug, [first, ...rest]] of groups) {
+    const name = `${first.city}, ${first.state}`;
+    // Its page does not exist until the next build.
+    const link = node('a', name, { href: `/?q=${encodeURIComponent(name)}` });
+    link.append(node('span', countText(rest.length + 1)));
+    const item = node('li');
+    item.dataset.city = slug;
+    item.append(link);
+    list.append(item);
+  }
+  list.closest('section')!.hidden = list.children.length === 0;
+  if (still && moved()) {
+    place(list, before);
+    list.closest('section')!.hidden = before.length === 0;
+  }
+}
+
+/**
+ * Brings the list and the tools up to date. With "still", nothing on
+ * screen moves: what does not fit that way is left out, and the result is how
+ * many new or changed events are waiting.
+ */
+export function updateList(events: SiteEvent[], still: boolean, showTools: () => void): number {
+  const root = el('static-list');
+  const city = el('browse').dataset.city;
+  const lists = [...root.querySelectorAll<HTMLElement>('ul.events')];
+  const tools = [...document.querySelectorAll<HTMLElement>('.tools > *')];
+  const toggled = [...lists.map((l) => l.closest('section')!), el('no-events'), ...tools];
+
+  const before = lists.map(itemsOf);
+  const old = new Map(before.flat().map((item) => [item.dataset.id!, item]));
+  const now = Date.now();
+  const here = events.filter((e) => !city || e.citySlug === city);
+  let waiting = 0;
+  const wanted = lists.map((list) => {
+    const { group, limit } = list.dataset;
+    return here
+      .filter((e) => !group || (group === 'weekend') === isThisWeekend(e, now, e.timezone))
+      .slice(0, limit ? Number(limit) : undefined)
+      .map((e) => {
+        const fresh = card({ ...toFeed(e), path: livePath(e.id) });
+        const known = old.get(e.id);
+        if (known && look(known) === look(fresh)) return known;
+        waiting++;
+        return fresh;
+      });
+  });
+
+  const hidden = toggled.map((x) => x.hidden);
+  const moved = watchScreen();
+  lists.forEach((list, i) => {
+    place(list, wanted[i]);
+    list.closest('section')!.hidden = wanted[i].length === 0;
+  });
+  el('no-events').hidden = here.length > 0;
+  showTools();
+  if (!still || !moved()) return 0;
+
+  // Back to how it was. The browser has not painted any of this.
+  lists.forEach((list, i) => place(list, before[i]));
+  toggled.forEach((x, i) => (x.hidden = hidden[i]));
+  const current = new Set(here.map((e) => e.id));
+  const heights = [...old].filter(([id]) => !current.has(id)).map(([, item]) => [item, item.offsetHeight] as const);
+  for (const [item, height] of heights) {
+    const card = item.querySelector('article')!;
+    card.classList.add('gone');
+    card.replaceChildren(node('p', 'This event is no longer listed.'));
+    item.style.height = `${height}px`;
+  }
+  return waiting;
+}

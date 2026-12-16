@@ -1,7 +1,6 @@
 ---
 import Browse from '../components/Browse.astro';
 import EventList from '../components/EventList.astro';
-import PostPrompt from '../components/PostPrompt.astro';
 import Base from '../layouts/Base.astro';
 import { upcomingCities } from '../lib/cities.ts';
 import { isUpcoming } from '../lib/events.ts';
@@ -20,41 +19,31 @@ const cities = upcomingCities(upcoming, BUILD_TIME);
     <div class="wrap">
       <h1>Find local events near you</h1>
       <p>Yard sales, markets and community events, as well as concerts and festivals.</p>
-      <form class="search" id="search" role="search" hidden>
+      <form class="search" id="search" role="search">
         <input type="search" name="q" aria-label="City or keyword" placeholder="City or keyword" autocomplete="off" />
         <button class="btn light">Search</button>
       </form>
     </div>
   </div>
   <div class="wrap">
-    {
-      cities.length > 0 && (
-        <section id="cities">
-          <h2>Browse by city</h2>
-          <ul class="cities">
-            {cities.map((c) => (
-              <li>
-                <a href={`/${c.slug}/`}>
-                  {c.name}, {c.state}
-                  <span>{c.events.length === 1 ? '1 event' : `${c.events.length} events`}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )
-    }
+    <section id="cities" hidden={cities.length === 0}>
+      <h2>Browse by city</h2>
+      <ul class="cities">
+        {cities.map((c) => (
+          <li data-city={c.slug}>
+            <a href={`/${c.slug}/`}>
+              {c.name}, {c.state}
+              <span>{c.events.length === 1 ? '1 event' : `${c.events.length} events`}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
     <Browse events={upcoming}>
-      {
-        upcoming.length > 0 ? (
-          <section>
-            <h2>Upcoming events</h2>
-            <EventList events={upcoming.slice(0, 24)} />
-          </section>
-        ) : (
-          <PostPrompt />
-        )
-      }
+      <section hidden={upcoming.length === 0}>
+        <h2>Upcoming events</h2>
+        <EventList events={upcoming} limit={24} />
+      </section>
     </Browse>
   </div>
 </Base>

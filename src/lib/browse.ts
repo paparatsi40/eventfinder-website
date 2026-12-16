@@ -1,36 +1,25 @@
-// Search box and list/map switch of src/components/Browse.astro. The list in the
-// HTML stays as it is until somebody searches or opens the map.
+// Search box, filters and list/map switch of src/components/Browse.astro. The
+// list in the HTML is complete as it is; once the page has loaded, the events
+// that changed since the last build are brought in.
 import { EVENT_TYPES, isEventType } from './event-types.ts';
+import type { SiteEvent } from './events.ts';
 import { matches, type FeedEvent } from './feed.ts';
+import { card, updateCities, updateList } from './live-list.ts';
+import { loadUpcoming, mergeFeed } from './live.ts';
 import { el, node } from './ui.ts';
 
-let feed: Promise<FeedEvent[]> | undefined;
+/** A search does not wait longer than this for the live events. */
+const PATIENCE_MS = 1500;
 
-function loadFeed(): Promise<FeedEvent[]> {
-  feed ??= fetch('/events.json').then((res) => {
+let built: Promise<FeedEvent[]> | undefined;
+
+function loadBuilt(): Promise<FeedEvent[]> {
+  built ??= fetch('/events.json').then((res) => {
     if (!res.ok) throw new Error(`events.json answered ${res.status}`);
     return res.json() as Promise<FeedEvent[]>;
   });
-  feed.catch(() => (feed = undefined)); // Try again next time.
-  return feed;
-}
-
-/** The same card as src/components/EventList.astro. */
-function card(e: FeedEvent): HTMLElement {
-  const body = node('div', '', { className: 'body' });
-  const title = node('h3');
-  title.append(node('a', e.title, { href: e.path }));
-  body.append(title, node('p', e.when, { className: 'when' }), node('p', e.place), node('p', EVENT_TYPES[e.type].name));
-  const article = node('article', '', { className: 'event-card' });
-  article.append(
-    e.image
-      ? node('img', '', { referrerPolicy: 'no-referrer', loading: 'lazy', alt: '', width: 640, height: 360, src: e.image })
-      : node('div', '', { className: 'noimg' }),
-    body,
-  );
-  const item = node('li');
-  item.append(article);
-  return item;
+  built.catch(() => (built = undefined)); // Try again next time.
+  return built;
 }
 
 export function setUpBrowse(): void {
@@ -42,21 +31,84 @@ export function setUpBrowse(): void {
   let view: 'list' | 'map' = 'list';
   let latest = 0;
   let map: Promise<(events: FeedEvent[]) => void> | undefined;
+  /** The events that the search or the map shows; null while neither is open. */
+  let shown: FeedEvent[] | null = null;
+  let live: SiteEvent[] | null = null;
+  let loading: Promise<void> | undefined;
+
+  const queryNow = () => input?.value.trim() ?? '';
+  const typeNow = () => (isEventType(types.value) ? types.value : null);
+
+  const select = (events: FeedEvent[]): FeedEvent[] => {
+    const [query, type] = [queryNow(), typeNow()];
+    return events.filter(
+      (e) =>
+        e.end > Date.now() && (!city || e.citySlug === city) && (!type || e.type === type) && (!query || matches(e, query)),
+    );
+  };
+
+  /** The tools that make sense with the live events. */
+  function showTools() {
+    const here = live!.filter((e) => !city || e.citySlug === city);
+    for (const id of new Set(here.map((e) => e.eventType))) {
+      if (![...types.options].some((o) => o.value === id)) types.add(new Option(EVENT_TYPES[id].name, id));
+    }
+    el('views').hidden &&= !here.some((e) => e.coords);
+    types.closest('label')!.hidden = types.options.length < 2;
+  }
+
+  function showCities() {
+    const cities = document.getElementById('cities');
+    if (cities) cities.hidden = queryNow() !== '' || typeNow() !== null || cities.querySelector('li') === null;
+  }
+
+  function offer(count: number) {
+    const text = count > 0 ? `New or updated events: ${count}. Show` : 'Some events are no longer listed. Update';
+    const button = node('button', text, { type: 'button', className: 'btn' });
+    button.addEventListener('click', () => {
+      el('news').replaceChildren();
+      updateList(live!, false, showTools);
+      updateCities(live!, false);
+      void update();
+    });
+    el('news').replaceChildren(button);
+  }
+
+  /** Never fails: without an answer, the page stays as it was built. */
+  function loadLive(): Promise<void> {
+    loading ??= loadUpcoming(Date.now()).then(
+      async (events) => {
+        live = events;
+        const waiting = updateList(events, true, showTools);
+        updateCities(events, true);
+        showCities();
+        if (waiting > 0) return offer(waiting);
+        // A search was faster than the live events.
+        const before = shown;
+        if (!before) return;
+        const found = select(mergeFeed(await loadBuilt().catch(() => []), events));
+        if (shown !== before || JSON.stringify(found) === JSON.stringify(before)) return;
+        const old = new Set(before.map((e) => JSON.stringify(e)));
+        offer(found.filter((e) => !old.has(JSON.stringify(e))).length);
+      },
+      (error) => console.warn('The live events are not available', error),
+    );
+    return loading;
+  }
 
   async function update() {
     const turn = ++latest;
-    const query = input?.value.trim() ?? '';
-    const type = isEventType(types.value) ? types.value : null;
+    const [query, type] = [queryNow(), typeNow()];
     const filter = [query && `“${query}”`, type && EVENT_TYPES[type].name].filter(Boolean).join(', ');
     const plain = !filter && view === 'list';
     let found: FeedEvent[] = [];
     let status = '';
     if (!plain) {
       try {
-        const events = await loadFeed();
-        found = events.filter(
-          (e) => e.end > Date.now() && (!city || e.citySlug === city) && (!type || e.type === type) && (!query || matches(e, query)),
-        );
+        if (!live) await Promise.race([loadLive(), new Promise((done) => setTimeout(done, PATIENCE_MS))]);
+        const events = live ? mergeFeed(await loadBuilt().catch(() => []), live) : await loadBuilt();
+        if (turn !== latest) return;
+        found = select(events);
         if (view === 'map' && found.length > 0) {
           el('map-view').hidden = false; // Leaflet needs to measure it.
           map ??= import('./map.ts').then(({ showEvents }) => showEvents(el('map')));
@@ -74,6 +126,7 @@ export function setUpBrowse(): void {
     if (turn !== latest) return; // A newer search took over.
     const failed = status.startsWith('We could');
     const empty = !plain && !failed && found.length === 0;
+    shown = plain || failed ? null : found;
     if (filter && found.length > 0) status = `Events found for ${filter}: ${found.length}. ${status}`;
     el('browse-status').textContent = status;
     el('no-results').hidden = !empty;
@@ -82,8 +135,7 @@ export function setUpBrowse(): void {
     el('map-view').hidden = view !== 'map' || empty || failed;
     el('results').hidden = plain || view === 'map' || empty || failed;
     el('results').replaceChildren(...(filter && view === 'list' ? found.map(card) : []));
-    const cities = document.getElementById('cities');
-    if (cities) cities.hidden = filter !== '';
+    showCities();
   }
 
   for (const button of el('views').querySelectorAll('button')) {
@@ -93,7 +145,6 @@ export function setUpBrowse(): void {
       void update();
     });
   }
-  el('views').hidden = root.dataset.mappable === undefined;
 
   const remember = (name: string, value: string) => {
     const url = new URL(location.href);
@@ -106,9 +157,12 @@ export function setUpBrowse(): void {
     remember('type', types.value);
     void update();
   });
-  types.closest('label')!.hidden = types.options.length < 2;
-  types.value = params.get('type') ?? '';
-  if (types.selectedIndex < 0) types.value = '';
+  const type = params.get('type') ?? '';
+  // A type that only a new event has is not among the options yet.
+  if (isEventType(type) && ![...types.options].some((o) => o.value === type)) {
+    types.add(new Option(EVENT_TYPES[type].name, type));
+  }
+  types.value = isEventType(type) ? type : '';
 
   if (form && input) {
     let timer: ReturnType<typeof setTimeout>;
@@ -125,8 +179,15 @@ export function setUpBrowse(): void {
       clearTimeout(timer);
       search();
     });
-    form.hidden = false;
     input.value = params.get('q') ?? '';
   }
-  if (input?.value || types.value) void update();
+  if (queryNow() || typeNow()) void update();
+
+  // After everything the page needs, and when the browser has nothing better to do.
+  const whenIdle = () => {
+    if ('requestIdleCallback' in window) requestIdleCallback(() => void loadLive(), { timeout: 2000 });
+    else setTimeout(() => void loadLive(), 200);
+  };
+  if (document.readyState === 'complete') whenIdle();
+  else addEventListener('load', whenIdle, { once: true });
 }

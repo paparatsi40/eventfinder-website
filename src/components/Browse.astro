@@ -2,6 +2,7 @@
 // Event list (the slot, plain HTML) with search and map on top; see src/lib/browse.ts.
 import { EVENT_TYPES, type EventType } from '../lib/event-types.ts';
 import type { SiteEvent } from '../lib/events.ts';
+import PostPrompt from './PostPrompt.astro';
 
 interface Props {
   events: SiteEvent[];
@@ -13,19 +14,20 @@ const present = new Set(events.map((e) => e.eventType));
 const types = (Object.keys(EVENT_TYPES) as EventType[]).filter((t) => present.has(t));
 ---
 
-<div id="browse" data-city={city} data-mappable={events.some((e) => e.coords) ? '' : undefined}>
+<noscript><style>#search, .tools { display: none; }</style></noscript>
+<div id="browse" data-city={city}>
   <div class="tools">
-  <div class="toggle" id="views" role="group" aria-label="View" hidden>
-    <button type="button" value="list" aria-pressed="true">List</button>
-    <button type="button" value="map" aria-pressed="false">Map</button>
-  </div>
-  <label hidden>
-    Type
-    <select id="type" autocomplete="off">
-      <option value="">All types</option>
-      {types.map((t) => <option value={t}>{EVENT_TYPES[t].name}</option>)}
-    </select>
-  </label>
+    <div class="toggle" id="views" role="group" aria-label="View" hidden={!events.some((e) => e.coords)}>
+      <button type="button" value="list" aria-pressed="true">List</button>
+      <button type="button" value="map" aria-pressed="false">Map</button>
+    </div>
+    <label hidden={types.length === 0}>
+      Type
+      <select id="type" autocomplete="off">
+        <option value="">All types</option>
+        {types.map((t) => <option value={t}>{EVENT_TYPES[t].name}</option>)}
+      </select>
+    </label>
   </div>
   <p id="browse-status" role="status"></p>
   <section class="panel" id="no-results" hidden>
@@ -35,7 +37,11 @@ const types = (Object.keys(EVENT_TYPES) as EventType[]).filter((t) => present.ha
   </section>
   <ul class="events" id="results" hidden></ul>
   <div id="map-view" hidden><div class="map" id="map"></div></div>
-  <div id="static-list"><slot /></div>
+  <div id="static-list">
+    <slot />
+    <div id="no-events" hidden={events.length > 0}><PostPrompt /></div>
+  </div>
+  <div id="news" role="status"></div>
 </div>
 
 <script>
