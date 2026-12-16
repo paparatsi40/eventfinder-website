@@ -1,11 +1,12 @@
 ---
 import Base from '../../../layouts/Base.astro';
+import { upcomingCities } from '../../../lib/cities.ts';
 import {
   CATEGORIES, eventJsonLd, eventPath, eventSlug, formatDate, formatPlace, formatPrice, formatTime,
-  isIndexable, isPast, mapUrl, type SiteEvent,
+  isIndexable, isPast, mapTarget, type SiteEvent,
 } from '../../../lib/events.ts';
 import { BUILD_TIME, loadEvents } from '../../../lib/load-events.ts';
-import { findCity, PLAY_URL, SITE_URL } from '../../../lib/site.ts';
+import { PLAY_URL, SITE_URL } from '../../../lib/site.ts';
 
 export async function getStaticPaths() {
   return (await loadEvents()).map((event) => ({ params: { slug: eventSlug(event) }, props: { event } }));
@@ -14,11 +15,11 @@ export async function getStaticPaths() {
 const { event: e } = Astro.props as { event: SiteEvent };
 const path = eventPath(e);
 const past = isPast(e, BUILD_TIME);
-const city = findCity(e.citySlug);
+const city = upcomingCities(await loadEvents(), BUILD_TIME).find((c) => c.slug === e.citySlug);
 const time = formatTime(e);
 const place = formatPlace(e);
 const price = formatPrice(e);
-const map = mapUrl(e);
+const target = mapTarget(e);
 const summary = [formatDate(e), time, place].filter(Boolean).join(' · ');
 const text = e.description.replace(/\s+/g, ' ');
 const description = text ? `${summary}. ${text}`.slice(0, 160) : summary;
@@ -48,8 +49,42 @@ const description = text ? `${summary}. ${text}`.slice(0, 160) : summary;
     {e.description && <p class="description">{e.description}</p>}
     <div class="actions">
       <a class="btn" href={PLAY_URL}>Get the app</a>
-      {map && <a class="btn outline" href={map} rel="noopener">Open in Google Maps</a>}
+      {target && (
+        <a
+          class="btn outline"
+          id="directions"
+          data-target={target}
+          href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target)}`}
+          rel="noopener"
+        >Get directions</a>
+      )}
       {e.externalUrl && <a class="btn outline" href={e.externalUrl} rel="nofollow ugc noopener">Event website</a>}
     </div>
+    {e.coords && (
+      <section>
+        <h2>Location</h2>
+        {e.approximate && <p class="hint">Approximate location: the map shows the city, not the address.</p>}
+        <div
+          class="map small"
+          id="place-map"
+          data-lat={e.coords.lat}
+          data-lng={e.coords.lng}
+          data-approximate={e.approximate ? '' : undefined}
+        ></div>
+      </section>
+    )}
   </article>
 </Base>
+
+<script>
+  import { directionsUrl, showMapWhenSeen } from '../../../lib/place-view.ts';
+
+  const link = document.querySelector<HTMLAnchorElement>('#directions');
+  if (link) link.href = directionsUrl(link.dataset.target!);
+
+  const map = document.getElementById('place-map');
+  if (map) {
+    const at = { lat: Number(map.dataset.lat), lng: Number(map.dataset.lng) };
+    showMapWhenSeen(map, at, map.dataset.approximate !== undefined);
+  }
+</script>

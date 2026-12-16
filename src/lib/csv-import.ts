@@ -1,11 +1,14 @@
 // Reads the CSV of curated events. No DOM and no Firebase here.
 import { validateEvent, type EventInput } from './event-input.ts';
 import { safeUrl, type SiteEvent } from './events.ts';
+import { TIMEZONES } from './places.ts';
 
 export const CSV_HEADERS = [
-  'title', 'description', 'category', 'date', 'start_time', 'end_time', 'city', 'venue', 'address', 'price',
+  'title', 'description', 'category', 'date', 'start_time', 'end_time', 'city', 'state', 'venue', 'address', 'price',
   'image_url', 'external_url',
 ] as const;
+/** May be left out of the file: only states with two time zones need it. */
+const OPTIONAL_HEADER = 'timezone';
 
 const MAX_ROWS = 200;
 
@@ -61,6 +64,12 @@ function csvTime(value: string): string {
   return `${String(hour).padStart(2, '0')}:${m[2]}`;
 }
 
+/** "Central" or America/Chicago. */
+function csvTimezone(value: string): string {
+  const found = Object.entries(TIMEZONES).find(([id, name]) => [id, name].some((x) => x.toLowerCase() === value.toLowerCase()));
+  return found?.[0] ?? value;
+}
+
 export interface ImportRow {
   /** Position of the event in the file; the header is row 1. */
   line: number;
@@ -72,7 +81,7 @@ export interface ImportRow {
   externalUrl: string | null;
 }
 
-const duplicateKey = (title: string, startAt: number | null, citySlug: string | null) =>
+export const duplicateKey = (title: string, startAt: number | null, citySlug: string | null) =>
   `${title.trim().toLowerCase()}|${startAt}|${citySlug}`;
 
 /** Throws when the file as a whole is unusable; row problems go in each row. */
@@ -87,7 +96,7 @@ export function readImport(text: string, existing: SiteEvent[], now: number): Im
 
   const seen = new Set(existing.map((e) => duplicateKey(e.title, e.startAt, e.citySlug)));
   return rows.map((cells, i) => {
-    const get = (name: (typeof CSV_HEADERS)[number]) => (cells[names.indexOf(name)] ?? '').trim();
+    const get = (name: (typeof CSV_HEADERS)[number] | typeof OPTIONAL_HEADER) => (cells[names.indexOf(name)] ?? '').trim();
     const { errors, value } = validateEvent(
       {
         title: get('title'),
@@ -96,7 +105,9 @@ export function readImport(text: string, existing: SiteEvent[], now: number): Im
         date: csvDate(get('date')),
         startTime: csvTime(get('start_time')),
         endTime: csvTime(get('end_time')),
-        citySlug: get('city').toLowerCase().replace(/\s+/g, '-'),
+        city: get('city'),
+        state: get('state'),
+        timezone: csvTimezone(get('timezone')),
         venueName: get('venue'),
         address: get('address'),
         price: get('price'),

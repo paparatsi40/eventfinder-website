@@ -1,54 +1,95 @@
 ---
+// A page for each city with upcoming events, and the old URLs of the pilot cities.
+import Browse from '../../components/Browse.astro';
 import EventList from '../../components/EventList.astro';
-import PostPrompt from '../../components/PostPrompt.astro';
 import Base from '../../layouts/Base.astro';
-import { isIndexable, isThisWeekend, isUpcoming } from '../../lib/events.ts';
+import { upcomingCities, type City } from '../../lib/cities.ts';
+import { isThisWeekend } from '../../lib/events.ts';
 import { BUILD_TIME, loadEvents } from '../../lib/load-events.ts';
-import { CITIES, type City } from '../../lib/site.ts';
+import { citySlugOf, PILOT_CITIES } from '../../lib/places.ts';
+import { SITE_URL } from '../../lib/site.ts';
 
-export function getStaticPaths() {
-  return CITIES.map((city) => ({ params: { citySlug: city.slug }, props: { city } }));
+type Props = { city: City; others: City[] } | { redirect: string; exists: boolean };
+
+export async function getStaticPaths() {
+  const cities = upcomingCities(await loadEvents(), BUILD_TIME);
+  const pages = cities.map((city) => ({
+    params: { citySlug: city.slug },
+    props: { city, others: cities.filter((c) => c !== city).slice(0, 12) } as Props,
+  }));
+  // Without events the new page does not exist: search for the city instead.
+  const redirects = PILOT_CITIES.map(({ oldSlug, name }) => {
+    const slug = citySlugOf(name, 'CA');
+    const exists = cities.some((c) => c.slug === slug);
+    const redirect = exists ? `/${slug}/` : `/?q=${encodeURIComponent(name)}`;
+    return { params: { citySlug: oldSlug }, props: { redirect, exists } as Props };
+  });
+  return [...pages, ...redirects];
 }
 
-const { city } = Astro.props as { city: City };
-const upcoming = (await loadEvents()).filter((e) => e.citySlug === city.slug && isUpcoming(e, BUILD_TIME));
-const weekend = upcoming.filter((e) => isThisWeekend(e, BUILD_TIME, city.timezone));
-const later = upcoming.filter((e) => !weekend.includes(e));
+const props = Astro.props as Props;
+const city = 'city' in props ? props.city : null;
+const weekend = city?.events.filter((e) => isThisWeekend(e, BUILD_TIME, e.timezone)) ?? [];
+const later = city?.events.filter((e) => !weekend.includes(e)) ?? [];
 ---
 
-<Base
-  title={`Events in ${city.name}, ${city.state} - EventFinder`}
-  description={`Upcoming events in ${city.name}, California: what is on this weekend and in the coming weeks.`}
-  path={`/${city.slug}/`}
-  noindex={!upcoming.some((e) => isIndexable(e, BUILD_TIME))}
->
-  <div class="hero">
-    <div class="wrap">
-      <p class="crumbs"><a href="/">All cities</a></p>
-      <h1>Events in {city.name}, {city.state}</h1>
-    </div>
-  </div>
-  <div class="wrap">
-    {upcoming.length === 0 && <PostPrompt place={city.name} />}
-    {
-      weekend.length > 0 && (
-        <section>
-          <h2>This weekend</h2>
-          <EventList events={weekend} />
-        </section>
-      )
-    }
-    {
-      later.length > 0 && (
-        <section>
-          <h2>Coming up</h2>
-          <EventList events={later} />
-        </section>
-      )
-    }
-    <h2>Nearby cities</h2>
-    <ul class="cities">
-      {CITIES.filter((c) => c !== city).map((c) => <li><a href={`/${c.slug}/`}>{c.name}</a></li>)}
-    </ul>
-  </div>
-</Base>
+{
+  'redirect' in props && (
+    <html lang="en">
+      <head>
+        <meta charset="utf-8" />
+        <title>EventFinder</title>
+        <meta http-equiv="refresh" content={`0;url=${props.redirect}`} />
+        {props.exists ? (
+          <link rel="canonical" href={SITE_URL + props.redirect} />
+        ) : (
+          <meta name="robots" content="noindex" />
+        )}
+      </head>
+      <body>
+        <p>This page moved. <a href={props.redirect}>Continue to EventFinder</a>.</p>
+      </body>
+    </html>
+  )
+}
+{
+  'city' in props && city && (
+    <Base
+      title={`Events in ${city.name}, ${city.state} - EventFinder`}
+      description={`Upcoming events in ${city.name}, ${city.state}: yard sales, markets, concerts and community events this weekend and in the coming weeks.`}
+      path={`/${city.slug}/`}
+      noindex={!city.indexable}
+    >
+      <div class="hero">
+        <div class="wrap">
+          <p class="crumbs"><a href="/">All cities</a></p>
+          <h1>Events in {city.name}, {city.state}</h1>
+        </div>
+      </div>
+      <div class="wrap">
+        <Browse events={city.events} city={city.slug}>
+          {weekend.length > 0 && (
+            <section>
+              <h2>This weekend</h2>
+              <EventList events={weekend} />
+            </section>
+          )}
+          {later.length > 0 && (
+            <section>
+              <h2>Coming up</h2>
+              <EventList events={later} />
+            </section>
+          )}
+        </Browse>
+        {props.others.length > 0 && (
+          <section>
+            <h2>Other cities</h2>
+            <ul class="cities">
+              {props.others.map((c) => <li><a href={`/${c.slug}/`}>{c.name}, {c.state}</a></li>)}
+            </ul>
+          </section>
+        )}
+      </div>
+    </Base>
+  )
+}

@@ -16,6 +16,11 @@ import { PLAY_URL } from '../../lib/site.ts';
       <dl class="facts" id="facts"></dl>
       <p class="description" id="description"></p>
       <div class="actions" id="actions"><a class="btn" href={PLAY_URL}>Get the app</a></div>
+      <section id="place" hidden>
+        <h2>Location</h2>
+        <p class="hint" id="approximate" hidden>Approximate location: the map shows the city, not the address.</p>
+        <div class="map small" id="place-map"></div>
+      </section>
     </article>
   </div>
 </Base>
@@ -23,8 +28,9 @@ import { PLAY_URL } from '../../lib/site.ts';
 <script>
   import {
     CATEGORIES, FIRESTORE_EVENTS, formatDate, formatPlace, formatPrice, formatTime, isPast, isValidId, isVisible,
-    mapUrl, parseEvent, type SiteEvent,
+    mapTarget, parseEvent, type SiteEvent,
   } from '../../lib/events.ts';
+  import { directionsUrl, showMapWhenSeen } from '../../lib/place-view.ts';
 
   // Set only for local tests; Vite drops it from the real build.
   const SOURCE = import.meta.env.PUBLIC_USE_EMULATORS === '1'
@@ -75,11 +81,16 @@ import { PLAY_URL } from '../../lib/site.ts';
       photo.src = e.imageUrl;
       photo.hidden = false;
     }
-    const map = mapUrl(e);
-    if (map) link('Open in Google Maps', map, 'noopener');
+    const target = mapTarget(e);
+    if (target) link('Get directions', directionsUrl(target), 'noopener');
     if (e.externalUrl) link('Event website', e.externalUrl, 'nofollow ugc noopener');
     el('status').hidden = true;
     el('event').hidden = false;
+    if (e.coords) {
+      el('place').hidden = false;
+      el('approximate').hidden = !e.approximate;
+      showMapWhenSeen(el('place-map'), e.coords, e.approximate);
+    }
   }
 
   async function main() {

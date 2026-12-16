@@ -4,7 +4,7 @@
    "name": "p/d/documents/events/weekendxxxxxxxxxxxxx",
    "fields": {
     "citySlug": {
-     "stringValue": "el-centro"
+     "stringValue": "el-centro-ca"
     },
     "city": {
      "stringValue": "El Centro"
@@ -25,10 +25,19 @@
      "stringValue": "MUSIC"
     },
     "price": {
-     "doubleValue": 0
+     "integerValue": "0"
     },
     "status": {
      "stringValue": "published"
+    },
+    "source": {
+     "stringValue": "curated"
+    },
+    "geoPoint": {
+     "geoPointValue": {
+      "latitude": 32.7836,
+      "longitude": -115.5561
+     }
     },
     "title": {
      "stringValue": "Friday <b>Concert</b> & \"Friends\""
@@ -48,10 +57,10 @@
    }
   },
   {
-   "name": "p/d/documents/events/laterxxxxxxxxxxxxxxx",
+   "name": "p/d/documents/events/marketxxxxxxxxxxxxxx",
    "fields": {
     "citySlug": {
-     "stringValue": "el-centro"
+     "stringValue": "el-centro-ca"
     },
     "city": {
      "stringValue": "El Centro"
@@ -69,13 +78,22 @@
      "stringValue": "800 S 8th St"
     },
     "category": {
-     "stringValue": "MUSIC"
+     "stringValue": "FOOD"
     },
     "price": {
      "doubleValue": 12.5
     },
     "status": {
      "stringValue": "published"
+    },
+    "source": {
+     "stringValue": "curated"
+    },
+    "geoPoint": {
+     "geoPointValue": {
+      "latitude": 32.784,
+      "longitude": -115.5565
+     }
     },
     "title": {
      "stringValue": "New Year Market"
@@ -86,10 +104,198 @@
    }
   },
   {
+   "name": "p/d/documents/events/yardsalexxxxxxxxxxxx",
+   "fields": {
+    "citySlug": {
+     "stringValue": "el-centro-ca"
+    },
+    "city": {
+     "stringValue": "El Centro"
+    },
+    "state": {
+     "stringValue": "CA"
+    },
+    "timezone": {
+     "stringValue": "America/Los_Angeles"
+    },
+    "venueName": {
+     "stringValue": "Bucklin Park"
+    },
+    "address": {
+     "stringValue": "800 S 8th St"
+    },
+    "category": {
+     "stringValue": "OTHER"
+    },
+    "price": {
+     "integerValue": "0"
+    },
+    "status": {
+     "stringValue": "published"
+    },
+    "source": {
+     "stringValue": "curated"
+    },
+    "geoPoint": {
+     "geoPointValue": {
+      "latitude": 32.792,
+      "longitude": -115.56305
+     }
+    },
+    "title": {
+     "stringValue": "Community yard sale"
+    },
+    "startAt": {
+     "integerValue": "1799593200000"
+    },
+    "geoApproximate": {
+     "booleanValue": true
+    }
+   }
+  },
+  {
+   "name": "p/d/documents/events/yumaxxxxxxxxxxxxxxxx",
+   "fields": {
+    "citySlug": {
+     "stringValue": "yuma-az"
+    },
+    "city": {
+     "stringValue": "Yuma"
+    },
+    "state": {
+     "stringValue": "AZ"
+    },
+    "timezone": {
+     "stringValue": "America/Phoenix"
+    },
+    "venueName": {
+     "stringValue": "Main Street"
+    },
+    "address": {
+     "stringValue": "200 S Main St"
+    },
+    "category": {
+     "stringValue": "FOOD"
+    },
+    "price": {
+     "integerValue": "0"
+    },
+    "status": {
+     "stringValue": "published"
+    },
+    "source": {
+     "stringValue": "curated"
+    },
+    "geoPoint": {
+     "geoPointValue": {
+      "latitude": 32.7247,
+      "longitude": -114.6186
+     }
+    },
+    "title": {
+     "stringValue": "Yuma farmers market"
+    },
+    "startAt": {
+     "integerValue": "1800115200000"
+    }
+   }
+  },
+  {
+   "name": "p/d/documents/events/unplacedxxxxxxxxxxxx",
+   "fields": {
+    "citySlug": {
+     "stringValue": "yuma-az"
+    },
+    "city": {
+     "stringValue": "Yuma"
+    },
+    "state": {
+     "stringValue": "AZ"
+    },
+    "timezone": {
+     "stringValue": "America/Phoenix"
+    },
+    "venueName": {
+     "stringValue": "Main Street"
+    },
+    "address": {
+     "stringValue": "200 S Main St"
+    },
+    "category": {
+     "stringValue": "EDUCATION"
+    },
+    "price": {
+     "integerValue": "0"
+    },
+    "status": {
+     "stringValue": "published"
+    },
+    "source": {
+     "stringValue": "curated"
+    },
+    "geoPoint": {
+     "nullValue": null
+    },
+    "title": {
+     "stringValue": "Book club"
+    },
+    "startAt": {
+     "integerValue": "1800201600000"
+    }
+   }
+  },
+  {
+   "name": "p/d/documents/events/userxxxxxxxxxxxxxxxx",
+   "fields": {
+    "citySlug": {
+     "stringValue": "brawley-ca"
+    },
+    "city": {
+     "stringValue": "Brawley"
+    },
+    "state": {
+     "stringValue": "CA"
+    },
+    "timezone": {
+     "stringValue": "America/Los_Angeles"
+    },
+    "venueName": {
+     "stringValue": "Bucklin Park"
+    },
+    "address": {
+     "stringValue": "800 S 8th St"
+    },
+    "category": {
+     "stringValue": "MUSIC"
+    },
+    "price": {
+     "integerValue": "0"
+    },
+    "status": {
+     "stringValue": "published"
+    },
+    "source": {
+     "stringValue": "user"
+    },
+    "geoPoint": {
+     "geoPointValue": {
+      "latitude": 32.9787,
+      "longitude": -115.5303
+     }
+    },
+    "title": {
+     "stringValue": "Not reviewed"
+    },
+    "startAt": {
+     "integerValue": "1799690400000"
+    }
+   }
+  },
+  {
    "name": "p/d/documents/events/endedxxxxxxxxxxxxxxx",
    "fields": {
     "citySlug": {
-     "stringValue": "el-centro"
+     "stringValue": "el-centro-ca"
     },
     "city": {
      "stringValue": "El Centro"
@@ -110,10 +316,19 @@
      "stringValue": "MUSIC"
     },
     "price": {
-     "doubleValue": 0
+     "integerValue": "0"
     },
     "status": {
      "stringValue": "published"
+    },
+    "source": {
+     "stringValue": "curated"
+    },
+    "geoPoint": {
+     "geoPointValue": {
+      "latitude": 32.7836,
+      "longitude": -115.5561
+     }
     },
     "title": {
      "stringValue": "Old concert"
@@ -124,48 +339,10 @@
    }
   },
   {
-   "name": "p/d/documents/events/nocityxxxxxxxxxxxxxx",
-   "fields": {
-    "citySlug": {
-     "stringValue": ""
-    },
-    "city": {
-     "stringValue": ""
-    },
-    "state": {
-     "stringValue": "CA"
-    },
-    "timezone": {
-     "stringValue": "America/Los_Angeles"
-    },
-    "venueName": {
-     "stringValue": "Bucklin Park"
-    },
-    "address": {
-     "stringValue": "800 S 8th St"
-    },
-    "category": {
-     "stringValue": "MUSIC"
-    },
-    "price": {
-     "doubleValue": 0
-    },
-    "status": {
-     "stringValue": "published"
-    },
-    "title": {
-     "stringValue": "No city"
-    },
-    "startAt": {
-     "integerValue": "1799517600000"
-    }
-   }
-  },
-  {
    "name": "p/d/documents/events/cancelledxxxxxxxxxxx",
    "fields": {
     "citySlug": {
-     "stringValue": "el-centro"
+     "stringValue": "el-centro-ca"
     },
     "city": {
      "stringValue": "El Centro"
@@ -186,10 +363,19 @@
      "stringValue": "MUSIC"
     },
     "price": {
-     "doubleValue": 0
+     "integerValue": "0"
     },
     "status": {
      "stringValue": "cancelled"
+    },
+    "source": {
+     "stringValue": "curated"
+    },
+    "geoPoint": {
+     "geoPointValue": {
+      "latitude": 32.7836,
+      "longitude": -115.5561
+     }
     },
     "title": {
      "stringValue": "Cancelled show"
@@ -200,10 +386,10 @@
    }
   },
   {
-   "name": "p/d/documents/events/draftxxxxxxxxxxxxxxx",
+   "name": "p/d/documents/events/hiddenxxxxxxxxxxxxxx",
    "fields": {
     "citySlug": {
-     "stringValue": "el-centro"
+     "stringValue": "el-centro-ca"
     },
     "city": {
      "stringValue": "El Centro"
@@ -224,13 +410,22 @@
      "stringValue": "MUSIC"
     },
     "price": {
-     "doubleValue": 0
+     "integerValue": "0"
     },
     "status": {
-     "stringValue": "draft"
+     "stringValue": "hidden"
+    },
+    "source": {
+     "stringValue": "curated"
+    },
+    "geoPoint": {
+     "geoPointValue": {
+      "latitude": 32.7836,
+      "longitude": -115.5561
+     }
     },
     "title": {
-     "stringValue": "Draft"
+     "stringValue": "Hidden"
     },
     "startAt": {
      "integerValue": "1799604000000"

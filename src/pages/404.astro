@@ -14,5 +14,8 @@ import Base from '../layouts/Base.astro';
   // An event link whose page is not built yet, or whose title changed: the id
   // at the end is enough to load it live.
   const id = location.pathname.match(/^\/event\/(?:.*-)?([A-Za-z0-9]{20})\/?$/)?.[1];
+  // A city page exists only while the city has upcoming events.
+  const city = location.pathname.match(/^\/([a-z0-9-]+-[a-z]{2})\/?$/)?.[1];
   if (id) location.replace(`/e/?id=${id}`);
+  else if (city) location.replace(`/?q=${encodeURIComponent(city.replaceAll('-', ' '))}`);
 </script>

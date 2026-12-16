@@ -6,10 +6,10 @@ import {
   addDoc, collection, connectFirestoreEmulator, deleteDoc, doc, GeoPoint, getDoc, getDocs, getFirestore, query,
   updateDoc, where, type Query,
 } from 'firebase/firestore/lite';
-import { eventFields, newEventFields, type EventInput } from './event-input.ts';
+import { eventFields, newEventFields, REVIEWED_FIELDS, type EventInput } from './event-input.ts';
 import { parseEventData, type SiteEvent } from './events.ts';
 import { firebaseConfig } from './firebase-config.ts';
-import { locate } from './geocode.ts';
+import type { Location } from './geocode.ts';
 
 // Set only for local tests; Vite drops the branch from the real build.
 const EMULATORS = import.meta.env.PUBLIC_USE_EMULATORS === '1';
@@ -52,21 +52,31 @@ export async function isAdmin(uid: string): Promise<boolean> {
   return (await getDoc(doc(db, 'users', uid))).data()?.role === 'admin';
 }
 
-async function contentOf(input: EventInput, known: SiteEvent['coords']) {
-  const at = known ?? (await locate(input.address, input.citySlug));
-  return { ...eventFields(input, at), geoPoint: new GeoPoint(at.lat, at.lng) };
-}
+const contentOf = (input: EventInput, location: Location, imageUrl: string): Record<string, unknown> => ({
+  ...eventFields(input, location),
+  geoPoint: location.coords && new GeoPoint(location.coords.lat, location.coords.lng),
+  imageUrl,
+});
 
 /** curatedUrl: leave it out for a user event; null or a URL makes a curated one. */
-export async function createEvent(uid: string, input: EventInput, imageUrl: string, curatedUrl?: string | null) {
-  const content = await contentOf(input, null);
-  const added = await addDoc(events, { ...content, imageUrl, ...newEventFields(uid, Date.now(), curatedUrl) });
+export async function createEvent(
+  uid: string, input: EventInput, location: Location, imageUrl: string, curatedUrl?: string | null,
+) {
+  const added = await addDoc(events, {
+    ...contentOf(input, location, imageUrl),
+    ...newEventFields(uid, Date.now(), curatedUrl),
+  });
   return added.id;
 }
 
-export async function updateEvent(old: SiteEvent, input: EventInput, imageUrl: string) {
-  const samePlace = old.address === input.address && old.citySlug === input.citySlug;
-  await updateDoc(doc(events, old.id), { ...(await contentOf(input, samePlace ? old.coords : null)), imageUrl });
+export async function updateEvent(id: string, input: EventInput, location: Location, imageUrl: string) {
+  const target = doc(events, id);
+  const old = (await getDoc(target)).data() ?? {};
+  const content = contentOf(input, location, imageUrl);
+  const same = (a: unknown, b: unknown) => (a instanceof GeoPoint && b instanceof GeoPoint ? a.isEqual(b) : a === b);
+  // The rules demand it: a reviewed event that changes has to be reviewed again.
+  const changed = REVIEWED_FIELDS.some((f) => !same(old[f], content[f]));
+  await updateDoc(target, { ...content, ...(old.reviewed === true && changed && { reviewed: false }) });
 }
 
 export const moderate = (id: string, change: { status?: SiteEvent['status']; reviewed?: boolean }) =>

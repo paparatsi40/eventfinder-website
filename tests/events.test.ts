@@ -19,7 +19,7 @@ const parse = (fields: FirestoreDocument['fields']): SiteEvent => {
 
 const NOW = Date.parse('2026-12-15T20:00:00Z'); // Tuesday noon in California
 const START = Date.parse('2026-12-19T03:00:00Z'); // Friday 18, 7 PM in California
-const full = { startAt: i(START), citySlug: s('el-centro'), venueName: s('Hall'), timezone: s('America/Los_Angeles'), source: s('curated') };
+const full = { startAt: i(START), citySlug: s('el-centro-ca'), city: s('El Centro'), state: s('CA'), venueName: s('Hall'), timezone: s('America/Los_Angeles'), source: s('curated') };
 
 test('old document: UTC day, no time, 0,0 ignored, unknown category', () => {
   const e = parse({
@@ -64,7 +64,7 @@ test('past, cancelled and incomplete events are not indexable', () => {
   assert.equal(isPast(parse(full), START + 7 * 3_600_000), true);
   assert.equal(isPast(parse({ ...full, endAt: i(START + 3_600_000) }), START + 2 * 3_600_000), true);
   assert.equal(isUpcoming(parse({ ...full, status: s('cancelled') }), NOW), false);
-  assert.equal(isIndexable(parse({ ...full, citySlug: s('nowhere') }), NOW), false);
+  assert.equal(isIndexable(parse({ ...full, state: s('Nowhere') }), NOW), false);
   assert.equal(isPast(parse({}), NOW), true);
 });
 
@@ -104,5 +104,5 @@ test('hostile values', () => {
 test('JSON-LD needs start, place and city', () => {
   assert.ok(eventJsonLd(parse(full), 'x'));
   assert.equal(eventJsonLd(parse({ ...full, venueName: s('') }), 'x'), null);
-  assert.equal(eventJsonLd(parse({ ...full, citySlug: s('') }), 'x'), null);
+  assert.equal(eventJsonLd(parse({ ...full, city: s('') }), 'x'), null);
 });

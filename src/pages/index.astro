@@ -1,41 +1,60 @@
 ---
+import Browse from '../components/Browse.astro';
 import EventList from '../components/EventList.astro';
 import PostPrompt from '../components/PostPrompt.astro';
 import Base from '../layouts/Base.astro';
+import { upcomingCities } from '../lib/cities.ts';
 import { isUpcoming } from '../lib/events.ts';
 import { BUILD_TIME, loadEvents } from '../lib/load-events.ts';
-import { CITIES } from '../lib/site.ts';
 
 const upcoming = (await loadEvents()).filter((e) => isUpcoming(e, BUILD_TIME));
-const count = (slug: string) => upcoming.filter((e) => e.citySlug === slug).length;
-const label = (n: number) => (n === 0 ? 'No events yet' : n === 1 ? '1 event' : `${n} events`);
+const cities = upcomingCities(upcoming, BUILD_TIME);
 ---
 
 <Base
   title="EventFinder - Events in Imperial Valley, California"
-  description="Find concerts, festivals, markets and meetups in El Centro, Imperial, Calexico, Brawley, Holtville and Seeley."
+  description="Find yard sales, markets, community events and concerts near you, in Imperial Valley and beyond."
   path="/"
 >
   <div class="hero">
     <div class="wrap">
       <h1>Find events near you in Imperial Valley</h1>
-      <p>Concerts, festivals, markets and meetups, from Calexico to Brawley.</p>
+      <p>Yard sales, markets and community events, as well as concerts and festivals.</p>
+      <form class="search" id="search" role="search" hidden>
+        <input type="search" name="q" aria-label="City or keyword" placeholder="City or keyword" autocomplete="off" />
+        <button class="btn light">Search</button>
+      </form>
     </div>
   </div>
   <div class="wrap">
-    <h2>Browse by city</h2>
-    <ul class="cities">
-      {CITIES.map((c) => <li><a href={`/${c.slug}/`}>{c.name}<span>{label(count(c.slug))}</span></a></li>)}
-    </ul>
     {
-      upcoming.length > 0 ? (
-        <section>
-          <h2>Upcoming events</h2>
-          <EventList events={upcoming.slice(0, 24)} />
+      cities.length > 0 && (
+        <section id="cities">
+          <h2>Browse by city</h2>
+          <ul class="cities">
+            {cities.map((c) => (
+              <li>
+                <a href={`/${c.slug}/`}>
+                  {c.name}, {c.state}
+                  <span>{c.events.length === 1 ? '1 event' : `${c.events.length} events`}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
         </section>
-      ) : (
-        <PostPrompt />
       )
     }
+    <Browse events={upcoming}>
+      {
+        upcoming.length > 0 ? (
+          <section>
+            <h2>Upcoming events</h2>
+            <EventList events={upcoming.slice(0, 24)} />
+          </section>
+        ) : (
+          <PostPrompt />
+        )
+      }
+    </Browse>
   </div>
 </Base>

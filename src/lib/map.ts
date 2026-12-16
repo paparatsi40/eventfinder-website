@@ -1,0 +1,81 @@
+// Leaflet with OpenStreetMap tiles. Import this file only with import(), so that
+// the library is downloaded when somebody looks at a map.
+import L from 'leaflet';
+import 'leaflet.markercluster'; // Extends the global L that Leaflet sets.
+// As URLs: a plain import would add these styles to the first load of the pages.
+import leafletCss from 'leaflet/dist/leaflet.css?url';
+import clusterCss from 'leaflet.markercluster/dist/MarkerCluster.css?url';
+import type { FeedEvent } from './feed.ts';
+import type { Coords } from './geocode.ts';
+import { node } from './ui.ts';
+
+const APPROXIMATE = 'Approximate location: center of the city.';
+
+const styles = Promise.all(
+  [leafletCss, clusterCss].map(
+    (href) =>
+      new Promise<void>((resolve, reject) => {
+        const link = node('link', '', { rel: 'stylesheet', href });
+        link.onload = () => resolve();
+        link.onerror = () => reject(new Error('The map styles did not load'));
+        document.head.append(link);
+      }),
+  ),
+);
+
+function base(element: HTMLElement, options: L.MapOptions = {}): L.Map {
+  const map = L.map(element, options);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  }).addTo(map);
+  return map;
+}
+
+const pin = (approximate: boolean) =>
+  L.divIcon({
+    className: approximate ? 'pin approximate' : 'pin',
+    iconSize: [28, 28],
+    iconAnchor: [14, 28],
+    popupAnchor: [0, -26],
+  });
+
+/** One pin, or a circle when only the city is known. */
+export async function showPlace(element: HTMLElement, at: Coords, approximate: boolean): Promise<void> {
+  await styles;
+  // Without dragging on touch screens, where the map would trap the scroll.
+  const map = base(element, { scrollWheelZoom: false, dragging: !L.Browser.mobile });
+  map.setView([at.lat, at.lng], approximate ? 11 : 15);
+  if (approximate) L.circle([at.lat, at.lng], { radius: 3000, color: '#4c3a9e' }).addTo(map);
+  else L.marker([at.lat, at.lng], { icon: pin(false), interactive: false, keyboard: false }).addTo(map);
+}
+
+function popup(e: FeedEvent): HTMLElement {
+  const box = node('div');
+  box.append(node('a', e.title, { href: e.path }), node('p', e.when));
+  if (e.approximate) box.append(node('p', APPROXIMATE));
+  return box;
+}
+
+/** A map of many events. Returns a function that replaces the events on it. */
+export async function showEvents(element: HTMLElement): Promise<(events: FeedEvent[]) => void> {
+  await styles;
+  const map = base(element);
+  const group = L.markerClusterGroup({
+    showCoverageOnHover: false,
+    maxClusterRadius: 45,
+    iconCreateFunction: (cluster) =>
+      L.divIcon({ className: 'pin-group', html: String(cluster.getChildCount()), iconSize: [40, 40] }),
+  }).addTo(map);
+  return (events) => {
+    group.clearLayers();
+    for (const e of events) {
+      if (e.lat === null || e.lng === null) continue;
+      const marker = L.marker([e.lat, e.lng], { icon: pin(e.approximate), title: e.title, alt: e.title });
+      group.addLayer(marker.bindPopup(() => popup(e)));
+    }
+    map.invalidateSize();
+    const bounds = group.getBounds();
+    if (bounds.isValid()) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+  };
+}

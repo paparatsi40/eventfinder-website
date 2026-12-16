@@ -1,6 +1,6 @@
 // Event model shared by the build and by the browser page /e/.
 // No DOM and no Node APIs here.
-import { CITIES, DEFAULT_TIMEZONE, findCity } from './site.ts';
+import { citySlugOf, DEFAULT_TIMEZONE, slugBase, stateCode, STATES } from './places.ts';
 
 export const FIRESTORE_EVENTS =
   'https://firestore.googleapis.com/v1/projects/eventfinder-1e921/databases/(default)/documents/events';
@@ -40,13 +40,15 @@ export interface SiteEvent {
   venueName: string;
   address: string;
   city: string;
-  /** Only set when it is one of the cities of this site. */
+  /** "el-centro-ca". Null when the document has no city or no US state. */
   citySlug: string | null;
   state: string;
   country: string;
   /** Old documents: free text. */
   legacyLocation: string;
   coords: { lat: number; lng: number } | null;
+  /** The coordinates are the center of the city, not the address. */
+  approximate: boolean;
   price: number | null;
   imageUrl: string | null;
   externalUrl: string | null;
@@ -129,7 +131,10 @@ export function parseEventData(id: string, f: Record<string, unknown>): SiteEven
   const title = str(f.title);
   if (!isValidId(id) || !title) return null;
 
-  const city = findCity(str(f.citySlug));
+  const city = str(f.city);
+  const state = stateCode(str(f.state));
+  // Built from the city and the state, so that the URL always says what the page says.
+  const citySlug = str(f.citySlug) && state ? citySlugOf(city, state) : '';
   const tz = str(f.timezone);
   const startAt = instant(f.startAt);
   const endAt = instant(f.endAt);
@@ -143,17 +148,18 @@ export function parseEventData(id: string, f: Record<string, unknown>): SiteEven
     category: Object.hasOwn(CATEGORIES, category) ? category : 'OTHER',
     startAt,
     endAt: startAt !== null && endAt !== null && endAt > startAt ? endAt : null,
-    timezone: validTimezone(tz) ? tz : (city?.timezone ?? DEFAULT_TIMEZONE),
+    timezone: validTimezone(tz) ? tz : state ? STATES[state].zones[0] : DEFAULT_TIMEZONE,
     legacyDate: instant(f.date),
     legacyTime: str(f.time),
     venueName: str(f.venueName),
     address: str(f.address),
-    city: str(f.city) || (city?.name ?? ''),
-    citySlug: city?.slug ?? null,
-    state: str(f.state) || (city?.state ?? ''),
-    country: str(f.country) || (city ? 'US' : ''),
+    city,
+    citySlug: citySlug || null,
+    state: state ?? str(f.state),
+    country: str(f.country) || (state ? 'US' : ''),
     legacyLocation: str(f.location),
     coords: coordinates(f),
+    approximate: f.geoApproximate === true,
     price: price !== null && price >= 0 ? price : null,
     imageUrl: safeUrl(str(f.imageUrl), true),
     externalUrl: safeUrl(str(f.externalUrl)),
@@ -170,14 +176,7 @@ export const parseEvent = (doc: FirestoreDocument): SiteEvent | null =>
   );
 
 export function slugify(text: string): string {
-  const slug = text
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .slice(0, 60)
-    .replace(/^-+|-+$/g, '');
-  return slug || 'event';
+  return slugBase(text).slice(0, 60).replace(/-+$/, '') || 'event';
 }
 
 export const eventSlug = (e: SiteEvent): string => `${slugify(e.title)}-${e.id}`;
@@ -186,11 +185,13 @@ export const eventPath = (e: SiteEvent): string => `/event/${eventSlug(e)}/`;
 /** Sort key and the moment the event starts, as well as we know it. */
 export const startsAt = (e: SiteEvent): number | null => e.startAt ?? e.legacyDate;
 
-export function isPast(e: SiteEvent, now: number): boolean {
-  if (e.startAt !== null) return (e.endAt ?? e.startAt + DEFAULT_DURATION) < now;
-  // Without any date we cannot promise that it is still to come.
-  return e.legacyDate === null || e.legacyDate + LEGACY_DAY_OVER < now;
+export function endsAt(e: SiteEvent): number | null {
+  if (e.startAt !== null) return e.endAt ?? e.startAt + DEFAULT_DURATION;
+  return e.legacyDate === null ? null : e.legacyDate + LEGACY_DAY_OVER;
 }
+
+/** Without any date we cannot promise that it is still to come. */
+export const isPast = (e: SiteEvent, now: number): boolean => (endsAt(e) ?? 0) < now;
 
 export const isVisible = (e: SiteEvent): boolean => e.status !== 'hidden';
 
@@ -239,11 +240,11 @@ export function formatPlace(e: SiteEvent): string {
   return [e.venueName, e.address, region].filter(Boolean).join(' · ') || e.legacyLocation;
 }
 
-export function mapUrl(e: SiteEvent): string | null {
+/** What to ask a map app for: the address, which people recognize, or the coordinates. */
+export function mapTarget(e: SiteEvent): string | null {
   const text = [e.venueName, e.address, e.city, e.state].filter(Boolean).join(', ');
-  const query =
-    e.venueName || e.address ? text : e.coords ? `${e.coords.lat},${e.coords.lng}` : text || e.legacyLocation;
-  return query ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}` : null;
+  if (e.venueName || e.address) return text;
+  return e.coords ? `${e.coords.lat},${e.coords.lng}` : text || e.legacyLocation || null;
 }
 
 /** 2026-12-18T19:00:00-08:00: the local time with its offset, as Google asks for. */
@@ -288,8 +289,7 @@ export function eventJsonLd(e: SiteEvent, pageUrl: string): Record<string, unkno
         ...(e.state && { addressRegion: e.state }),
         ...(e.country && { addressCountry: e.country }),
       },
-      // The city center stands in for an address that could not be located.
-      ...(e.coords && !CITIES.some((c) => c.lat === e.coords?.lat && c.lng === e.coords.lng) && {
+      ...(e.coords && !e.approximate && {
         geo: { '@type': 'GeoCoordinates', latitude: e.coords.lat, longitude: e.coords.lng },
       }),
     },

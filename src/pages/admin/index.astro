@@ -2,7 +2,7 @@
 import AuthGate from '../../components/AuthGate.astro';
 import Base from '../../layouts/Base.astro';
 import { CATEGORIES } from '../../lib/events.ts';
-import { CITIES } from '../../lib/site.ts';
+import { TIMEZONES } from '../../lib/places.ts';
 ---
 
 <Base title="Admin - EventFinder" description="EventFinder administration." noindex>
@@ -30,10 +30,13 @@ import { CITIES } from '../../lib/site.ts';
           <h2>Import curated events</h2>
           <p>
             <a href="/events-template.csv" download>Download the CSV template</a>. Dates as 2026-12-31 or 12/31/2026,
-            times as 19:00 or 7:00 PM (Pacific Time). An empty price means free.
+            times as 19:00 or 7:00 PM, in the local time of the city. An empty price means free.
           </p>
           <p class="hint">Categories: {Object.keys(CATEGORIES).join(', ')}.</p>
-          <p class="hint">Cities: {CITIES.map((c) => c.name).join(', ')}.</p>
+          <p class="hint">
+            Any US city, with its state. The timezone column is needed only in states with two time zones:{' '}
+            {Object.values(TIMEZONES).join(', ')}.
+          </p>
           <div class="form"><label>CSV file <input type="file" id="csv" accept=".csv,text/csv" /></label></div>
           <p id="csv-message" role="status"></p>
           <ul class="manage" id="csv-rows"></ul>
@@ -47,8 +50,10 @@ import { CITIES } from '../../lib/site.ts';
 <script>
   import { withUser } from '../../lib/auth-gate.ts';
   import { createEvent, deleteEvent, isAdmin, listAllEvents, moderate, type OwnedEvent } from '../../lib/backend.ts';
-  import { readImport, type ImportRow } from '../../lib/csv-import.ts';
+  import { duplicateKey, readImport, type ImportRow } from '../../lib/csv-import.ts';
+  import { moveTo, type EventInput } from '../../lib/event-input.ts';
   import { formatDate, formatPlace, formatTime, isPast, startsAt } from '../../lib/events.ts';
+  import { lookUp, type Location } from '../../lib/geocode.ts';
   import { el, messageFor, node } from '../../lib/ui.ts';
 
   let events: OwnedEvent[] = [];
@@ -116,6 +121,14 @@ import { CITIES } from '../../lib/site.ts';
     return li;
   }
 
+  // ---------------------------------------------------------------- CSV import
+
+  interface Ready {
+    row: ImportRow;
+    value: EventInput;
+    location: Location;
+  }
+
   /** Excel on Windows may save CSV files as Windows-1252 instead of UTF-8. */
   async function readText(file: File): Promise<string> {
     const bytes = await file.arrayBuffer();
@@ -127,7 +140,7 @@ import { CITIES } from '../../lib/site.ts';
   }
 
   function rowItem(r: ImportRow) {
-    const state = r.errors.length > 0 ? 'Error' : r.duplicate ? 'Skipped: already exists' : 'Ready';
+    const state = r.errors.length > 0 ? 'Error' : r.duplicate ? 'Skipped: already exists' : 'Valid';
     const li = node('li');
     li.append(
       node('strong', `Row ${r.line}: ${r.title || '(no title)'}`),
@@ -137,15 +150,60 @@ import { CITIES } from '../../lib/site.ts';
     return li;
   }
 
+  function describe({ value, location }: Ready): string {
+    const where = !location.coords ? 'no map location' : location.approximate ? 'center of the city' : 'address found';
+    return `Ready: ${value.city}, ${value.state} (${where})`;
+  }
+
+  /** Finds the address of a row. When the map disagrees, waits until the admin chooses. */
+  async function resolvePlace(row: ImportRow, li: HTMLElement): Promise<Ready> {
+    const value = row.value!;
+    const tag = li.querySelector('.tag')!;
+    const finish = (ready: Ready) => {
+      tag.textContent = describe(ready);
+      return ready;
+    };
+    tag.textContent = 'Looking for the address…';
+    const found = await lookUp(value.address, value.city, value.state);
+    if (found.kind === 'ok') return finish({ row, value, location: found.location });
+
+    const written = `${value.city}, ${value.state}`;
+    const choices: [string, Ready][] = [];
+    if (found.kind === 'elsewhere') {
+      const other = `${found.city}, ${found.state}`;
+      tag.textContent = `The map places this address in ${other}, but the file says ${written}. Choose one, or fix the file.`;
+      const moved = moveTo(value, found.city, found.state);
+      if (moved) choices.push([`Use ${other}`, { row, value: moved, location: found.there }]);
+      choices.push([`Keep ${written}`, { row, value, location: found.here }]);
+    } else {
+      tag.textContent = `${written} is not on the map. Confirm it, or fix the file.`;
+      choices.push([`Keep ${written}`, { row, value, location: found.location }]);
+    }
+    return new Promise((resolve) => {
+      const links = node('div', '', { className: 'links' });
+      for (const [text, ready] of choices) {
+        const button = node('button', text, { type: 'button', className: 'link' });
+        button.addEventListener('click', () => {
+          links.remove();
+          resolve(finish(ready));
+        });
+        links.append(button);
+      }
+      li.append(links);
+    });
+  }
+
   function setUpImport(uid: string) {
     const input = el<HTMLInputElement>('csv');
     const start = el<HTMLButtonElement>('csv-import');
     const tell = (text: string) => (el('csv-message').textContent = text);
-    let pending: ImportRow[] = [];
+    let ready: Ready[] = [];
+    let turn = 0;
 
     input.addEventListener('change', async () => {
+      const mine = ++turn; // Another file may be chosen while this one is checked.
       start.hidden = true;
-      pending = [];
+      ready = [];
       el('csv-rows').replaceChildren();
       tell('');
       const file = input.files?.[0];
@@ -155,22 +213,38 @@ import { CITIES } from '../../lib/site.ts';
         // Read again, so that events added meanwhile count as duplicates.
         rows = readImport(await readText(file), await listAllEvents(), Date.now());
       } catch (error) {
-        tell(messageFor(error));
+        if (mine === turn) tell(messageFor(error));
         return;
       }
-      el('csv-rows').replaceChildren(...rows.map(rowItem));
+      if (mine !== turn) return;
+      const items = rows.map(rowItem);
+      el('csv-rows').replaceChildren(...items);
       const bad = rows.filter((r) => r.errors.length > 0).length;
       if (bad > 0) {
         tell(`Rows with errors: ${bad} of ${rows.length}. Nothing was written. Fix the file and choose it again.`);
         return;
       }
-      pending = rows.filter((r) => !r.duplicate);
-      if (pending.length === 0) {
+      const pending = rows.filter((r) => !r.duplicate).length;
+      if (pending === 0) {
         tell('All these events already exist.');
         return;
       }
-      tell(`Events ready: ${pending.length}. Importing takes about ${Math.ceil(pending.length * 1.5)} seconds.`);
-      start.textContent = `Import (${pending.length})`;
+      let checked = 0;
+      const progress = () => tell(`Addresses checked: ${checked} of ${pending}. Nothing is written yet.`);
+      progress();
+      const resolved = await Promise.all(
+        rows.flatMap((row, i) =>
+          row.duplicate ? [] : [resolvePlace(row, items[i]).then((r) => {
+            checked++;
+            if (mine === turn) progress();
+            return r;
+          })],
+        ),
+      );
+      if (mine !== turn) return;
+      ready = resolved;
+      tell(`Events ready: ${ready.length}. Nothing is written yet.`);
+      start.textContent = `Import (${ready.length})`;
       start.hidden = false;
     });
 
@@ -179,14 +253,18 @@ import { CITIES } from '../../lib/site.ts';
       input.disabled = true;
       let done = 0;
       try {
-        for (const row of pending) {
-          tell(`Importing ${done + 1} of ${pending.length}… Keep this page open.`);
-          await createEvent(uid, row.value!, row.imageUrl, row.externalUrl);
+        // Taking the city the map found can turn two rows into the same event.
+        const written = new Set<string>();
+        for (const { row, value, location } of ready) {
+          tell(`Importing ${done + 1} of ${ready.length}… Keep this page open.`);
+          const key = duplicateKey(value.title, value.startAt, value.citySlug);
+          if (!written.has(key)) await createEvent(uid, value, location, row.imageUrl, row.externalUrl);
+          written.add(key);
           done++;
         }
-        tell(`Events imported: ${done}.`);
+        tell(`Events imported: ${written.size}.`);
       } catch (error) {
-        tell(`Stopped after ${done} of ${pending.length}. ${messageFor(error)} Choose the same file to continue: events already imported are skipped.`);
+        tell(`Stopped after ${done} of ${ready.length}. ${messageFor(error)} Choose the same file to continue: events already imported are skipped.`);
       }
       input.disabled = false;
       input.value = '';

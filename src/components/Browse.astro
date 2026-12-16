@@ -1,0 +1,32 @@
+---
+// Event list (the slot, plain HTML) with search and map on top; see src/lib/browse.ts.
+import type { SiteEvent } from '../lib/events.ts';
+
+interface Props {
+  events: SiteEvent[];
+  /** Limits search and map to one city. */
+  city?: string;
+}
+const { events, city } = Astro.props;
+---
+
+<div id="browse" data-city={city} data-mappable={events.some((e) => e.coords) ? '' : undefined}>
+  <div class="toggle" id="views" role="group" aria-label="View" hidden>
+    <button type="button" value="list" aria-pressed="true">List</button>
+    <button type="button" value="map" aria-pressed="false">Map</button>
+  </div>
+  <p id="browse-status" role="status"></p>
+  <section class="panel" id="no-results" hidden>
+    <h2 id="no-results-title"></h2>
+    <p>Do you know of one? Post it so that others can find it.</p>
+    <a class="btn" href="/post-your-event/">Post your event</a>
+  </section>
+  <ul class="events" id="results" hidden></ul>
+  <div id="map-view" hidden><div class="map" id="map"></div></div>
+  <div id="static-list"><slot /></div>
+</div>
+
+<script>
+  import { setUpBrowse } from '../lib/browse.ts';
+  setUpBrowse();
+</script>

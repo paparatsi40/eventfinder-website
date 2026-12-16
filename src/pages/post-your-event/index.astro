@@ -3,12 +3,18 @@ import AuthGate from '../../components/AuthGate.astro';
 import Base from '../../layouts/Base.astro';
 import { LIMITS } from '../../lib/event-input.ts';
 import { CATEGORIES } from '../../lib/events.ts';
-import { CITIES } from '../../lib/site.ts';
+import { loadEvents } from '../../lib/load-events.ts';
+import { STATES, TIMEZONES } from '../../lib/places.ts';
+
+// Suggestions: every city that has had an event, once.
+const cities = new Map(
+  (await loadEvents()).filter((e) => e.citySlug !== null).map((e) => [e.citySlug, { name: e.city, state: e.state }]),
+);
 ---
 
 <Base
   title="Post your event - EventFinder"
-  description="Post your event for free in El Centro, Imperial, Calexico, Brawley, Holtville or Seeley."
+  description="Post your event for free: yard sales, markets, concerts, classes and community events."
   path="/post-your-event/"
 >
   <div class="wrap event">
@@ -35,14 +41,24 @@ import { CITIES } from '../../lib/site.ts';
           <label>Start time <input type="time" name="startTime" required /></label>
           <label>End time <span class="hint">Optional</span> <input type="time" name="endTime" /></label>
         </div>
-        <p class="hint">Pacific Time. An end time before the start means the next day.</p>
-        <label>
-          City
-          <select name="citySlug" required>
-            <option value="">Choose one</option>
-            {CITIES.map((c) => <option value={c.slug}>{c.name}</option>)}
-          </select>
-        </label>
+        <p class="hint">Local time of the city. An end time before the start means the next day.</p>
+        <div class="row">
+          <label>City <input name="city" maxlength={LIMITS.city} list="city-list" autocomplete="off" required /></label>
+          <label>State <input name="state" maxlength="30" list="state-list" placeholder="CA" autocomplete="off" required /></label>
+          <label>
+            Time zone
+            <select name="timezone" required>
+              <option value="">Choose one</option>
+              {Object.entries(TIMEZONES).map(([id, name]) => <option value={id}>{name}</option>)}
+            </select>
+          </label>
+        </div>
+        <datalist id="city-list">
+          {[...cities.values()].map((c) => <option value={c.name} data-state={c.state}>{c.state}</option>)}
+        </datalist>
+        <datalist id="state-list">
+          {Object.entries(STATES).map(([code, { name }]) => <option value={code}>{name}</option>)}
+        </datalist>
         <label>Venue <input name="venueName" maxlength={LIMITS.venueName} placeholder="Community Center" required /></label>
         <label>Street address <input name="address" maxlength={LIMITS.address} placeholder="123 Main St" required /></label>
         <p class="hint">The address is public and is sent to OpenStreetMap to place the event on the map.</p>
@@ -61,6 +77,14 @@ import { CITIES } from '../../lib/site.ts';
           <label>Company fax <input name="company_fax" tabindex="-1" autocomplete="off" /></label>
         </div>
         <ul class="error" id="form-errors" role="alert" hidden></ul>
+        <div class="notice" id="confirm" role="alertdialog" aria-labelledby="confirm-text" tabindex="-1" hidden>
+          <p id="confirm-text"></p>
+          <div class="actions" id="confirm-actions"></div>
+        </div>
+        <p class="hint" id="review-hint" hidden>
+          EventFinder has reviewed this event. If you change its title, description, date, place or image, it will be
+          reviewed again before it appears in search engines.
+        </p>
         <div class="actions"><button class="btn" id="submit">Publish event</button></div>
       </form>
     </AuthGate>
@@ -71,10 +95,11 @@ import { CITIES } from '../../lib/site.ts';
   import type { User } from 'firebase/auth';
   import { withUser } from '../../lib/auth-gate.ts';
   import { createEvent, getEvent, updateEvent, uploadImage, type OwnedEvent } from '../../lib/backend.ts';
-  import { toLocal, toRaw, validateEvent } from '../../lib/event-input.ts';
+  import { toLocal, toRaw, validateEvent, type EventInput } from '../../lib/event-input.ts';
   import { isValidId } from '../../lib/events.ts';
   import { compressImage } from '../../lib/image.ts';
-  import { DEFAULT_TIMEZONE } from '../../lib/site.ts';
+  import { lookUp, type Location } from '../../lib/geocode.ts';
+  import { DEFAULT_TIMEZONE, slugBase, stateCode, STATES } from '../../lib/places.ts';
   import { el, messageFor, node } from '../../lib/ui.ts';
 
   const form = el<HTMLFormElement>('event-form');
@@ -89,6 +114,62 @@ import { CITIES } from '../../lib/site.ts';
     if (errors.length > 0) el('form-errors').scrollIntoView({ block: 'center' });
   }
 
+  /** Fills in the state of a suggested city, and the time zone of a state that has only one. */
+  function completePlace(changed: EventTarget | null) {
+    if (changed === field('city') && !field('state').value) {
+      const same = [...document.querySelectorAll<HTMLOptionElement>('#city-list option')].filter(
+        (o) => slugBase(o.value) === slugBase(field('city').value),
+      );
+      if (same.length === 1) field('state').value = same[0].dataset.state!;
+      else return;
+    } else if (changed !== field('state')) return;
+    const zones = STATES[stateCode(field('state').value) ?? '']?.zones ?? [];
+    if (!zones.includes(field('timezone').value)) field('timezone').value = zones.length === 1 ? zones[0] : '';
+  }
+
+  /** Asks inside the form. Gives the position of the chosen answer. */
+  function ask(text: string, answers: string[]): Promise<number> {
+    el('confirm-text').textContent = text;
+    el('confirm').hidden = false;
+    return new Promise((resolve) => {
+      el('confirm-actions').replaceChildren(
+        ...answers.map((answer, i) => {
+          const button = node('button', answer, { type: 'button', className: 'btn outline' });
+          button.addEventListener('click', () => {
+            el('confirm').hidden = true;
+            resolve(i);
+          });
+          return button;
+        }),
+      );
+      el('confirm').focus();
+      el('confirm').scrollIntoView({ block: 'center' });
+    });
+  }
+
+  /** Where the event is. "retry" after taking the city that was found; null to go on editing. */
+  async function confirmPlace(value: EventInput): Promise<Location | 'retry' | null> {
+    const found = await lookUp(value.address, value.city, value.state);
+    const written = `${value.city}, ${value.state}`;
+    if (found.kind === 'ok') return found.location;
+    if (found.kind === 'unknown-city') {
+      const answer = await ask(`We could not find ${written} on the map. Is it spelled correctly?`, [
+        'Yes, save it', 'Go back and edit',
+      ]);
+      return answer === 0 ? found.location : null;
+    }
+    const other = `${found.city}, ${found.state}`;
+    const answer = await ask(`The map places this address in ${other}, but you wrote ${written}. Which one is right?`, [
+      `Use ${other}`, `Keep ${written}`, 'Go back and edit',
+    ]);
+    if (answer === 1) return found.here;
+    if (answer === 2) return null;
+    field('city').value = found.city;
+    field('state').value = found.state;
+    completePlace(field('state'));
+    return 'retry';
+  }
+
   async function loadForEdit(id: string, user: User): Promise<OwnedEvent> {
     const event = isValidId(id) ? await getEvent(id) : null;
     if (!event || event.organizerId !== user.uid) throw new Error('We could not find this event among yours.');
@@ -97,6 +178,7 @@ import { CITIES } from '../../lib/site.ts';
     form.querySelector<HTMLInputElement>(`[name=cost][value=${raw.price ? 'paid' : 'free'}]`)!.checked = true;
     showPrice();
     el('keep-image').hidden = !event.imageUrl;
+    el('review-hint').hidden = !event.reviewed;
     return event;
   }
 
@@ -120,7 +202,10 @@ import { CITIES } from '../../lib/site.ts';
     } else {
       field('date').min = toLocal(Date.now(), DEFAULT_TIMEZONE).date;
     }
-    form.addEventListener('change', showPrice);
+    form.addEventListener('change', (event) => {
+      showPrice();
+      completePlace(event.target);
+    });
 
     // Kept between attempts, so that a retry does not upload the picture twice.
     let uploaded: { file: File; url: string } | null = null;
@@ -138,8 +223,8 @@ import { CITIES } from '../../lib/site.ts';
       const { errors, value } = validateEvent(
         {
           title: get('title'), description: get('description'), category: get('category'), date: get('date'),
-          startTime: get('startTime'), endTime: get('endTime'), citySlug: get('citySlug'),
-          venueName: get('venueName'), address: get('address'), price: isPaid() ? get('price') : '',
+          startTime: get('startTime'), endTime: get('endTime'), city: get('city'), state: get('state'),
+          timezone: get('timezone'), venueName: get('venueName'), address: get('address'), price: isPaid() ? get('price') : '',
         },
         Date.now(),
         { allowPast: editing !== null },
@@ -152,16 +237,29 @@ import { CITIES } from '../../lib/site.ts';
       const label = submit.textContent;
       submit.disabled = true;
       submit.textContent = 'Saving…';
+      const ready = () => {
+        submit.disabled = false;
+        submit.textContent = label;
+      };
       try {
+        const samePlace =
+          editing?.coords && editing.address === value.address && editing.city === value.city && editing.state === value.state;
+        const place = samePlace
+          ? { coords: editing!.coords, approximate: editing!.approximate }
+          : await confirmPlace(value);
+        if (place === null || place === 'retry') {
+          ready();
+          if (place === 'retry') form.requestSubmit();
+          return;
+        }
         const image = await imageUrl();
         let id = editing?.id;
-        if (editing) await updateEvent(editing, value, image);
-        else id = await createEvent(user.uid, value, image);
+        if (editing) await updateEvent(editing.id, value, place, image);
+        else id = await createEvent(user.uid, value, place, image);
         location.assign(`/e/?id=${id}&saved=${editing ? 'edit' : 'new'}`);
       } catch (error) {
         showErrors([messageFor(error)]);
-        submit.disabled = false;
-        submit.textContent = label;
+        ready();
       }
     });
   });
