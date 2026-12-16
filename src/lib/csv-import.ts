@@ -1,14 +1,25 @@
 // Reads the CSV of curated events. No DOM and no Firebase here.
 import { validateEvent, type EventInput } from './event-input.ts';
 import { safeUrl, type SiteEvent } from './events.ts';
-import { TIMEZONES } from './places.ts';
+import type { Coords } from './geocode.ts';
+import { slugBase, TIMEZONES } from './places.ts';
 
 export const CSV_HEADERS = [
-  'title', 'description', 'category', 'date', 'start_time', 'end_time', 'city', 'state', 'venue', 'address', 'price',
+  'title', 'description', 'eventType', 'date', 'start_time', 'end_time', 'city', 'state', 'venue', 'address', 'price',
   'image_url', 'external_url',
 ] as const;
-/** May be left out of the file: only states with two time zones need it. */
-const OPTIONAL_HEADER = 'timezone';
+/** May be left out of the file. Only states with two time zones need the time zone. */
+const OPTIONAL_HEADERS = ['timezone', 'latitude', 'longitude'] as const;
+
+/** event_type and eventType are the same column. */
+const columnKey = (name: string) => name.trim().toLowerCase().replaceAll('_', '');
+
+/** Coordinates of a row: null when empty, undefined when wrong. Wide limits of the US with Puerto Rico. */
+function csvCoords(latitude: string, longitude: string): Coords | null | undefined {
+  if (!latitude && !longitude) return null;
+  const [lat, lng] = [latitude, longitude].map((x) => (/^-?\d+(\.\d+)?$/.test(x) ? Number(x) : NaN));
+  return lat >= 17 && lat <= 72 && lng >= -180 && lng <= -64 ? { lat, lng } : undefined;
+}
 
 const MAX_ROWS = 200;
 
@@ -77,6 +88,8 @@ export interface ImportRow {
   errors: string[];
   duplicate: boolean;
   value: EventInput | null;
+  /** Given in the file: no need to look the address up. */
+  coords: Coords | null;
   imageUrl: string;
   externalUrl: string | null;
 }
@@ -88,20 +101,21 @@ export const duplicateKey = (title: string, startAt: number | null, citySlug: st
 export function readImport(text: string, existing: SiteEvent[], now: number): ImportRow[] {
   const [header, ...rows] = parseCsv(text);
   if (!header) throw new Error('The file is empty.');
-  const names = header.map((h) => h.trim().toLowerCase());
-  const missing = CSV_HEADERS.filter((h) => !names.includes(h));
+  const names = header.map(columnKey);
+  const missing = CSV_HEADERS.filter((h) => !names.includes(columnKey(h)));
   if (missing.length > 0) throw new Error(`Missing columns: ${missing.join(', ')}.`);
   if (rows.length === 0) throw new Error('The file has no events.');
   if (rows.length > MAX_ROWS) throw new Error(`Import at most ${MAX_ROWS} events at a time.`);
 
   const seen = new Set(existing.map((e) => duplicateKey(e.title, e.startAt, e.citySlug)));
   return rows.map((cells, i) => {
-    const get = (name: (typeof CSV_HEADERS)[number] | typeof OPTIONAL_HEADER) => (cells[names.indexOf(name)] ?? '').trim();
+    const get = (name: (typeof CSV_HEADERS)[number] | (typeof OPTIONAL_HEADERS)[number]) =>
+      (cells[names.indexOf(columnKey(name))] ?? '').trim();
     const { errors, value } = validateEvent(
       {
         title: get('title'),
         description: get('description'),
-        category: get('category').toUpperCase(),
+        eventType: slugBase(get('eventType')),
         date: csvDate(get('date')),
         startTime: csvTime(get('start_time')),
         endTime: csvTime(get('end_time')),
@@ -121,9 +135,13 @@ export function readImport(text: string, existing: SiteEvent[], now: number): Im
     if (get('external_url') && (externalUrl === null || externalUrl.length > 2048)) {
       errors.push('external_url must be a web address.');
     }
+    const coords = csvCoords(get('latitude'), get('longitude'));
+    if (coords === undefined) {
+      errors.push('latitude and longitude must be a place in the US, such as 32.7761 and -115.5807, or both empty.');
+    }
     const key = value && duplicateKey(value.title, value.startAt, value.citySlug);
     const duplicate = key !== null && seen.has(key);
     if (key !== null) seen.add(key);
-    return { line: i + 2, title: get('title'), errors, duplicate, value, imageUrl: imageUrl ?? '', externalUrl };
+    return { line: i + 2, title: get('title'), errors, duplicate, value, coords: coords ?? null, imageUrl: imageUrl ?? '', externalUrl };
   });
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CSV_HEADERS, parseCsv, readImport } from '../src/lib/csv-import.ts';
+import { EVENT_TYPES } from '../src/lib/event-types.ts';
 import {
   eventFields, moveTo, newEventFields, toRaw, validateEvent, zonedToUtc, type RawEvent,
 } from '../src/lib/event-input.ts';
@@ -10,7 +11,7 @@ import { isIndexable, parseEventData } from '../src/lib/events.ts';
 const LA = 'America/Los_Angeles';
 const NOW = Date.parse('2026-12-15T20:00:00Z');
 const raw: RawEvent = {
-  title: ' Concert ', description: 'Live', category: 'MUSIC', date: '2026-12-18', startTime: '19:00', endTime: '22:00',
+  title: ' Concert ', description: 'Live', eventType: 'music', date: '2026-12-18', startTime: '19:00', endTime: '22:00',
   city: 'el  centro', state: 'california', timezone: '', venueName: 'Bucklin Park', address: '800 S 8th St', price: '',
 };
 
@@ -29,7 +30,7 @@ test('writes the canonical fields and the ones the app reads', () => {
   const { errors, value } = validateEvent(raw, NOW);
   assert.deepEqual(errors, []);
   assert.deepEqual(eventFields(value!, { coords: { lat: 32.78, lng: -115.56 }, approximate: false }), {
-    title: 'Concert', description: 'Live', category: 'MUSIC', price: 0,
+    title: 'Concert', description: 'Live', eventType: 'music', category: 'MUSIC', price: 0,
     startAt: Date.parse('2026-12-19T03:00:00Z'), endAt: Date.parse('2026-12-19T06:00:00Z'),
     timezone: LA, city: 'El Centro', citySlug: 'el-centro-ca', state: 'CA', country: 'US',
     venueName: 'Bucklin Park', address: '800 S 8th St',
@@ -56,7 +57,7 @@ test('an event survives being saved, read and edited', () => {
 
 test('rejects bad input', () => {
   const bad: Partial<RawEvent>[] = [
-    { title: ' ' }, { title: 'a'.repeat(201) }, { description: 'a'.repeat(5001) }, { category: 'toString' },
+    { title: ' ' }, { title: 'a'.repeat(201) }, { description: 'a'.repeat(5001) }, { eventType: 'toString' }, { eventType: 'MUSIC' }, { eventType: '' },
     { city: '' }, { city: '???' }, { city: 'a'.repeat(50) }, { state: 'Baja California' }, { state: '' },
     { state: 'TX' }, { timezone: 'Europe/Madrid' }, { date: '2026-12-14' }, { date: '2030-01-01' }, { date: '' }, { startTime: '' },
     { endTime: '25:00' }, { venueName: '' }, { address: '' }, { price: '-1' }, { price: 'abc' }, { price: '1e3' },
@@ -114,4 +115,30 @@ test('CSV: row errors and duplicates', () => {
   const existing = parseEventData('x', { title: 'SHOW', startAt: rows[0].value!.startAt, city: 'EL CENTRO', state: 'CA', citySlug: 'el-centro-ca' })!;
   assert.equal(readImport(text, [existing], NOW)[0].duplicate, true);
   assert.throws(() => readImport('title\nx', [], NOW), /Missing columns/);
+});
+
+test('every type of event maps to a category of the app', () => {
+  const app = ['MUSIC', 'TECHNOLOGY', 'FOOD', 'SPORTS', 'ART', 'BUSINESS', 'EDUCATION', 'NETWORKING', 'OTHER'];
+  for (const eventType of Object.keys(EVENT_TYPES)) {
+    const fields = eventFields(validateEvent({ ...raw, eventType }, NOW).value!, { coords: null, approximate: false });
+    assert.equal(fields.eventType, eventType);
+    assert.ok(app.includes(String(fields.category)), eventType);
+  }
+});
+
+test('CSV: type of event and coordinates', () => {
+  const row = (type: string, lat: string, lng: string) =>
+    readImport(
+      'title,description,Event_Type,date,start_time,end_time,city,state,venue,address,price,image_url,external_url,latitude,longitude\n' +
+        `Show,,${type},2026-12-20,19:00,,El Centro,CA,Hall,1 Main St,,,,${lat},${lng}`,
+      [], NOW,
+    )[0];
+  const good = row('Yard Sale', '32.7761', '-115.5807');
+  assert.deepEqual([good.errors, good.value!.eventType, good.coords], [[], 'yard-sale', { lat: 32.7761, lng: -115.5807 }]);
+  assert.equal(row('music', '', '').coords, null);
+  // Half a pair, a lost minus sign, the pair swapped, and text.
+  for (const [lat, lng] of [['32.7', ''], ['32.7', '115.5'], ['-115.5', '32.7'], ['0', '0'], ['x', 'y']]) {
+    assert.equal(row('music', lat, lng).errors.length, 1, `${lat},${lng}`);
+  }
+  assert.equal(row('concert', '', '').errors.length, 1);
 });

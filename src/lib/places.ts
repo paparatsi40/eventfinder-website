@@ -82,3 +82,27 @@ export const PILOT_CITIES = [
   { oldSlug: 'holtville', name: 'Holtville', lat: 32.81392, lng: -115.37811 },
   { oldSlug: 'seeley', name: 'Seeley', lat: 32.79448, lng: -115.69044 },
 ] as const;
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Takes the city, state and postal code off the end of an address, because
+ * people write them there even with fields of their own. Another city stays.
+ */
+export function splitAddress(address: string, city: string, state: string): { street: string; postalCode: string } {
+  const text = address.trim().replace(/[\s,]+(?:USA|U\.S\.A\.|United States)$/i, '');
+  const zip = '(\\d{5})(?:-\\d{4})?';
+  const name = city.trim().split(/\s+/).map(escapeRegExp).join('\\s+');
+  const region = `(?:${[state, STATES[state]?.name].filter(Boolean).map((s) => escapeRegExp(s!)).join('|')})`;
+  const endings = [
+    ...(name && state ? [`[\\s,]+${name}[\\s,]+${region}\\.?(?:[\\s,]+${zip})?`] : []),
+    ...(name ? [`\\s*,\\s*${name}(?:[\\s,]+${zip})?`] : []),
+    ...(state ? [`[\\s,]+${region}[\\s,]+${zip}`] : []),
+    `\\s*,\\s*${zip}`,
+  ];
+  for (const ending of endings) {
+    const found = text.match(new RegExp(`^(.+?)${ending}$`, 'i'));
+    if (found) return { street: found[1], postalCode: found[2] ?? '' };
+  }
+  return { street: text, postalCode: '' };
+}

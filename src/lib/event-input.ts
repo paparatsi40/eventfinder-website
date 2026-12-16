@@ -1,8 +1,9 @@
 // Validation and Firestore shape of an event typed in the form or imported from CSV.
 // No DOM and no Firebase here.
-import { CATEGORIES, type SiteEvent } from './events.ts';
+import { EVENT_TYPES, isEventType, type EventType } from './event-types.ts';
+import type { SiteEvent } from './events.ts';
 import type { Location } from './geocode.ts';
-import { citySlugOf, cleanCity, stateCode, STATES, TIMEZONES } from './places.ts';
+import { citySlugOf, cleanCity, splitAddress, stateCode, STATES, TIMEZONES } from './places.ts';
 
 /** The same limits as firestore.rules, except city, which is limited only here. */
 export const LIMITS = { title: 200, description: 5000, venueName: 200, address: 200, city: 60 } as const;
@@ -14,7 +15,8 @@ const MAX_PRICE = 100_000;
 export interface RawEvent {
   title: string;
   description: string;
-  category: string;
+  /** One of EVENT_TYPES. */
+  eventType: string;
   /** YYYY-MM-DD */
   date: string;
   /** HH:MM, 24 hours */
@@ -32,7 +34,8 @@ export interface RawEvent {
   price: string;
 }
 
-export interface EventInput extends Omit<RawEvent, 'price' | 'endTime'> {
+export interface EventInput extends Omit<RawEvent, 'price' | 'endTime' | 'eventType'> {
+  eventType: EventType;
   citySlug: string;
   startAt: number;
   endAt: number | null;
@@ -87,7 +90,8 @@ export function validateEvent(
   const venueName = text('venueName', 'Venue', true);
   const address = text('address', 'Address', true);
   const city = cleanCity(text('city', 'City', true));
-  if (!Object.hasOwn(CATEGORIES, raw.category)) errors.push('Choose a category from the list.');
+  const { eventType } = raw;
+  if (!isEventType(eventType)) errors.push('Choose a type of event from the list.');
 
   const state = stateCode(raw.state);
   if (!state) errors.push('Enter a US state, such as CA or California.');
@@ -119,12 +123,12 @@ export function validateEvent(
   const price = priceText === '' ? 0 : Number(priceText);
   if (!/^(\d+(\.\d{1,2})?)?$/.test(priceText) || price > MAX_PRICE) errors.push('Enter a valid price, such as 12.50.');
 
-  if (errors.length > 0 || startAt === null || !state) return { errors, value: null };
-  const { date, startTime, category } = raw;
+  if (errors.length > 0 || startAt === null || !state || !isEventType(eventType)) return { errors, value: null };
+  const { date, startTime } = raw;
   return {
     errors,
     value: {
-      title, description, category, date, startTime, city, state, citySlug, timezone, venueName, address, startAt,
+      title, description, eventType, date, startTime, city, state, citySlug, timezone, venueName, address, startAt,
       endAt, price,
     },
   };
@@ -157,10 +161,12 @@ export function moveTo(e: EventInput, city: string, state: string): EventInput |
  * the ownership fields.
  */
 export function eventFields(e: EventInput, { coords, approximate }: Location): Record<string, unknown> {
+  const { street, postalCode } = splitAddress(e.address, e.city, e.state);
   return {
     title: e.title,
     description: e.description,
-    category: e.category,
+    eventType: e.eventType,
+    category: EVENT_TYPES[e.eventType].category,
     price: e.price,
     startAt: e.startAt,
     endAt: e.endAt,
@@ -173,7 +179,7 @@ export function eventFields(e: EventInput, { coords, approximate }: Location): R
     address: e.address,
     date: dayUtc(e.date),
     time: e.startTime,
-    location: `${e.venueName}, ${e.address}, ${e.city}, ${e.state}`,
+    location: `${e.venueName}, ${street}, ${e.city}, ${e.state} ${postalCode}`.trim(),
     latitude: coords?.lat ?? 0,
     longitude: coords?.lng ?? 0,
     geoApproximate: approximate,
@@ -206,7 +212,7 @@ export function toRaw(e: SiteEvent): RawEvent {
   return {
     title: e.title,
     description: e.description,
-    category: e.category,
+    eventType: e.eventType,
     date: start?.date ?? (e.legacyDate !== null ? new Date(e.legacyDate).toISOString().slice(0, 10) : ''),
     startTime: start?.time ?? (/^\d{2}:\d{2}$/.test(e.legacyTime) ? e.legacyTime : ''),
     endTime: e.endAt !== null ? toLocal(e.endAt, e.timezone).time : '',

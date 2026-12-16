@@ -75,7 +75,7 @@
      "stringValue": "Bucklin Park"
     },
     "address": {
-     "stringValue": "800 S 8th St"
+     "stringValue": "800 S 8th St, El Centro, CA 92243"
     },
     "category": {
      "stringValue": "FOOD"
@@ -100,6 +100,9 @@
     },
     "startAt": {
      "integerValue": "1799517600000"
+    },
+    "eventType": {
+     "stringValue": "farmers-market"
     }
    }
   },
@@ -150,6 +153,9 @@
     },
     "geoApproximate": {
      "booleanValue": true
+    },
+    "eventType": {
+     "stringValue": "yard-sale"
     }
    }
   },
@@ -197,6 +203,9 @@
     },
     "startAt": {
      "integerValue": "1800115200000"
+    },
+    "eventType": {
+     "stringValue": "farmers-market"
     }
    }
   },

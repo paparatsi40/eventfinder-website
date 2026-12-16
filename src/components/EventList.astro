@@ -1,5 +1,6 @@
 ---
-import { CATEGORIES, eventPath, formatDate, formatPlace, formatTime, type SiteEvent } from '../lib/events.ts';
+import { EVENT_TYPES } from '../lib/event-types.ts';
+import { eventPath, formatDate, formatPlace, formatTime, type SiteEvent } from '../lib/events.ts';
 
 interface Props {
   events: SiteEvent[];
@@ -21,7 +22,7 @@ const { events } = Astro.props;
             <h3><a href={eventPath(e)}>{e.title}</a></h3>
             <p class="when">{[formatDate(e), formatTime(e)].filter(Boolean).join(' · ')}</p>
             <p>{formatPlace(e)}</p>
-            <p>{CATEGORIES[e.category]}</p>
+            <p>{EVENT_TYPES[e.eventType].name}</p>
           </div>
         </article>
       </li>

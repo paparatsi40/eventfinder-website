@@ -9,7 +9,7 @@ import {
 import { eventFields, newEventFields, REVIEWED_FIELDS, type EventInput } from './event-input.ts';
 import { parseEventData, type SiteEvent } from './events.ts';
 import { firebaseConfig } from './firebase-config.ts';
-import type { Location } from './geocode.ts';
+import type { Coords, Location } from './geocode.ts';
 
 // Set only for local tests; Vite drops the branch from the real build.
 const EMULATORS = import.meta.env.PUBLIC_USE_EMULATORS === '1';
@@ -81,6 +81,11 @@ export async function updateEvent(id: string, input: EventInput, location: Locat
 
 export const moderate = (id: string, change: { status?: SiteEvent['status']; reviewed?: boolean }) =>
   updateDoc(doc(events, id), change);
+/** Moves the pin of any event. Only for admins. */
+export const movePin = (id: string, { lat, lng }: Coords) =>
+  updateDoc(doc(events, id), {
+    geoPoint: new GeoPoint(lat, lng), latitude: lat, longitude: lng, geoApproximate: false,
+  });
 export const cancelEvent = (id: string) => updateDoc(doc(events, id), { status: 'cancelled' });
 export const deleteEvent = (id: string) => deleteDoc(doc(events, id));
 

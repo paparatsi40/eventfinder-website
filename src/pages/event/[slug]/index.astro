@@ -2,9 +2,10 @@
 import Base from '../../../layouts/Base.astro';
 import { upcomingCities } from '../../../lib/cities.ts';
 import {
-  CATEGORIES, eventJsonLd, eventPath, eventSlug, formatDate, formatPlace, formatPrice, formatTime,
+  eventJsonLd, eventPath, eventSlug, formatDate, formatPlace, formatPrice, formatTime,
   isIndexable, isPast, mapTarget, type SiteEvent,
 } from '../../../lib/events.ts';
+import { EVENT_TYPES } from '../../../lib/event-types.ts';
 import { BUILD_TIME, loadEvents } from '../../../lib/load-events.ts';
 import { PLAY_URL, SITE_URL } from '../../../lib/site.ts';
 
@@ -43,7 +44,7 @@ const description = text ? `${summary}. ${text}`.slice(0, 160) : summary;
       <dt>Date</dt><dd>{formatDate(e)}</dd>
       {time && <><dt>Time</dt><dd>{time}</dd></>}
       {place && <><dt>Where</dt><dd>{place}</dd></>}
-      <dt>Category</dt><dd>{CATEGORIES[e.category]}</dd>
+      <dt>Type</dt><dd>{EVENT_TYPES[e.eventType].name}</dd>
       {price && <><dt>Price</dt><dd>{price}</dd></>}
     </dl>
     {e.description && <p class="description">{e.description}</p>}

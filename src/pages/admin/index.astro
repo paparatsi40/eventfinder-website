@@ -1,7 +1,7 @@
 ---
 import AuthGate from '../../components/AuthGate.astro';
 import Base from '../../layouts/Base.astro';
-import { CATEGORIES } from '../../lib/events.ts';
+import { EVENT_TYPES } from '../../lib/event-types.ts';
 import { TIMEZONES } from '../../lib/places.ts';
 ---
 
@@ -32,10 +32,13 @@ import { TIMEZONES } from '../../lib/places.ts';
             <a href="/events-template.csv" download>Download the CSV template</a>. Dates as 2026-12-31 or 12/31/2026,
             times as 19:00 or 7:00 PM, in the local time of the city. An empty price means free.
           </p>
-          <p class="hint">Categories: {Object.keys(CATEGORIES).join(', ')}.</p>
+          <p class="hint">Values of eventType: {Object.keys(EVENT_TYPES).join(', ')}.</p>
           <p class="hint">
             Any US city, with its state. The timezone column is needed only in states with two time zones:{' '}
             {Object.values(TIMEZONES).join(', ')}.
+          </p>
+          <p class="hint">
+            latitude and longitude are optional. With them, the pin goes exactly there and the address is not looked up.
           </p>
           <div class="form"><label>CSV file <input type="file" id="csv" accept=".csv,text/csv" /></label></div>
           <p id="csv-message" role="status"></p>
@@ -49,11 +52,14 @@ import { TIMEZONES } from '../../lib/places.ts';
 
 <script>
   import { withUser } from '../../lib/auth-gate.ts';
-  import { createEvent, deleteEvent, isAdmin, listAllEvents, moderate, type OwnedEvent } from '../../lib/backend.ts';
+  import {
+    createEvent, deleteEvent, isAdmin, listAllEvents, moderate, movePin, type OwnedEvent,
+  } from '../../lib/backend.ts';
   import { duplicateKey, readImport, type ImportRow } from '../../lib/csv-import.ts';
   import { moveTo, type EventInput } from '../../lib/event-input.ts';
+  import { EVENT_TYPES } from '../../lib/event-types.ts';
   import { formatDate, formatPlace, formatTime, isPast, startsAt } from '../../lib/events.ts';
-  import { lookUp, type Location } from '../../lib/geocode.ts';
+  import { lookUp, type Coords, type Location } from '../../lib/geocode.ts';
   import { el, messageFor, node } from '../../lib/ui.ts';
 
   let events: OwnedEvent[] = [];
@@ -96,6 +102,60 @@ import { TIMEZONES } from '../../lib/places.ts';
     return button;
   }
 
+  /** Opens a map under the event to correct its pin. */
+  function pinButton(e: OwnedEvent) {
+    const button = node('button', 'Correct the pin', { type: 'button', className: 'link' });
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      const box = node('div', '', { className: 'pin-editor' });
+      const hint = node('p', '', { className: 'hint' });
+      hint.setAttribute('role', 'status');
+      const map = node('div', '', { className: 'map small' });
+      const links = node('div', '', { className: 'links' });
+      box.append(hint, map, links);
+      button.closest('li')!.append(box);
+      let chosen: Coords | null = null;
+      const save = action('Save the pin', () => movePin(e.id, chosen!));
+      save.disabled = true;
+      const choose = (coords: Coords, text: string) => {
+        chosen = coords;
+        save.disabled = false;
+        hint.textContent = text;
+      };
+      const close = node('button', 'Close', { type: 'button', className: 'link' });
+      close.addEventListener('click', () => {
+        box.remove();
+        button.disabled = false;
+      });
+      try {
+        const { pickPlace } = await import('../../lib/map.ts');
+        const show = await pickPlace(map, (coords) => choose(coords, `New position: ${coords.lat}, ${coords.lng}`));
+        show({ coords: e.coords, approximate: e.approximate });
+        hint.textContent = !e.coords
+          ? 'This event has no pin. Move the map and click it to place one.'
+          : `${e.approximate ? 'Approximate, center of the city' : 'Current position'}: ${e.coords.lat}, ${e.coords.lng}. Drag the pin to adjust.`;
+        const find = node('button', 'Find the address', { type: 'button', className: 'link' });
+        find.addEventListener('click', async () => {
+          find.disabled = true;
+          hint.textContent = 'Looking for the address…';
+          const found = await lookUp(e);
+          const at = found.kind === 'elsewhere' ? found.there : found.location;
+          if (at.coords && !at.approximate) {
+            show(at);
+            const where = found.kind === 'elsewhere' ? ` in ${found.city}, ${found.state}` : '';
+            choose(at.coords, `Address found${where}: ${at.coords.lat}, ${at.coords.lng}`);
+          } else hint.textContent = 'The address was not found. Drag the pin to the right spot.';
+          find.disabled = false;
+        });
+        links.append(save, ...(e.address && e.city && e.state ? [find] : []), close);
+      } catch (error) {
+        hint.textContent = messageFor(error);
+        links.append(close);
+      }
+    });
+    return button;
+  }
+
   function item(e: OwnedEvent) {
     const links = node('div', '', { className: 'links' });
     if (e.status !== 'hidden') links.append(node('a', 'View', { href: `/e/?id=${e.id}`, target: '_blank' }));
@@ -104,11 +164,13 @@ import { TIMEZONES } from '../../lib/places.ts';
       e.status === 'hidden'
         ? action('Show again', () => moderate(e.id, { status: 'published' }))
         : action('Hide', () => moderate(e.id, { status: 'hidden' })),
+      pinButton(e),
       action('Delete', () => deleteEvent(e.id), `Delete "${e.title}"? This cannot be undone.`),
     );
     const facts = [
-      e.status, isPast(e, Date.now()) ? 'ended' : '', e.curated ? 'curated' : 'user',
-      e.reviewed ? 'reviewed' : 'not reviewed', `organizer ${e.organizerId}`,
+      EVENT_TYPES[e.eventType].name, e.status, isPast(e, Date.now()) ? 'ended' : '', e.curated ? 'curated' : 'user',
+      e.reviewed ? 'reviewed' : 'not reviewed',
+      !e.coords ? 'no pin' : e.approximate ? 'approximate pin' : '', `organizer ${e.organizerId}`,
     ];
     const li = node('li');
     li.append(
@@ -150,8 +212,8 @@ import { TIMEZONES } from '../../lib/places.ts';
     return li;
   }
 
-  function describe({ value, location }: Ready): string {
-    const where = !location.coords ? 'no map location' : location.approximate ? 'center of the city' : 'address found';
+  function describe({ row, value, location }: Ready): string {
+    const where = row.coords ? 'position from the file' : !location.coords ? 'no map location' : location.approximate ? 'center of the city' : 'address found';
     return `Ready: ${value.city}, ${value.state} (${where})`;
   }
 
@@ -163,8 +225,9 @@ import { TIMEZONES } from '../../lib/places.ts';
       tag.textContent = describe(ready);
       return ready;
     };
+    if (row.coords) return finish({ row, value, location: { coords: row.coords, approximate: false } });
     tag.textContent = 'Looking for the address…';
-    const found = await lookUp(value.address, value.city, value.state);
+    const found = await lookUp(value);
     if (found.kind === 'ok') return finish({ row, value, location: found.location });
 
     const written = `${value.city}, ${value.state}`;

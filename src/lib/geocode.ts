@@ -1,8 +1,12 @@
-// Address to coordinates with Nominatim. Its usage policy asks for at most one
-// request per second, no autocomplete, cached results and visible attribution
-// (in the footer of every page). The browser sends the site as Referer.
+// Address to coordinates. In this order: Nominatim with the address, Nominatim
+// with the name of the venue, Photon with the address, and the center of the city.
+//
+// Nominatim asks for at most one request per second, no autocomplete, cached
+// results and visible attribution (in the footer of every page).
 // https://operations.osmfoundation.org/policies/nominatim/
-import { PILOT_CITIES, slugBase, stateCode } from './places.ts';
+// Photon (komoot) needs no key and asks for fair, occasional use. Its data is
+// OpenStreetMap too. https://photon.komoot.io/
+import { PILOT_CITIES, slugBase, splitAddress, stateCode } from './places.ts';
 
 export interface Coords {
   lat: number;
@@ -16,47 +20,104 @@ export interface Location {
   approximate: boolean;
 }
 
+/** Where an event is, as written. */
+export interface Place {
+  venueName: string;
+  address: string;
+  city: string;
+  state: string;
+}
+
 export type Lookup =
   | { kind: 'ok'; location: Location }
   /** The address exists, but in another city or state. */
   | { kind: 'elsewhere'; city: string; state: string; there: Location; here: Location }
   | { kind: 'unknown-city'; location: Location };
 
+/** A result of either service. */
 interface Hit {
-  lat: string;
-  lon: string;
-  /** 26 and above are streets, buildings and the like; below are areas. */
-  place_rank: number;
-  address?: Record<string, string>;
+  coords: Coords;
+  /** A street, a number or a building; not a city, a county or a postal code. */
+  exact: boolean;
+  name: string;
+  number: string;
+  street: string;
+  /** From the most to the least like what people write as the city. */
+  cities: string[];
+  state: string | null;
 }
 
-const ENDPOINT = 'https://nominatim.openstreetmap.org/search';
 const PAUSE_MS = 1100;
 const STREET_RANK = 26;
 const MAX_KM_FROM_CITY = 40;
-/** From the most to the least like what people write as the city. */
 const CITY_FIELDS = [
   'city', 'town', 'village', 'hamlet', 'municipality', 'borough', 'suburb', 'city_district', 'neighbourhood',
 ];
 
 let turn: Promise<unknown> = Promise.resolve();
 
-/** One request at a time, with the pause the policy asks for. Throws when the service fails. */
-function search(params: Record<string, string>): Promise<Hit | null> {
-  const request = turn.then(async () => {
-    const url = new URL(ENDPOINT);
-    url.search = new URLSearchParams({
-      ...params, countrycodes: 'us,pr', format: 'jsonv2', addressdetails: '1', limit: '1', 'accept-language': 'en',
-    }).toString();
+/** One request at a time, with the pause that Nominatim asks for. Throws when the service fails. */
+function request<T>(endpoint: string, params: Record<string, string>): Promise<T> {
+  const answer = turn.then(async () => {
+    const url = new URL(endpoint);
+    url.search = new URLSearchParams(params).toString();
     const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-    if (!res.ok) throw new Error(`Nominatim answered ${res.status}`);
-    return ((await res.json()) as Hit[])[0] ?? null;
+    if (!res.ok) throw new Error(`${url.host} answered ${res.status}`);
+    return (await res.json()) as T;
   });
-  turn = request.catch(() => null).then(() => new Promise((done) => setTimeout(done, PAUSE_MS)));
-  return request;
+  turn = answer.catch(() => null).then(() => new Promise((done) => setTimeout(done, PAUSE_MS)));
+  return answer;
 }
 
-const coordsOf = (hit: Hit): Coords => ({ lat: Number(hit.lat), lng: Number(hit.lon) });
+interface NominatimResult {
+  lat: string;
+  lon: string;
+  /** 26 and above are streets, buildings and the like; below are areas. */
+  place_rank: number;
+  category?: string;
+  name?: string;
+  address?: Record<string, string>;
+}
+
+async function nominatim(params: Record<string, string>): Promise<Hit | null> {
+  const [found] = await request<NominatimResult[]>('https://nominatim.openstreetmap.org/search', {
+    ...params, countrycodes: 'us,pr', format: 'jsonv2', addressdetails: '1', limit: '1', 'accept-language': 'en',
+  });
+  if (!found) return null;
+  const a = found.address ?? {};
+  return {
+    coords: { lat: Number(found.lat), lng: Number(found.lon) },
+    exact: found.place_rank >= STREET_RANK && found.category !== 'boundary',
+    name: found.name ?? '',
+    number: a.house_number ?? '',
+    street: a.road ?? '',
+    cities: CITY_FIELDS.map((f) => a[f]).filter(Boolean),
+    state: stateCode(a['ISO3166-2-lvl4']?.replace('US-', '') ?? '') ?? stateCode(a.state ?? ''),
+  };
+}
+
+interface PhotonResult {
+  features?: {
+    geometry: { coordinates: [number, number] };
+    properties: Record<string, string | undefined>;
+  }[];
+}
+
+async function photon(q: string): Promise<Hit | null> {
+  const found = (await request<PhotonResult>('https://photon.komoot.io/api/', { q, limit: '1', lang: 'en' })).features?.[0];
+  if (!found) return null;
+  const p = found.properties;
+  const [lng, lat] = found.geometry.coordinates;
+  return {
+    coords: { lat, lng },
+    exact: p.type === 'house' || p.type === 'street',
+    name: p.name ?? '',
+    number: p.housenumber ?? '',
+    street: p.street ?? (p.type === 'street' ? (p.name ?? '') : ''),
+    cities: [p.city, p.locality, p.district].filter((x): x is string => Boolean(x)),
+    state: stateCode(p.state ?? ''),
+  };
+}
 
 function distanceKm(a: Coords, b: Coords): number {
   const rad = Math.PI / 180;
@@ -65,68 +126,105 @@ function distanceKm(a: Coords, b: Coords): number {
 }
 
 const cityKey = (name: string) => slugBase(name.replace(/^(city|town|village) of /i, '')).replace(/^saint-/, 'st-');
+const isIn = (hit: Hit, city: string) => hit.cities.some((c) => cityKey(c) === cityKey(city));
+
+/** "Home" must not find "Home Depot", nor "Community Center" the one of another name. */
+function sameVenue(hit: Hit, venueName: string): boolean {
+  const [short, long] = [slugBase(hit.name), slugBase(venueName)].sort((a, b) => a.length - b.length);
+  return short === long || (short.split('-').length >= 3 && `-${long}-`.includes(`-${short}-`));
+}
+
+/** The same word, or one letter away from it when it is long. */
+function alike(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (a[i] === b[i]) i++;
+  return [[1, 1], [1, 0], [0, 1]].some(([x, y]) => a.slice(i + x) === b.slice(i + y));
+}
+
+/** Words that say nothing about which street it is. */
+const COMMON = new Set(
+  ('n s e w north south east west st street ave avenue rd road dr drive ln lane blvd boulevard ct court way pl place hwy ' +
+    'highway cir circle the').split(' '),
+);
+
+/** Photon always answers something similar, so its answer needs checking. */
+function sameStreet(hit: Hit, street: string): boolean {
+  const words = (text: string) => slugBase(text).split('-').filter((w) => w && !COMMON.has(w));
+  const [first, ...rest] = words(street);
+  const number = /^\d/.test(first ?? '') ? first : '';
+  if (hit.number && slugBase(hit.number) !== number) return false;
+  const wanted = number ? rest : words(street);
+  const found = words(hit.street);
+  return found.length > 0 && found.every((w) => wanted.some((x) => alike(w, x)));
+}
 
 const pilotCenter = (city: string, state: string): Coords | null => {
   const pilot = state === 'CA' && PILOT_CITIES.find((c) => cityKey(c.name) === cityKey(city));
   return pilot ? { lat: pilot.lat, lng: pilot.lng } : null;
 };
 
-async function findCenter(city: string, state: string): Promise<Coords | null> {
-  const known = pilotCenter(city, state);
-  if (known) return known;
-  const hit = await search({ city, state });
-  return hit && hit.place_rank < STREET_RANK ? coordsOf(hit) : null;
-}
+async function lookUpNow({ venueName, address, city, state }: Place): Promise<{ result: Lookup; failed: boolean }> {
+  let failed = false;
+  /** A service that is down counts as one that found nothing. */
+  const attempt = async (search: Promise<Hit | null>, accept: (hit: Hit) => boolean): Promise<Hit | null> => {
+    try {
+      const hit = await search;
+      return hit && accept(hit) ? hit : null;
+    } catch (error) {
+      console.warn('Geocoding is not available', error);
+      failed = true;
+      return null;
+    }
+  };
+  const findCenter = async () =>
+    pilotCenter(city, state) ?? (await attempt(nominatim({ city, state }), (h) => !h.exact))?.coords ?? null;
 
-async function lookUpNow(address: string, city: string, state: string): Promise<Lookup> {
-  const isStreet = (hit: Hit | null) => (hit && hit.place_rank >= STREET_RANK ? hit : null);
+  const { street, postalCode } = splitAddress(address, city, state);
   const hit =
-    isStreet(await search({ street: address, city, state })) ??
-    isStreet(await search({ q: `${address}, ${city}, ${state}` }));
+    (await attempt(
+      nominatim({ street, city, state, ...(postalCode && { postalcode: postalCode }) }),
+      (h) => h.exact,
+    )) ??
+    (venueName
+      ? await attempt(nominatim({ q: `${venueName}, ${city}, ${state}` }), (h) => h.exact && sameVenue(h, venueName))
+      : null) ??
+    (await attempt(
+      photon(`${street}, ${city}, ${state} ${postalCode}`.trim()),
+      (h) => h.exact && h.state === state && isIn(h, city) && sameStreet(h, street),
+    ));
 
+  const answer = (result: Lookup) => ({ result, failed });
   if (hit) {
-    const coords = coordsOf(hit);
-    const names = CITY_FIELDS.map((f) => hit.address?.[f]).filter((x): x is string => Boolean(x));
-    const foundState =
-      stateCode(hit.address?.['ISO3166-2-lvl4']?.replace('US-', '') ?? '') ?? stateCode(hit.address?.state ?? '');
-    const sameState = foundState === null || foundState === state;
-    if (sameState && names.some((n) => cityKey(n) === cityKey(city))) {
-      return { kind: 'ok', location: { coords, approximate: false } };
-    }
+    const exact: Location = { coords: hit.coords, approximate: false };
+    const sameState = hit.state === null || hit.state === state;
+    if (sameState && isIn(hit, city)) return answer({ kind: 'ok', location: exact });
     // What to save if the organizer keeps the city as written.
-    const center = await findCenter(city, state);
-    const near = center !== null && distanceKm(coords, center) <= MAX_KM_FROM_CITY;
-    const here: Location = near ? { coords, approximate: false } : { coords: center, approximate: center !== null };
+    const center = await findCenter();
+    const near = center !== null && distanceKm(hit.coords, center) <= MAX_KM_FROM_CITY;
+    const here: Location = near ? exact : { coords: center, approximate: center !== null };
     // Outside any city the result has no name to compare.
-    if (sameState && names.length === 0) {
-      return { kind: center ? 'ok' : 'unknown-city', location: here };
-    }
-    return {
-      kind: 'elsewhere',
-      city: names[0] ?? city,
-      state: foundState ?? state,
-      there: { coords, approximate: false },
-      here,
-    };
+    if (sameState && hit.cities.length === 0) return answer({ kind: center ? 'ok' : 'unknown-city', location: here });
+    return answer({
+      kind: 'elsewhere', city: hit.cities[0] ?? city, state: hit.state ?? state, there: exact, here,
+    });
   }
-  const center = await findCenter(city, state);
-  return center
-    ? { kind: 'ok', location: { coords: center, approximate: true } }
-    : { kind: 'unknown-city', location: { coords: null, approximate: false } };
+  const center = await findCenter();
+  // While a service is down, a city that is not found may well exist.
+  return answer({ kind: center || failed ? 'ok' : 'unknown-city', location: { coords: center, approximate: center !== null } });
 }
 
 const known = new Map<string, Promise<Lookup>>();
 
-/** Never fails: without the service, the event is saved with the city center if known. */
-export function lookUp(address: string, city: string, state: string): Promise<Lookup> {
-  const key = [address, city, state].join('|').toLowerCase();
+/** Never fails. Without any service, it gives the center of the city if known. */
+export function lookUp(place: Place): Promise<Lookup> {
+  const key = [place.venueName, place.address, place.city, place.state].join('|').toLowerCase();
   let result = known.get(key);
   if (!result) {
-    result = lookUpNow(address, city, state).catch((error): Lookup => {
-      console.warn('Geocoding is not available', error);
-      known.delete(key);
-      const center = pilotCenter(city, state);
-      return { kind: 'ok', location: { coords: center, approximate: center !== null } };
+    result = lookUpNow(place).then((x) => {
+      if (x.failed) known.delete(key); // Ask again next time.
+      return x.result;
     });
     known.set(key, result);
   }

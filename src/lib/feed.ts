@@ -1,5 +1,6 @@
 // /events.json: every upcoming event, for the search box and the map.
-import { CATEGORIES, endsAt, eventPath, formatDate, formatPlace, formatTime, type SiteEvent } from './events.ts';
+import { EVENT_TYPES, type EventType } from './event-types.ts';
+import { endsAt, eventPath, formatDate, formatPlace, formatTime, type SiteEvent } from './events.ts';
 import { slugBase, STATES } from './places.ts';
 
 export interface FeedEvent {
@@ -7,7 +8,7 @@ export interface FeedEvent {
   title: string;
   when: string;
   place: string;
-  category: string;
+  type: EventType;
   image: string | null;
   citySlug: string | null;
   /** The moment it stops being upcoming. */
@@ -30,7 +31,7 @@ export const toFeed = (e: SiteEvent): FeedEvent => ({
   title: e.title,
   when: [formatDate(e), formatTime(e)].filter(Boolean).join(' · '),
   place: formatPlace(e),
-  category: CATEGORIES[e.category],
+  type: e.eventType,
   image: e.imageUrl,
   citySlug: e.citySlug,
   end: endsAt(e) ?? 0,
@@ -39,7 +40,7 @@ export const toFeed = (e: SiteEvent): FeedEvent => ({
   approximate: e.approximate,
   text: normalize(
     [
-      e.title, CATEGORIES[e.category], formatPlace(e), e.legacyLocation, STATES[e.state]?.name,
+      e.title, EVENT_TYPES[e.eventType].name, formatPlace(e), e.legacyLocation, STATES[e.state]?.name,
       e.description.slice(0, MAX_DESCRIPTION),
     ].join(' '),
   ),

@@ -29,7 +29,7 @@ test('old document: UTC day, no time, 0,0 ignored, unknown category', () => {
   assert.equal(formatDate(e), 'Wed, Dec 31, 2025');
   assert.equal(formatTime(e), '');
   assert.equal(formatPlace(e), 'dhaka');
-  assert.equal(e.category, 'OTHER');
+  assert.equal(e.eventType, 'other');
   assert.equal(e.coords, null);
   assert.equal(isIndexable(e, Date.parse('2025-12-30T00:00:00Z')), false);
   assert.equal(eventJsonLd(e, 'x'), null);

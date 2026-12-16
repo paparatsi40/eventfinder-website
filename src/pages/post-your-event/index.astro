@@ -2,7 +2,7 @@
 import AuthGate from '../../components/AuthGate.astro';
 import Base from '../../layouts/Base.astro';
 import { LIMITS } from '../../lib/event-input.ts';
-import { CATEGORIES } from '../../lib/events.ts';
+import { EVENT_TYPES } from '../../lib/event-types.ts';
 import { loadEvents } from '../../lib/load-events.ts';
 import { STATES, TIMEZONES } from '../../lib/places.ts';
 
@@ -30,10 +30,10 @@ const cities = new Map(
           <textarea name="description" rows="6" maxlength={LIMITS.description}></textarea>
         </label>
         <label>
-          Category
-          <select name="category" required>
+          Type of event
+          <select name="eventType" required>
             <option value="">Choose one</option>
-            {Object.entries(CATEGORIES).map(([id, name]) => <option value={id}>{name}</option>)}
+            {Object.entries(EVENT_TYPES).map(([id, { name }]) => <option value={id}>{name}</option>)}
           </select>
         </label>
         <div class="row">
@@ -61,7 +61,19 @@ const cities = new Map(
         </datalist>
         <label>Venue <input name="venueName" maxlength={LIMITS.venueName} placeholder="Community Center" required /></label>
         <label>Street address <input name="address" maxlength={LIMITS.address} placeholder="123 Main St" required /></label>
-        <p class="hint">The address is public and is sent to OpenStreetMap to place the event on the map.</p>
+        <p class="hint">
+          The address is public and is sent to OpenStreetMap and Photon to place the event on the map.
+        </p>
+        <div class="notice" id="confirm" role="alertdialog" aria-labelledby="confirm-text" tabindex="-1" hidden>
+          <p id="confirm-text"></p>
+          <div class="actions" id="confirm-actions"></div>
+        </div>
+        <p class="hint" id="spot-status" role="status" hidden></p>
+        <section id="spot" tabindex="-1" aria-labelledby="spot-question" hidden>
+          <p id="spot-question">Is this the right spot? Drag the pin to adjust</p>
+          <p class="hint" id="spot-hint"></p>
+          <div class="map small" id="spot-map"></div>
+        </section>
         <fieldset>
           <legend>Price</legend>
           <label class="inline"><input type="radio" name="cost" value="free" checked /> Free</label>
@@ -77,10 +89,6 @@ const cities = new Map(
           <label>Company fax <input name="company_fax" tabindex="-1" autocomplete="off" /></label>
         </div>
         <ul class="error" id="form-errors" role="alert" hidden></ul>
-        <div class="notice" id="confirm" role="alertdialog" aria-labelledby="confirm-text" tabindex="-1" hidden>
-          <p id="confirm-text"></p>
-          <div class="actions" id="confirm-actions"></div>
-        </div>
         <p class="hint" id="review-hint" hidden>
           EventFinder has reviewed this event. If you change its title, description, date, place or image, it will be
           reviewed again before it appears in search engines.
@@ -95,11 +103,11 @@ const cities = new Map(
   import type { User } from 'firebase/auth';
   import { withUser } from '../../lib/auth-gate.ts';
   import { createEvent, getEvent, updateEvent, uploadImage, type OwnedEvent } from '../../lib/backend.ts';
-  import { toLocal, toRaw, validateEvent, type EventInput } from '../../lib/event-input.ts';
+  import { toLocal, toRaw, validateEvent } from '../../lib/event-input.ts';
   import { isValidId } from '../../lib/events.ts';
   import { compressImage } from '../../lib/image.ts';
-  import { lookUp, type Location } from '../../lib/geocode.ts';
-  import { DEFAULT_TIMEZONE, slugBase, stateCode, STATES } from '../../lib/places.ts';
+  import { lookUp, type Location, type Place } from '../../lib/geocode.ts';
+  import { cleanCity, DEFAULT_TIMEZONE, slugBase, stateCode, STATES } from '../../lib/places.ts';
   import { el, messageFor, node } from '../../lib/ui.ts';
 
   const form = el<HTMLFormElement>('event-form');
@@ -128,7 +136,7 @@ const cities = new Map(
   }
 
   /** Asks inside the form. Gives the position of the chosen answer. */
-  function ask(text: string, answers: string[]): Promise<number> {
+  function ask(text: string, answers: string[], focus: boolean): Promise<number> {
     el('confirm-text').textContent = text;
     el('confirm').hidden = false;
     return new Promise((resolve) => {
@@ -142,32 +150,110 @@ const cities = new Map(
           return button;
         }),
       );
+      if (!focus) return;
       el('confirm').focus();
       el('confirm').scrollIntoView({ block: 'center' });
     });
   }
 
-  /** Where the event is. "retry" after taking the city that was found; null to go on editing. */
-  async function confirmPlace(value: EventInput): Promise<Location | 'retry' | null> {
-    const found = await lookUp(value.address, value.city, value.state);
-    const written = `${value.city}, ${value.state}`;
-    if (found.kind === 'ok') return found.location;
+  /** The place as typed, or null while something is missing. */
+  function typedPlace(): Place | null {
+    const place = {
+      venueName: field('venueName').value.trim(),
+      address: field('address').value.trim(),
+      city: cleanCity(field('city').value),
+      state: stateCode(field('state').value) ?? '',
+    };
+    return place.venueName && place.address && place.city && place.state ? place : null;
+  }
+  const keyOf = (place: Place | null) => place && JSON.stringify(Object.values(place));
+
+  /** Where the pin is, and the place it was set for. */
+  let spot: { key: string; location: Location } | null = null;
+  let searching: { key: string; done: Promise<void> } | null = null;
+  let picker: Promise<(at: Location) => void> | undefined;
+
+  function setHint({ coords, approximate }: Location) {
+    el('spot-hint').textContent = !coords
+      ? 'We could not find this place. Move the map and click it to place the pin.'
+      : approximate
+        ? 'We could not find the exact address. The pin is in the center of the city: drag it to the right spot.'
+        : '';
+  }
+
+  async function showSpot(key: string, location: Location) {
+    spot = { key, location };
+    setHint(location);
+    el('spot').hidden = false; // Leaflet needs to measure it.
+    try {
+      picker ??= import('../../lib/map.ts').then(({ pickPlace }) =>
+        pickPlace(el('spot-map'), (coords) => {
+          if (!spot) return;
+          spot = { key: spot.key, location: { coords, approximate: false } };
+          setHint(spot.location);
+        }),
+      );
+      const show = await picker;
+      if (spot.key === key) show(spot.location);
+    } catch (error) {
+      // Without the map the event can still be saved where it was found.
+      console.error(error);
+      picker = undefined;
+      el('spot').hidden = true;
+    }
+  }
+
+  async function search(place: Place, focus: boolean) {
+    const key = keyOf(place)!;
+    const isCurrent = () => keyOf(typedPlace()) === key;
+    el('confirm').hidden = true;
+    el('spot').hidden = true;
+    el('spot-status').textContent = 'Looking for the address…';
+    el('spot-status').hidden = false;
+    const found = await lookUp(place);
+    if (!isCurrent()) return;
+    el('spot-status').hidden = true;
+    if (found.kind === 'ok') return showSpot(key, found.location);
+
+    const written = `${place.city}, ${place.state}`;
     if (found.kind === 'unknown-city') {
-      const answer = await ask(`We could not find ${written} on the map. Is it spelled correctly?`, [
-        'Yes, save it', 'Go back and edit',
-      ]);
-      return answer === 0 ? found.location : null;
+      const answer = await ask(
+        `We could not find ${written} on the map. Is it spelled correctly?`, ['Yes, it is correct'], focus,
+      );
+      return answer === 0 && isCurrent() ? showSpot(key, found.location) : undefined;
     }
     const other = `${found.city}, ${found.state}`;
-    const answer = await ask(`The map places this address in ${other}, but you wrote ${written}. Which one is right?`, [
-      `Use ${other}`, `Keep ${written}`, 'Go back and edit',
-    ]);
-    if (answer === 1) return found.here;
-    if (answer === 2) return null;
+    const answer = await ask(
+      `The map places this address in ${other}, but you wrote ${written}. Which one is right?`,
+      [`Use ${other}`, `Keep ${written}`], focus,
+    );
+    if (!isCurrent()) return;
+    if (answer === 1) return showSpot(key, found.here);
     field('city').value = found.city;
     field('state').value = found.state;
     completePlace(field('state'));
-    return 'retry';
+    return showSpot(keyOf(typedPlace())!, found.there);
+  }
+
+  /** Puts the typed address on the map, unless it is there already. */
+  function locate(focus: boolean): void {
+    const place = typedPlace();
+    const key = keyOf(place);
+    if (key && spot?.key === key) return void (el('spot-status').hidden = true);
+    if (searching?.key === key) {
+      if (focus && !el('confirm').hidden) el('confirm').focus();
+      return;
+    }
+    spot = null;
+    el('spot').hidden = true;
+    el('confirm').hidden = true;
+    el('spot-status').hidden = true;
+    searching = null;
+    if (!place || !key) return;
+    const done = search(place, focus).finally(() => {
+      if (searching?.done === done) searching = null;
+    });
+    searching = { key, done };
   }
 
   async function loadForEdit(id: string, user: User): Promise<OwnedEvent> {
@@ -179,6 +265,8 @@ const cities = new Map(
     showPrice();
     el('keep-image').hidden = !event.imageUrl;
     el('review-hint').hidden = !event.reviewed;
+    const key = keyOf(typedPlace());
+    if (key && event.coords) void showSpot(key, { coords: event.coords, approximate: event.approximate });
     return event;
   }
 
@@ -199,12 +287,14 @@ const cities = new Map(
         return;
       }
       form.hidden = false;
+      locate(false);
     } else {
       field('date').min = toLocal(Date.now(), DEFAULT_TIMEZONE).date;
     }
     form.addEventListener('change', (event) => {
       showPrice();
       completePlace(event.target);
+      if (['venueName', 'address', 'city', 'state'].some((name) => event.target === field(name))) locate(false);
     });
 
     // Kept between attempts, so that a retry does not upload the picture twice.
@@ -222,7 +312,7 @@ const cities = new Map(
       const get = (name: string) => field(name).value;
       const { errors, value } = validateEvent(
         {
-          title: get('title'), description: get('description'), category: get('category'), date: get('date'),
+          title: get('title'), description: get('description'), eventType: get('eventType'), date: get('date'),
           startTime: get('startTime'), endTime: get('endTime'), city: get('city'), state: get('state'),
           timezone: get('timezone'), venueName: get('venueName'), address: get('address'), price: isPaid() ? get('price') : '',
         },
@@ -234,6 +324,22 @@ const cities = new Map(
       showErrors(errors);
       if (!value || errors.length > 0) return;
 
+      // Nobody publishes without having seen the pin.
+      if (spot?.key !== keyOf(typedPlace())) {
+        locate(true);
+        el(el('confirm').hidden ? 'spot-status' : 'confirm').scrollIntoView({ block: 'center' });
+        await searching?.done;
+        if (spot?.key !== keyOf(typedPlace())) return;
+        if (!el('spot').hidden) {
+          el('spot-status').textContent = `Check the pin, then press ${submit.textContent} again.`;
+          el('spot-status').hidden = false;
+          el('spot').focus();
+          el('spot').scrollIntoView({ block: 'center' });
+          return;
+        }
+      }
+      const place = spot!.location;
+
       const label = submit.textContent;
       submit.disabled = true;
       submit.textContent = 'Saving…';
@@ -242,16 +348,6 @@ const cities = new Map(
         submit.textContent = label;
       };
       try {
-        const samePlace =
-          editing?.coords && editing.address === value.address && editing.city === value.city && editing.state === value.state;
-        const place = samePlace
-          ? { coords: editing!.coords, approximate: editing!.approximate }
-          : await confirmPlace(value);
-        if (place === null || place === 'retry') {
-          ready();
-          if (place === 'retry') form.requestSubmit();
-          return;
-        }
         const image = await imageUrl();
         let id = editing?.id;
         if (editing) await updateEvent(editing.id, value, place, image);

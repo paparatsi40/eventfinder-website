@@ -6,7 +6,7 @@ import 'leaflet.markercluster'; // Extends the global L that Leaflet sets.
 import leafletCss from 'leaflet/dist/leaflet.css?url';
 import clusterCss from 'leaflet.markercluster/dist/MarkerCluster.css?url';
 import type { FeedEvent } from './feed.ts';
-import type { Coords } from './geocode.ts';
+import type { Coords, Location } from './geocode.ts';
 import { node } from './ui.ts';
 
 const APPROXIMATE = 'Approximate location: center of the city.';
@@ -77,5 +77,38 @@ export async function showEvents(element: HTMLElement): Promise<(events: FeedEve
     map.invalidateSize();
     const bounds = group.getBounds();
     if (bounds.isValid()) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+  };
+}
+
+/**
+ * A map with one pin to drag. Returns a function that places the pin; with null
+ * there is no pin, and a click on the map sets it.
+ */
+export async function pickPlace(element: HTMLElement, onMove: (at: Coords) => void): Promise<(at: Location) => void> {
+  await styles;
+  const map = base(element, { scrollWheelZoom: false });
+  let marker: L.Marker | undefined;
+  const moved = ({ lat, lng }: L.LatLng) => onMove({ lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) });
+  const put = (at: L.LatLngExpression) => {
+    marker?.remove();
+    marker = L.marker(at, { icon: pin(false), draggable: true, autoPan: true, title: 'Drag to adjust', alt: 'Event location' });
+    marker.on('dragend', () => moved(marker!.getLatLng()));
+    marker.addTo(map);
+  };
+  map.on('click', (event) => {
+    if (marker) return;
+    put(event.latlng);
+    moved(event.latlng);
+  });
+  return ({ coords, approximate }) => {
+    map.invalidateSize();
+    if (coords) {
+      map.setView([coords.lat, coords.lng], approximate ? 13 : 17);
+      put([coords.lat, coords.lng]);
+    } else {
+      marker?.remove();
+      marker = undefined;
+      map.setView([39.8, -98.6], 3); // The whole country.
+    }
   };
 }

@@ -1,6 +1,7 @@
 // Event model shared by the build and by the browser page /e/.
 // No DOM and no Node APIs here.
-import { citySlugOf, DEFAULT_TIMEZONE, slugBase, stateCode, STATES } from './places.ts';
+import { isEventType, typeFromCategory, type EventType } from './event-types.ts';
+import { citySlugOf, DEFAULT_TIMEZONE, slugBase, splitAddress, stateCode, STATES } from './places.ts';
 
 export const FIRESTORE_EVENTS =
   'https://firestore.googleapis.com/v1/projects/eventfinder-1e921/databases/(default)/documents/events';
@@ -11,25 +12,13 @@ const DEFAULT_DURATION = 6 * HOUR;
 /** Old documents only hold a calendar day (UTC midnight). The day is over everywhere after 36 h. */
 const LEGACY_DAY_OVER = 36 * HOUR;
 
-export const CATEGORIES: Record<string, string> = {
-  MUSIC: 'Music',
-  TECHNOLOGY: 'Technology',
-  FOOD: 'Food & Drink',
-  SPORTS: 'Sports',
-  ART: 'Art & Culture',
-  BUSINESS: 'Business',
-  EDUCATION: 'Education',
-  NETWORKING: 'Networking',
-  OTHER: 'Other',
-};
-
 export type EventStatus = 'published' | 'hidden' | 'cancelled';
 
 export interface SiteEvent {
   id: string;
   title: string;
   description: string;
-  category: string;
+  eventType: EventType;
   /** Real instant, ms UTC. Null in old documents. */
   startAt: number | null;
   endAt: number | null;
@@ -138,14 +127,14 @@ export function parseEventData(id: string, f: Record<string, unknown>): SiteEven
   const tz = str(f.timezone);
   const startAt = instant(f.startAt);
   const endAt = instant(f.endAt);
-  const category = str(f.category).toUpperCase();
+  const eventType = str(f.eventType);
   const price = num(f.price);
 
   return {
     id,
     title,
     description: str(f.description),
-    category: Object.hasOwn(CATEGORIES, category) ? category : 'OTHER',
+    eventType: isEventType(eventType) ? eventType : typeFromCategory(str(f.category).toUpperCase()),
     startAt,
     endAt: startAt !== null && endAt !== null && endAt > startAt ? endAt : null,
     timezone: validTimezone(tz) ? tz : state ? STATES[state].zones[0] : DEFAULT_TIMEZONE,
@@ -236,13 +225,15 @@ export function formatPrice(e: SiteEvent): string {
 }
 
 export function formatPlace(e: SiteEvent): string {
-  const region = [e.city, e.state].filter(Boolean).join(', ');
-  return [e.venueName, e.address, region].filter(Boolean).join(' · ') || e.legacyLocation;
+  const { street, postalCode } = splitAddress(e.address, e.city, e.state);
+  const region = [[e.city, e.state].filter(Boolean).join(', '), postalCode].filter(Boolean).join(' ');
+  return [e.venueName, street, region].filter(Boolean).join(' · ') || e.legacyLocation;
 }
 
 /** What to ask a map app for: the address, which people recognize, or the coordinates. */
 export function mapTarget(e: SiteEvent): string | null {
-  const text = [e.venueName, e.address, e.city, e.state].filter(Boolean).join(', ');
+  const { street, postalCode } = splitAddress(e.address, e.city, e.state);
+  const text = [e.venueName, street, e.city, `${e.state} ${postalCode}`.trim()].filter(Boolean).join(', ');
   if (e.venueName || e.address) return text;
   return e.coords ? `${e.coords.lat},${e.coords.lng}` : text || e.legacyLocation || null;
 }
@@ -268,6 +259,7 @@ export function isoWithOffset(ms: number, timeZone: string): string {
 /** schema.org Event, or null when a start, a place or a city is missing. */
 export function eventJsonLd(e: SiteEvent, pageUrl: string): Record<string, unknown> | null {
   if (e.startAt === null || !(e.venueName || e.address) || !e.city) return null;
+  const { street, postalCode } = splitAddress(e.address, e.city, e.state);
   return {
     '@context': 'https://schema.org',
     '@type': 'Event',
@@ -284,9 +276,10 @@ export function eventJsonLd(e: SiteEvent, pageUrl: string): Record<string, unkno
       name: e.venueName || e.address,
       address: {
         '@type': 'PostalAddress',
-        ...(e.address && { streetAddress: e.address }),
+        ...(street && { streetAddress: street }),
         addressLocality: e.city,
         ...(e.state && { addressRegion: e.state }),
+        ...(postalCode && { postalCode }),
         ...(e.country && { addressCountry: e.country }),
       },
       ...(e.coords && !e.approximate && {

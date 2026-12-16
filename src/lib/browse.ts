@@ -1,5 +1,6 @@
 // Search box and list/map switch of src/components/Browse.astro. The list in the
 // HTML stays as it is until somebody searches or opens the map.
+import { EVENT_TYPES, isEventType } from './event-types.ts';
 import { matches, type FeedEvent } from './feed.ts';
 import { el, node } from './ui.ts';
 
@@ -19,7 +20,7 @@ function card(e: FeedEvent): HTMLElement {
   const body = node('div', '', { className: 'body' });
   const title = node('h3');
   title.append(node('a', e.title, { href: e.path }));
-  body.append(title, node('p', e.when, { className: 'when' }), node('p', e.place), node('p', e.category));
+  body.append(title, node('p', e.when, { className: 'when' }), node('p', e.place), node('p', EVENT_TYPES[e.type].name));
   const article = node('article', '', { className: 'event-card' });
   article.append(
     e.image
@@ -37,6 +38,7 @@ export function setUpBrowse(): void {
   const city = root.dataset.city;
   const form = document.getElementById('search') as HTMLFormElement | null;
   const input = form?.querySelector('input');
+  const types = el<HTMLSelectElement>('type');
   let view: 'list' | 'map' = 'list';
   let latest = 0;
   let map: Promise<(events: FeedEvent[]) => void> | undefined;
@@ -44,14 +46,16 @@ export function setUpBrowse(): void {
   async function update() {
     const turn = ++latest;
     const query = input?.value.trim() ?? '';
-    const plain = !query && view === 'list';
+    const type = isEventType(types.value) ? types.value : null;
+    const filter = [query && `“${query}”`, type && EVENT_TYPES[type].name].filter(Boolean).join(', ');
+    const plain = !filter && view === 'list';
     let found: FeedEvent[] = [];
     let status = '';
     if (!plain) {
       try {
         const events = await loadFeed();
         found = events.filter(
-          (e) => e.end > Date.now() && (!city || e.citySlug === city) && (!query || matches(e, query)),
+          (e) => e.end > Date.now() && (!city || e.citySlug === city) && (!type || e.type === type) && (!query || matches(e, query)),
         );
         if (view === 'map' && found.length > 0) {
           el('map-view').hidden = false; // Leaflet needs to measure it.
@@ -70,16 +74,16 @@ export function setUpBrowse(): void {
     if (turn !== latest) return; // A newer search took over.
     const failed = status.startsWith('We could');
     const empty = !plain && !failed && found.length === 0;
-    if (query && found.length > 0) status = `Events found for “${query}”: ${found.length}. ${status}`;
+    if (filter && found.length > 0) status = `Events found for ${filter}: ${found.length}. ${status}`;
     el('browse-status').textContent = status;
     el('no-results').hidden = !empty;
-    el('no-results-title').textContent = query ? `No upcoming events found for “${query}”` : 'No upcoming events';
+    el('no-results-title').textContent = filter ? `No upcoming events found for ${filter}` : 'No upcoming events';
     el('static-list').hidden = !plain && !failed;
     el('map-view').hidden = view !== 'map' || empty || failed;
     el('results').hidden = plain || view === 'map' || empty || failed;
-    el('results').replaceChildren(...(query && view === 'list' ? found.map(card) : []));
+    el('results').replaceChildren(...(filter && view === 'list' ? found.map(card) : []));
     const cities = document.getElementById('cities');
-    if (cities) cities.hidden = query !== '';
+    if (cities) cities.hidden = filter !== '';
   }
 
   for (const button of el('views').querySelectorAll('button')) {
@@ -91,13 +95,25 @@ export function setUpBrowse(): void {
   }
   el('views').hidden = root.dataset.mappable === undefined;
 
+  const remember = (name: string, value: string) => {
+    const url = new URL(location.href);
+    if (value) url.searchParams.set(name, value);
+    else url.searchParams.delete(name);
+    history.replaceState(null, '', url);
+  };
+  const params = new URLSearchParams(location.search);
+  types.addEventListener('change', () => {
+    remember('type', types.value);
+    void update();
+  });
+  types.closest('label')!.hidden = types.options.length < 2;
+  types.value = params.get('type') ?? '';
+  if (types.selectedIndex < 0) types.value = '';
+
   if (form && input) {
     let timer: ReturnType<typeof setTimeout>;
     const search = () => {
-      const url = new URL(location.href);
-      if (input.value.trim()) url.searchParams.set('q', input.value.trim());
-      else url.searchParams.delete('q');
-      history.replaceState(null, '', url);
+      remember('q', input.value.trim());
       void update();
     };
     input.addEventListener('input', () => {
@@ -110,7 +126,7 @@ export function setUpBrowse(): void {
       search();
     });
     form.hidden = false;
-    input.value = new URLSearchParams(location.search).get('q') ?? '';
-    if (input.value) void update();
+    input.value = params.get('q') ?? '';
   }
+  if (input?.value || types.value) void update();
 }

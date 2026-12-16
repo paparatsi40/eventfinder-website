@@ -26,8 +26,9 @@ import { PLAY_URL } from '../../lib/site.ts';
 </Base>
 
 <script>
+  import { EVENT_TYPES } from '../../lib/event-types.ts';
   import {
-    CATEGORIES, FIRESTORE_EVENTS, formatDate, formatPlace, formatPrice, formatTime, isPast, isValidId, isVisible,
+    FIRESTORE_EVENTS, formatDate, formatPlace, formatPrice, formatTime, isPast, isValidId, isVisible,
     mapTarget, parseEvent, type SiteEvent,
   } from '../../lib/events.ts';
   import { directionsUrl, showMapWhenSeen } from '../../lib/place-view.ts';
@@ -65,7 +66,7 @@ import { PLAY_URL } from '../../lib/site.ts';
       ['Date', formatDate(e)],
       ['Time', formatTime(e)],
       ['Where', formatPlace(e)],
-      ['Category', CATEGORIES[e.category]],
+      ['Type', EVENT_TYPES[e.eventType].name],
       ['Price', formatPrice(e)],
     ];
     for (const [name, value] of facts) {

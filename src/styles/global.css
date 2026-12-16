@@ -116,7 +116,9 @@ button.link { background: none; border: 0; padding: .375rem 0; font: inherit; co
 .search { display: flex; gap: .5rem; max-width: 36rem; margin-top: 1.25rem; }
 .search input { flex: 1; min-width: 0; min-height: 2.75rem; padding: .5rem 1rem; font: inherit; border: 0; border-radius: 999px; background: #fff; color: var(--ink); }
 button.btn.light { color: var(--brand-ink); }
-.toggle { display: inline-flex; margin-top: 1.5rem; border: 1px solid var(--brand-ink); border-radius: 999px; overflow: hidden; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; margin-top: 1.5rem; }
+.tools select { min-height: 2.75rem; margin-left: .375rem; padding: .25rem .75rem; font: inherit; color: var(--ink); background: var(--card); border: 1px solid #8f8aa6; border-radius: .5rem; }
+.toggle { display: inline-flex; border: 1px solid var(--brand-ink); border-radius: 999px; overflow: hidden; }
 .toggle button { min-height: 2.75rem; padding: .25rem 1.25rem; border: 0; background: none; font: inherit; font-weight: 600; color: var(--brand-ink); cursor: pointer; }
 .toggle button[aria-pressed='true'] { background: var(--brand-ink); color: #fff; }
 .toggle button:focus-visible { outline-offset: -4px; }
@@ -130,3 +132,7 @@ button.btn.light { color: var(--brand-ink); }
 .leaflet-popup-content { font: .9375rem/1.4 inherit; overflow-wrap: anywhere; }
 .leaflet-popup-content a { font-weight: 700; color: var(--brand-ink); }
 .leaflet-popup-content p { margin: .25rem 0 0; }
+#spot-question { font-weight: 600; margin: 0; }
+#spot:focus { outline: none; }
+#spot .map { height: 18rem; }
+.pin-editor { margin-top: .75rem; }
