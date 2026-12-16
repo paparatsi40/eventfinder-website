@@ -169,6 +169,7 @@ ul.error { padding-left: 1.25rem; }
 .browse-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .875rem 1.25rem; margin-block: 1.5rem 1.125rem; }
 .browse-head:has(h2) { margin-top: var(--space-10); }
 .browse-head h2 { margin: 0; }
+@media (max-width: 43.99rem) { .tools { flex-basis: 100%; } } /* In its own row, also while it is empty. */
 .toggle { display: inline-flex; gap: .5rem; }
 .toggle button { min-height: 2.75rem; padding: .25rem 1.125rem; border: var(--border); border-radius: var(--pill); background: var(--white); font: 800 .875rem var(--font-text); color: var(--ink); cursor: pointer; }
 .toggle button[aria-pressed='true'] { background: var(--ink); color: var(--white); }
