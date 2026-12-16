@@ -6,6 +6,8 @@ export const REASONS = ['inappropriate', 'scam', 'wrong', 'duplicate', 'other'] 
 export type Reason = (typeof REASONS)[number];
 /** The limit of the rules. */
 export const MAX_COMMENT = 500;
+/** From the day a report is resolved. The privacy policy says it too. */
+export const KEEP_DAYS = 90;
 
 const KEY = 'reports';
 const PAUSE_MS = 60_000;

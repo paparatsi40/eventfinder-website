@@ -5,6 +5,7 @@ import Base from '../layouts/Base.astro';
 import { EVENT_TYPES } from '../lib/event-types.ts';
 import { ACTIVE_COUNTRIES, countryName } from '../lib/countries.ts';
 import { TIMEZONES } from '../lib/places.ts';
+import { KEEP_DAYS } from '../lib/reports.ts';
 
 interface Props {
   lang: Lang;
@@ -28,7 +29,15 @@ const tr = textsOf(lang);
       <div id="admin" hidden>
         <section>
           <h2 id="reports-title">{tr('page.reports')}</h2>
-          <ul class="manage" id="reports"></ul>
+          <label>
+          {tr('page.show')}
+          <select id="reports-filter" autocomplete="off">
+            <option value="open">{tr('page.openOnes')}</option>
+            <option value="resolved">{tr('page.resolvedOnes')}</option>
+          </select>
+        </label>
+        <ul class="manage" id="reports"></ul>
+        <p class="hint">{tr('page.reportsHint', { days: KEEP_DAYS })}</p>
         </section>
         <section>
           <h2>{tr('page.eventsHeading')}</h2>
@@ -74,7 +83,8 @@ const tr = textsOf(lang);
   import { pageLang, t } from '../i18n/index.ts';
   import { withUser } from '../lib/auth-gate.ts';
   import {
-    createEvent, deleteEvent, isAdmin, listAllEvents, moderate, movePin, openReports, resolveReport, type OwnedEvent, type Report,
+    createEvent, deleteEvent, deleteOldReports, deleteReport, isAdmin, listAllEvents, listReports, moderate, movePin, resolveReport,
+    type OwnedEvent, type Report,
   } from '../lib/backend.ts';
   import { duplicateKey, readImport, type ImportRow } from '../lib/csv-import.ts';
   import { COUNTRIES, countryName, isCountry } from '../lib/countries.ts';
@@ -85,9 +95,13 @@ const tr = textsOf(lang);
   import { el, messageFor, node } from '../lib/ui.ts';
 
   let events: OwnedEvent[] = [];
+  /** The open ones. */
   let reports: Report[] = [];
+  let resolved: Report[] = [];
   const say = (text: string) => (el('message').textContent = text);
   const filter = el<HTMLSelectElement>('filter');
+  const reportsFilter = el<HTMLSelectElement>('reports-filter');
+  const showsResolved = () => reportsFilter.value === 'resolved';
 
   const needsReview = (e: OwnedEvent) =>
     !e.curated && !e.reviewed && e.status === 'published' && !isPast(e, Date.now());
@@ -101,11 +115,16 @@ const tr = textsOf(lang);
     const shown = events.filter(isShown);
     el('list').replaceChildren(...(shown.length > 0 ? shown.map(item) : [node('li', t('admin.nothing'))]));
     el('reports-title').textContent = t('admin.reports', { n: reports.length });
-    el('reports').replaceChildren(...(reports.length > 0 ? reports.map(reportItem) : [node('li', t('admin.noReports'))]));
+    const listed = showsResolved() ? resolved : reports;
+    el('reports').replaceChildren(
+      ...(listed.length > 0 ? listed.map(reportItem) : [node('li', t(showsResolved() ? 'admin.noResolved' : 'admin.noReports'))]),
+    );
   }
 
   async function reload() {
-    [events, reports] = await Promise.all([listAllEvents(), openReports()]);
+    [events, reports, resolved] = await Promise.all([
+      listAllEvents(), listReports('open'), showsResolved() ? listReports('resolved') : [],
+    ]);
     events.sort((a, b) => (startsAt(b) ?? 0) - (startsAt(a) ?? 0));
     render();
   }
@@ -137,9 +156,15 @@ const tr = textsOf(lang);
     const links = node('div', '', { className: 'links' });
     if (event && event.status !== 'hidden') links.append(node('a', t('admin.viewEvent'), { href: livePath(event.id), target: '_blank' }));
     if (event) links.append(hideButton(event));
-    links.append(action(t('admin.resolve'), () => resolveReport(r.id)));
-    const at = new Intl.DateTimeFormat(pageLang(), { dateStyle: 'medium', timeStyle: 'short' }).format(r.at);
-    const facts = [at, event ? t(`admin.${event.status}`) : '', r.uid && t('admin.reporter', { id: r.uid })];
+    links.append(
+      r.resolvedAt
+        ? action(t('admin.deleteReport'), () => deleteReport(r.id), t('admin.sureDeleteReport'))
+        : action(t('admin.resolve'), () => resolveReport(r.id)),
+    );
+    const date = new Intl.DateTimeFormat(pageLang(), { dateStyle: 'medium', timeStyle: 'short' });
+    const facts = [
+      date.format(r.at), event ? t(`admin.${event.status}`) : '', r.resolvedAt ? t('admin.resolvedOn', { date: date.format(r.resolvedAt) }) : '',
+    ];
     const li = node('li');
     li.append(
       node('strong', event?.title ?? t('admin.eventGone')),
@@ -416,11 +441,22 @@ const tr = textsOf(lang);
         say(t('admin.notAdmin'));
         return;
       }
+      // The panel works even if the old reports cannot be deleted now.
+      const problem = await deleteOldReports().then(() => '', messageFor);
       await reload();
       filter.addEventListener('change', render);
+      reportsFilter.addEventListener('change', async () => {
+        try {
+          if (showsResolved()) resolved = await listReports('resolved');
+          say('');
+        } catch (error) {
+          say(messageFor(error));
+        }
+        render();
+      });
       setUpImport(user.uid);
       el('admin').hidden = false;
-      say('');
+      say(problem);
     } catch (error) {
       say(messageFor(error));
     }

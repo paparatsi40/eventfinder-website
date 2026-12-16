@@ -140,7 +140,7 @@ main:has(#auth-wait) { flex: 1 0 auto; min-height: 100vh; }
 .page-top { margin-top: 1.75rem; }
 .form { display: grid; gap: 1.125rem; margin-block: 1.25rem; }
 .form label { display: block; font-weight: 700; }
-.form input:not([type='radio'], [type='checkbox']), .form select, .form textarea, .manage input:not([type]), #filter, .tools select {
+.form input:not([type='radio'], [type='checkbox']), .form select, .form textarea, .manage input:not([type]), #filter, #reports-filter, .tools select {
   min-height: 2.875rem; padding: .5rem .875rem; font: 500 1rem var(--font-text); color: var(--ink); background: var(--white); border: var(--border); border-radius: .625rem;
 }
 .form input:not([type='radio'], [type='checkbox']), .form select, .form textarea { display: block; width: 100%; min-width: 0; margin-top: .375rem; }
@@ -226,7 +226,7 @@ main:has(#browse) { flex: 1 0 auto; min-height: 100vh; }
   .site-header .btn { padding-inline: .875rem; } /* Both in one row, also in Spanish. */
   .form .row:has([name='state']) { grid-template-columns: 1fr; } /* For the long names of some regions. */
 }
-#filter { margin-left: .5rem; }
+#filter, #reports-filter { margin-left: .5rem; }
 
 .near-me { width: 100%; max-width: 36rem; min-height: 3.25rem; margin-top: .625rem; gap: .625rem; font-size: 1rem; }
 .near-me .icon { width: 1.375rem; height: 1.375rem; }

@@ -43,7 +43,7 @@ ten templates, and `export.ts` makes the files. It runs in the browser and sends
 keeps the flyer half done in that browser for 30 days, and `framing.ts` says which part of a picture is seen. `src/pages/pictures`
 copies the pictures of upcoming events, because Firebase Storage does not let a canvas read them.
 
-`src/lib/near.ts` sorts events by distance and remembers a city in the browser; the position of a person is never sent. `src/lib/reports.ts` has the brake for reports of events, which go to the collection `reports`: anyone may write one, and only an admin reads them.
+`src/lib/near.ts` sorts events by distance and remembers a city in the browser; the position of a person is never sent. `src/lib/reports.ts` has the brake for reports of events, which go to the collection `reports`: anyone may write one, nobody's account goes with it, and only an admin reads them. Resolved ones are deleted after 90 days, when an admin opens `/admin/`.
 
 `.github/workflows/deploy.yml` checks every push, and deploys `main`: on every push, by hand, and about every hour. GitHub skips most scheduled runs, so each deploy also starts `next-rebuild.yml`, which waits on the 60-minute timer of the environment `rebuild-timer` and starts the next one.
 

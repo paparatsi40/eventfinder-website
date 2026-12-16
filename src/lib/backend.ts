@@ -4,7 +4,7 @@ import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth } from 'firebase/auth';
 import {
   addDoc, collection, connectFirestoreEmulator, deleteDoc, doc, GeoPoint, getDoc, getDocs, getFirestore, query,
-  serverTimestamp, updateDoc, where, type Query,
+  serverTimestamp, Timestamp, updateDoc, where, type Query,
 } from 'firebase/firestore/lite';
 import { eventFields, newEventFields, REVIEWED_FIELDS, type EventInput } from './event-input.ts';
 import { parseEventData, type SiteEvent } from './events.ts';
@@ -12,7 +12,7 @@ import { firebaseConfig } from './firebase-config.ts';
 import type { Coords, Location } from './geocode.ts';
 import { forgetLive } from './live.ts';
 import { keepPicture } from './pictures.ts';
-import { REASONS, type Reason } from './reports.ts';
+import { KEEP_DAYS, REASONS, type Reason } from './reports.ts';
 
 // Set only for local tests; Vite drops the branch from the real build.
 const EMULATORS = import.meta.env.PUBLIC_USE_EMULATORS === '1';
@@ -111,29 +111,39 @@ export interface Report {
   reason: Reason;
   comment: string;
   at: number;
-  /** Only when whoever sent it had a session. */
-  uid: string;
+  /** Zero while it is open. */
+  resolvedAt: number;
 }
 
+/** Never says who sent it; the rules refuse anything else. */
 export async function sendReport(eventId: string, reason: Reason, comment: string) {
-  await auth.authStateReady();
-  const uid = auth.currentUser?.uid;
-  await addDoc(reports, { eventId, reason, comment, status: 'open', createdAt: serverTimestamp(), ...(uid && { uid }) });
+  await addDoc(reports, { eventId, reason, comment, status: 'open', createdAt: serverTimestamp() });
 }
 
 /** The newest first. Only for admins. */
-export async function openReports(): Promise<Report[]> {
-  const found = await getDocs(query(reports, where('status', '==', 'open')));
+export async function listReports(status: 'open' | 'resolved'): Promise<Report[]> {
+  const found = await getDocs(query(reports, where('status', '==', status)));
   return found.docs
     .map((d) => {
       const data = d.data();
       const reason = REASONS.find((r) => r === data.reason) ?? 'other';
-      return { id: d.id, eventId: String(data.eventId), reason, comment: String(data.comment), at: data.createdAt?.toMillis?.() ?? 0, uid: String(data.uid ?? '') };
+      return {
+        id: d.id, eventId: String(data.eventId), reason, comment: String(data.comment),
+        at: data.createdAt?.toMillis?.() ?? 0, resolvedAt: data.resolvedAt?.toMillis?.() ?? 0,
+      };
     })
     .sort((a, b) => b.at - a.at);
 }
 
-export const resolveReport = (id: string) => updateDoc(doc(reports, id), { status: 'resolved' });
+export const resolveReport = (id: string) => updateDoc(doc(reports, id), { status: 'resolved', resolvedAt: serverTimestamp() });
+export const deleteReport = (id: string) => deleteDoc(doc(reports, id));
+
+/** Only resolved reports have "resolvedAt", so this reads nothing but what it deletes. Only for admins. */
+export async function deleteOldReports(): Promise<void> {
+  const limit = Timestamp.fromMillis(Date.now() - KEEP_DAYS * 86_400_000);
+  const old = await getDocs(query(reports, where('resolvedAt', '<', limit)));
+  await Promise.all(old.docs.map((d) => deleteDoc(d.ref)));
+}
 
 /** Uploads a JPEG under a random name, which is all the Storage rules accept. */
 export async function uploadImage(image: Blob): Promise<string> {
