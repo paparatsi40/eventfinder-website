@@ -10,7 +10,7 @@ import { BACKGROUND_NAMES, type Background } from './backgrounds.ts';
 import { contentOf, factsOf, flyerUrl, SUGGESTIONS, type Facts, type Language } from './content.ts';
 import { dropDraft, findPhoto, keepPhoto, readDraft, writeDraft, type Draft } from './draft.ts';
 import { download, fileOf } from './export.ts';
-import { MAX_ZOOM, moved, zoomed, type Framing } from './framing.ts';
+import { FITS, MAX_ZOOM, moved, zoomed, type Fit, type Framing } from './framing.ts';
 import { loadFonts, WIDTH } from './layout.ts';
 import { FIRST, FORMATS, render, TEMPLATES, type Choice, type Format, type Result, type Template, type TemplateId } from './templates.ts';
 
@@ -112,6 +112,8 @@ async function start(): Promise<void> {
   let eventImage: ImageBitmap | null = null;
   let uploaded: ImageBitmap | null = null;
   const framing: Record<'event' | 'upload', Framing | null> = { event: null, upload: null, ...draft?.framing };
+  const fits: Record<string, string> = { ...draft?.fits };
+  const fitOf = (id: TemplateId): Fit | undefined => FITS.find((f) => f === fits[id]) ?? templateOf(id).photo?.fit;
   if (draft) fillIn(details, draft.details);
   let latest: Facts = event ? factsOf(event) : typedFacts();
 
@@ -154,6 +156,8 @@ async function start(): Promise<void> {
       ...template.backgrounds.map((b, i) => option('background', b, i === 0, node('span', nameOf(BACKGROUND_NAMES[b])))),
     );
     el('flyer-picture').hidden = !template.photo;
+    const fit = fitOf(templateNow());
+    if (fit) form.querySelector<HTMLInputElement>(`[name=fit][value=${fit}]`)!.checked = true;
   }
 
   function showSuggestions() {
@@ -180,8 +184,8 @@ async function start(): Promise<void> {
   });
   /** The framing goes with the picture: another one starts with the automatic one. */
   const pictureNow = () => (chosen('picture') === 'upload' ? 'upload' : 'event');
-  const extras = () => ({
-    cells: codes && codes[languageNow()], image: imageNow(), framing: framing[pictureNow()], type: latest.type,
+  const extras = (template: TemplateId) => ({
+    cells: codes && codes[languageNow()], image: imageNow(), framing: framing[pictureNow()], fit: fitOf(template), type: latest.type,
   });
 
   // ---------- the draft
@@ -191,7 +195,7 @@ async function start(): Promise<void> {
   let saving: ReturnType<typeof setTimeout>;
   const saveDraft = () => {
     clearTimeout(saving);
-    writeDraft(id, { details: event ? {} : textsIn(details), choices: textsIn(form), framing, photo: uploaded !== null });
+    writeDraft(id, { details: event ? {} : textsIn(details), choices: textsIn(form), framing, fits, photo: uploaded !== null });
   };
   function changed() {
     version++;
@@ -212,7 +216,7 @@ async function start(): Promise<void> {
   let photo: Result['photo'];
   function drawNow() {
     const content = contentNow();
-    ({ photo } = render(canvas, choiceNow(), content, extras(), Math.min(PREVIEW, FORMATS[formatNow()].width)));
+    ({ photo } = render(canvas, choiceNow(), content, extras(templateNow()), Math.min(PREVIEW, FORMATS[formatNow()].width)));
     showFrame();
     canvas.setAttribute('aria-label', t('flyer.label', {
       facts: [content.title, content.shortDate, content.time, content.venue, content.address, content.badge].filter(Boolean).join(', '),
@@ -225,7 +229,7 @@ async function start(): Promise<void> {
     later = setTimeout(() => {
       const content = contentNow();
       for (const [template, small] of thumbs) {
-        render(small, { template, palette: 0, background: templateOf(template).backgrounds[0], format: 'portrait' }, content, extras(), SMALL);
+        render(small, { template, palette: 0, background: templateOf(template).backgrounds[0], format: 'portrait' }, content, extras(template), SMALL);
       }
     }, 120);
   }
@@ -238,6 +242,7 @@ async function start(): Promise<void> {
     if (name === 'template') showColors();
     if (name === 'language') showSuggestions();
     if (name === 'format') showFormat();
+    if (name === 'fit') fits[templateNow()] = String(chosen('fit'));
     if (name === 'zoom') zoomTo(Number((e.target as HTMLInputElement).value));
     changed();
   });
@@ -267,8 +272,11 @@ async function start(): Promise<void> {
   const zoomInput = el<HTMLInputElement>('flyer-zoom');
   /** Over the place of the picture on the canvas, to move it with a finger, the mouse or the keys. */
   function showFrame() {
-    el('flyer-framing').hidden = frameBox.hidden = !photo;
-    if (!photo) return;
+    el('flyer-fit').hidden = !photo;
+    // With the whole picture in sight there is nothing to move.
+    const fixed = !photo || fitOf(templateNow()) === 'fit';
+    el('flyer-framing').hidden = frameBox.hidden = fixed;
+    if (!photo || fixed) return;
     const unit = canvas.clientWidth / WIDTH;
     const [left, top] = [canvas.offsetLeft + canvas.clientLeft, canvas.offsetTop + canvas.clientTop];
     Object.assign(frameBox.style, {
@@ -280,7 +288,7 @@ async function start(): Promise<void> {
     el<HTMLButtonElement>('flyer-auto').disabled = !own;
   }
   new ResizeObserver(showFrame).observe(canvas);
-  const framingNow = (): Framing => framing[pictureNow()] ?? templateOf(templateNow()).photo!;
+  const framingNow = (): Framing => framing[pictureNow()] ?? templateOf(templateNow()).photo!.framing;
   const zoomTo = (zoom: number) => {
     const image = imageNow();
     if (image && photo) framing[pictureNow()] = zoomed(image, photo, framingNow(), zoom);
@@ -344,7 +352,7 @@ async function start(): Promise<void> {
   async function makeFile(): Promise<File> {
     const full = document.createElement('canvas');
     const format = formatNow();
-    render(full, choiceNow(), contentNow(), extras());
+    render(full, choiceNow(), contentNow(), extras(templateNow()));
     const { title } = contentNow();
     const file = await fileOf(full, `${slugify(title)}-${format}`, title, format === 'letter');
     full.width = full.height = 0; // Phones are short of memory for canvases.

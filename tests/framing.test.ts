@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dropDraft, readDraft, writeDraft } from '../src/lib/flyer/draft.ts';
-import { MAX_ZOOM, moved, placed, readFraming, zoomed, type Framing } from '../src/lib/flyer/framing.ts';
+import { MAX_ZOOM, moved, placed, readFraming, whole, zoomed, type Framing } from '../src/lib/flyer/framing.ts';
 
 const tall = { width: 600, height: 1800 };
 const wide = { width: 2400, height: 700 };
@@ -27,6 +27,18 @@ test('the picture always fills its place, whatever is done with it', () => {
         assert.ok(framing.zoom >= 1 && framing.zoom <= MAX_ZOOM);
         for (const other of places) fills(picture, other, framing); // Also after changing the format.
       }
+    }
+  }
+});
+
+test('the whole picture is seen, as large as its place allows', () => {
+  for (const picture of [tall, wide, { width: 500, height: 500 }, { width: 20, height: 10 }]) {
+    for (const place of places) {
+      const { left, top, width, height } = whole(picture, place);
+      assert.ok(left >= 0 && top >= 0 && left + width <= place.width + 1e-9 && top + height <= place.height + 1e-9);
+      assert.ok(Math.min(left, top) < 1e-9); // It touches two sides, and is in the middle.
+      assert.ok(Math.abs(left * 2 + width - place.width) < 1e-9 && Math.abs(top * 2 + height - place.height) < 1e-9);
+      assert.ok(Math.abs(width / height - picture.width / picture.height) < 1e-6);
     }
   }
 });
@@ -69,12 +81,16 @@ test('drafts: one for each event, for 30 days', async () => {
     ownKeys: () => [...kept.keys()],
     getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }),
   });
-  const draft = (title: string) => ({ details: { title }, choices: { template: 'bold' }, framing: { event: null, upload: auto }, photo: true });
+  const draft = (title: string) => ({ details: { title }, choices: { template: 'bold' }, framing: { event: null, upload: auto }, fits: { opening: 'fill' }, photo: true });
   writeDraft(null, draft('none'));
   writeDraft('a', draft('a'));
   writeDraft('b', draft('b'));
   assert.deepEqual([null, 'a', 'b', 'c'].map((id) => readDraft(id)?.details.title), ['none', 'a', 'b', undefined]);
   assert.deepEqual(readDraft('a')!.framing, { event: null, upload: auto });
+  assert.deepEqual(readDraft('a')!.fits, { opening: 'fill' });
+  const { fits: _, ...older } = JSON.parse(kept.get('flyer:a')!);
+  kept.set('flyer:a', JSON.stringify(older));
+  assert.deepEqual(readDraft('a')!.fits, {}); // Drafts from before this choice.
   await dropDraft('a');
   assert.deepEqual([null, 'a', 'b'].map((id) => readDraft(id) !== null), [true, false, true]);
   kept.set('near', 'x');

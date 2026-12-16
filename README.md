@@ -40,7 +40,7 @@ Spain, the United Kingdom, Ireland and Cuba is ready; their regions are in `src/
 
 The flyer maker is in `src/lib/flyer`: `layout.ts` draws text and boxes on a canvas, `templates.ts` has the
 ten templates, and `export.ts` makes the files. It runs in the browser and sends nothing; `draft.ts`
-keeps the flyer half done in that browser for 30 days, and `framing.ts` says which part of a picture is seen. `src/pages/pictures`
+keeps the flyer half done in that browser for 30 days, and `framing.ts` says which part of a picture is seen, or that all of it is. `src/pages/pictures`
 copies the pictures of upcoming events, because Firebase Storage does not let a canvas read them.
 
 `src/lib/near.ts` sorts events by distance and remembers a city in the browser; the position of a person is never sent. `src/lib/reports.ts` has the brake for reports of events, which go to the collection `reports`: anyone may write one, nobody's account goes with it, and only an admin reads them. Resolved ones are deleted after 90 days, when an admin opens `/admin/`.

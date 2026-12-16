@@ -257,6 +257,7 @@ export const en = {
     highlight: 'Highlight', phrase: 'Short phrase', flyerLanguage: 'Language of the flyer', notTranslated: 'Your own words are not translated.',
     download: 'Download PNG', share: 'Share',
     draft: 'Continue your flyer?', draftText: 'You left one half done in this browser.', draftContinue: 'Continue', draftNew: 'Start over',
+    pictureFit: 'How the picture is shown', fill: 'Fill', fit: 'Fit',
     zoom: 'Zoom of the picture', autoFrame: 'Automatic framing', frameHint: 'Drag the picture on the flyer to choose what is seen.',
     frame: 'Picture on the flyer. The arrow keys move it, and plus and minus change its size.',
   },

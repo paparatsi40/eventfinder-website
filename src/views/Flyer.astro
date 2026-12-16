@@ -98,6 +98,10 @@ const to = (path: string) => localPath(path, lang);
             <label class="option"><input type="radio" name="picture" value="none" checked /><span>{tr('page.none')}</span></label>
           </div>
           <label>{tr('page.chooseFile')} <input type="file" id="flyer-upload" accept="image/*" /></label>
+          <div class="options" id="flyer-fit" role="group" aria-label={tr('page.pictureFit')} hidden>
+            <label class="option"><input type="radio" name="fit" value="fill" checked /><span>{tr('page.fill')}</span></label>
+            <label class="option"><input type="radio" name="fit" value="fit" /><span>{tr('page.fit')}</span></label>
+          </div>
           <div id="flyer-framing" hidden>
             <label>{tr('page.zoom')} <input type="range" id="flyer-zoom" name="zoom" min="1" max="4" step="0.05" value="1" autocomplete="off" /></label>
             <button class="chip" type="button" id="flyer-auto">{tr('page.autoFrame')}</button>

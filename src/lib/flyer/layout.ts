@@ -1,7 +1,7 @@
 // A small layout engine for the flyers, on a canvas. Everything is measured in
 // units of a page 540 wide, so that a flyer is the same at any size: the preview
 // and the file only differ in how many pixels a unit has.
-import { placed, type Framing, type Size } from './framing.ts';
+import { placed, whole, type Framing, type Size } from './framing.ts';
 import { EF, COLORS } from '../brand.ts';
 
 export const WIDTH = 540;
@@ -354,11 +354,11 @@ export function signature(words: string, size: number, color: string): Block {
   };
 }
 
-/** A picture that fills its place. */
-export function picture(pen: Pen, image: ImageBitmap, x: number, y: number, width: number, height: number, framing: Framing) {
+/** A picture in its place: the part that the framing says, or the whole of it without one. */
+export function picture(pen: Pen, image: ImageBitmap, x: number, y: number, width: number, height: number, framing: Framing | null) {
   const { ctx } = pen;
   pen.photo = { x, y, width, height };
-  const seen = placed(image, pen.photo, framing);
+  const seen = framing ? placed(image, pen.photo, framing) : whole(image, pen.photo);
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, y, width, height);

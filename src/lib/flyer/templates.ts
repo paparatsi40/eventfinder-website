@@ -5,7 +5,7 @@ import { TYPE_LOOKS } from '../brand.ts';
 import type { EventType } from '../event-types.ts';
 import { pattern, patternColor, type Background } from './backgrounds.ts';
 import type { Content } from './content.ts';
-import type { Framing } from './framing.ts';
+import type { Fit, Framing } from './framing.ts';
 import {
   beside, box, centered, column, ends, icon, picture, qrCode, rounded, rule, signature, space, text, title, WIDTH,
   type Block, type Drawn, type Pen, type TextStyle,
@@ -45,7 +45,8 @@ interface Sheet {
   breakWords: boolean;
   cells: boolean[][] | null;
   image: ImageBitmap | null;
-  framing: Framing;
+  /** Null when the whole picture is shown, over the background of the template. */
+  framing: Framing | null;
   type: EventType;
   background: Background;
   story: boolean;
@@ -64,8 +65,8 @@ export interface Template {
   name: string;
   /** Original size of the title. */
   title: number;
-  /** It has a place for a picture: the framing when nobody chose one. */
-  photo?: Framing;
+  /** It has a place for a picture: what it does with it when nobody chose. */
+  photo?: { fit: Fit; framing: Framing };
   backgrounds: Background[];
   palettes: Palette[];
   /** Null when a word of the title is too wide at this size. */
@@ -226,7 +227,7 @@ const night: Template = {
 const photo: Template = {
   name: 'Photo', title: 50,
   // Of a tall picture, the upper part is usually what matters.
-  photo: { x: 0.5, y: 0.25, zoom: 1 },
+  photo: { fit: 'fill', framing: { x: 0.5, y: 0.25, zoom: 1 } },
    backgrounds: ['plain', 'dots', 'grid'],
   palettes: [
     palette('Blue', '#FFFFFF', '#101828', '#475467', '#1F4FD8', '#FFFFFF', '#C9D6F5'),
@@ -263,6 +264,11 @@ const photo: Template = {
     const bottom = ends(column(12 * k, [facts, made(s, p.soft)]), scan, w, 'bottom');
     const layout = stacked(s, top, bottom, 32, high + 18 + 20 * k, s.height - 28 - edge(s), (pen) => {
       surface(pen, s);
+      if (s.image && !s.framing) {
+        // Clear of the edges and of the tab, so that nothing covers it.
+        const above = edge(s) + 16;
+        return picture(pen, s.image, 16, above, WIDTH - 32, high + 18 - (tab?.height ?? 18) - 12 - above, null);
+      }
       pen.ctx.fillStyle = p.panel;
       pen.ctx.fillRect(0, 0, WIDTH, high);
       if (s.image) return picture(pen, s.image, 0, 0, WIDTH, high, s.framing);
@@ -466,7 +472,7 @@ const faith: Template = {
 };
 
 const opening: Template = {
-  name: 'Opening', title: 84, photo: { x: 0.5, y: 0.5, zoom: 1 }, backgrounds: ['plain', 'dots', 'stripes'],
+  name: 'Opening', title: 84, photo: { fit: 'fit', framing: { x: 0.5, y: 0.5, zoom: 1 } }, backgrounds: ['plain', 'dots', 'stripes'],
   palettes: [
     palette('Red', '#FFFFFF', '#111111', GRAY, '#D3183F', '#FFFFFF', '#F2F4F7'),
     palette('Blue', '#FFFFFF', '#111111', GRAY, '#1D4ED8', '#FFFFFF', '#F2F4F7'),
@@ -487,6 +493,8 @@ const opening: Template = {
       height: side,
       draw(pen, x, y) {
         const { ctx } = pen;
+        // Without the round corners, which would cut it.
+        if (s.image && !s.framing) return picture(pen, s.image, x, y, side, side, null);
         ctx.save();
         rounded(ctx, x, y, side, side, 12);
         ctx.fillStyle = p.panel;
@@ -658,6 +666,8 @@ interface Extras {
   image: ImageBitmap | null;
   /** What the person chose to see of the picture. */
   framing?: Framing | null;
+  /** Without it, what the template does. */
+  fit?: Fit;
   type: EventType;
 }
 
@@ -672,7 +682,7 @@ export function render(canvas: HTMLCanvasElement, choice: Choice, c: Content, ex
   const sheet = {
     ...extras, c, p: template.palettes[choice.palette], height: (WIDTH * height) / width, story,
     square: choice.format === 'square', image: template.photo ? extras.image : null, background: choice.background,
-    framing: extras.framing ?? template.photo ?? { x: 0.5, y: 0.5, zoom: 1 },
+    framing: (extras.fit ?? template.photo?.fit) === 'fit' ? null : extras.framing ?? template.photo?.framing ?? null,
   };
 
   const biggest = template.title * (story ? 1.2 : 1);

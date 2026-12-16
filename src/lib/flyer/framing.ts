@@ -18,6 +18,10 @@ export interface Framing {
 
 export const MAX_ZOOM = 4;
 
+/** "fill" covers the place and cuts what is left over; "fit" shows the whole picture, with margins. */
+export const FITS = ['fill', 'fit'] as const;
+export type Fit = (typeof FITS)[number];
+
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
 /** The picture around its place: "left" and "top" are zero or negative. */
@@ -26,6 +30,13 @@ export function placed(picture: Size, place: Size, { x, y, zoom }: Framing) {
   // Never smaller than the place, not even by a rounding error.
   const [width, height] = [Math.max(place.width, picture.width * scale), Math.max(place.height, picture.height * scale)];
   return { left: (place.width - width) * x, top: (place.height - height) * y, width, height };
+}
+
+/** The whole picture in the middle of its place. */
+export function whole(picture: Size, place: Size) {
+  const scale = Math.min(place.width / picture.width, place.height / picture.height);
+  const [width, height] = [picture.width * scale, picture.height * scale];
+  return { left: (place.width - width) / 2, top: (place.height - height) / 2, width, height };
 }
 
 /** After moving the picture with the hand, in the units of the place. */

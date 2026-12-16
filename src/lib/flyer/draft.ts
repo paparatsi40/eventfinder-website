@@ -8,6 +8,8 @@ export interface Draft {
   details: Record<string, string>;
   choices: Record<string, string>;
   framing: { event: Framing | null; upload: Framing | null };
+  /** "fill" or "fit", for the templates where the person chose one. */
+  fits: Record<string, string>;
   /** There was a photo of the person, which may not have fit in the browser. */
   photo: boolean;
 }
@@ -26,7 +28,7 @@ function read(key: string, now: number): Draft | null {
     const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as Draft | null;
     if (!saved || !(now - saved.at < KEEP_MS)) return null;
     return {
-      at: saved.at, details: texts(saved.details), choices: texts(saved.choices), photo: saved.photo === true,
+      at: saved.at, details: texts(saved.details), choices: texts(saved.choices), photo: saved.photo === true, fits: texts(saved.fits),
       framing: { event: readFraming(saved.framing?.event), upload: readFraming(saved.framing?.upload) },
     };
   } catch {

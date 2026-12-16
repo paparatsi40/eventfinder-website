@@ -252,6 +252,7 @@ export const es: Texts = {
     highlight: 'Destacado', phrase: 'Frase corta', flyerLanguage: 'Idioma del flyer', notTranslated: 'Tus propias palabras no se traducen.',
     download: 'Descargar PNG', share: 'Compartir',
     draft: '¿Continuar con tu flyer?', draftText: 'Dejaste uno a medias en este navegador.', draftContinue: 'Continuar', draftNew: 'Empezar de nuevo',
+    pictureFit: 'Cómo se muestra la foto', fill: 'Llenar', fit: 'Ver completa',
     zoom: 'Tamaño de la foto', autoFrame: 'Encuadre automático', frameHint: 'Arrastra la foto en el flyer para elegir qué parte se ve.',
     frame: 'Foto en el flyer. Las flechas la mueven; las teclas más y menos cambian su tamaño.',
   },
