@@ -1,0 +1,149 @@
+// What a flyer says, in English or Spanish. No DOM here.
+import type { EventType } from '../event-types.ts';
+import { formatPlace, startsAt, type SiteEvent } from '../events.ts';
+import { splitAddress } from '../places.ts';
+import { SITE_URL } from '../site.ts';
+
+export type Language = 'en' | 'es';
+
+/** The facts, whether they come from an event or from the form. */
+export interface Facts {
+  title: string;
+  type: EventType;
+  /** Real instants, or the calendar day at UTC midnight when "timed" is false. */
+  start: number | null;
+  end: number | null;
+  timed: boolean;
+  timezone: string;
+  venue: string;
+  street: string;
+  /** "El Centro, CA" */
+  city: string;
+  /** A short sentence. */
+  details: string;
+  /** 0 is free. Null: nothing is said. */
+  price: number | null;
+  /** The page that the QR code opens. Null without an event. */
+  url: string | null;
+}
+
+export interface Content {
+  title: string;
+  label: string;
+  city: string;
+  /** "Sat, Jan 16", "Saturday, January 16", and their parts. */
+  shortDate: string;
+  longDate: string;
+  weekday: string;
+  month: string;
+  day: string;
+  /** "7 AM" and "7 AM – 1 PM" */
+  startTime: string;
+  time: string;
+  venue: string;
+  address: string;
+  details: string;
+  /** The price and the highlighted phrase, together. */
+  badge: string;
+  scan: string;
+  made: string;
+  when: string;
+  where: string;
+}
+
+const LABELS: Record<EventType, [string, string]> = {
+  'yard-sale': ['Yard sale', 'Venta de garaje'], 'farmers-market': ['Farmers market', 'Mercado'],
+  community: ['Community', 'Comunidad'], school: ['School event', 'Escuela'], church: ['Faith', 'Iglesia'],
+  music: ['Live music', 'Música en vivo'], food: ['Food & drink', 'Comida y bebida'], sports: ['Sports', 'Deportes'],
+  arts: ['Arts', 'Arte'], business: ['Business', 'Negocios'], festival: ['Festival', 'Festival'], other: ['Event', 'Evento'],
+};
+
+const WORDS = {
+  en: { free: 'Free', entry: 'Free entry', scan: 'Scan for details', made: 'Made with EventFinder', when: 'When', where: 'Where' },
+  es: { free: 'Gratis', entry: 'Entrada gratis', scan: 'Escanea para ver detalles', made: 'Hecho con EventFinder', when: 'Cuándo', where: 'Dónde' },
+};
+
+export const SUGGESTIONS: Record<Language, string[]> = {
+  en: ['Free', 'Today', 'Family friendly', 'All ages', 'Rain or shine', 'Everyone welcome'],
+  es: ['Gratis', 'Hoy', 'Para toda la familia', 'Todas las edades', 'Todos bienvenidos'],
+};
+
+export const MAX_BADGE = 24;
+export const MAX_DETAILS = 110;
+
+/** Works at once, and also after a change of the title. Short, so that the code is easy to read. */
+export const flyerUrl = (id: string): string => `${SITE_URL}/e/?id=${id}`;
+
+/** The first sentence, when it is short enough. Half a sentence is worse than none. */
+export function firstSentence(text: string): string {
+  const line = text.trim().split(/\n/)[0].trim();
+  const sentence = line.match(/^.+?[.!?](?=\s|$)/)?.[0] ?? line;
+  return line.length <= MAX_DETAILS ? line : sentence.length <= MAX_DETAILS ? sentence : '';
+}
+
+export function factsOf(e: SiteEvent): Facts {
+  const { street } = splitAddress(e.address, e.city, e.state);
+  const city = [e.city, e.state].filter(Boolean).join(', ');
+  const start = startsAt(e);
+  return {
+    title: e.title, type: e.eventType, start, end: e.endAt, timed: e.startAt !== null,
+    timezone: e.startAt !== null ? e.timezone : 'UTC',
+    venue: e.venueName || (city || street ? '' : formatPlace(e)), street, city,
+    details: firstSentence(e.description), price: e.price, url: flyerUrl(e.id),
+  };
+}
+
+const capital = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
+const plain = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').trim().toLowerCase();
+
+const DAY = 86_400_000;
+
+export function contentOf(facts: Facts, language: Language, phrase: string, now: number): Content {
+  const words = WORDS[language];
+  const locale = language === 'es' ? 'es-US' : 'en-US';
+  const timeZone = facts.timezone;
+  const format = (ms: number | null, options: Intl.DateTimeFormatOptions) =>
+    ms === null ? '' : new Intl.DateTimeFormat(locale, { timeZone, ...options }).format(ms);
+  const { start, end } = facts;
+  const part = (ms: number, options: Intl.DateTimeFormatOptions) => format(ms, options).replaceAll('.', '');
+  const year = start !== null && Math.abs(start - now) > 300 * DAY ? `, ${format(start, { year: 'numeric' })}` : '';
+  const short = (ms: number) =>
+    language === 'es'
+      ? capital(`${part(ms, { weekday: 'short' })} ${part(ms, { day: 'numeric' })} ${part(ms, { month: 'short' })}`)
+      : format(ms, { weekday: 'short', month: 'short', day: 'numeric' });
+  const long = (ms: number) =>
+    language === 'es'
+      ? capital(`${part(ms, { weekday: 'long' })} ${part(ms, { day: 'numeric' })} de ${part(ms, { month: 'long' })}`)
+      : format(ms, { weekday: 'long', month: 'long', day: 'numeric' });
+  // A party that ends at 2 AM is still one day; a fair of a weekend is not.
+  const days = start !== null && end !== null && end - start > 18 * 3_600_000 ? `${short(start)} – ${short(end)}` : '';
+  const clock = (ms: number) =>
+    new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' })
+      .format(ms).replace(/\s/g, ' ').replace(language === 'en' ? ':00' : /$^/, '');
+  const startTime = start !== null && facts.timed ? clock(start) : '';
+  const finish = end !== null && facts.timed ? clock(end) : '';
+  const oneHalf = startTime.slice(-2) === finish.slice(-2) && language === 'en';
+
+  const price =
+    facts.price === null ? ''
+    : facts.price === 0 ? (phrase.trim() ? words.free : words.entry)
+    : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(facts.price).replace('.00', '');
+  const free = ['free', 'gratis', 'free entry', 'entrada gratis'].includes(plain(phrase));
+  return {
+    title: facts.title,
+    label: LABELS[facts.type][language === 'es' ? 1 : 0],
+    city: facts.city,
+    shortDate: start === null ? '' : days || short(start) + year,
+    longDate: start === null ? '' : days || long(start) + year,
+    weekday: start === null ? '' : part(start, { weekday: 'short' }),
+    month: start === null ? '' : part(start, { month: 'short' }),
+    day: start === null ? '' : part(start, { day: 'numeric' }),
+    startTime,
+    time: finish ? `${oneHalf ? startTime.slice(0, -3) : startTime} – ${finish}` : startTime,
+    venue: facts.venue,
+    address: [facts.street, facts.city].filter(Boolean).join(', '),
+    details: facts.details,
+    badge: free && facts.price === 0 ? phrase.trim() : [price, phrase.trim()].filter(Boolean).join(' · '),
+    scan: words.scan, made: words.made, when: words.when, where: words.where,
+  };
+}
