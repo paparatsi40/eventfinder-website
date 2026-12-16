@@ -38,6 +38,22 @@ export const en = {
     savedNew: 'Your event is published. Its permanent page will appear on EventFinder in less than an hour.',
     savedEdit: 'Your changes are saved. The public pages will show them in less than an hour.',
   },
+  /** The home page: events near a person or a city. */
+  near: {
+    title: 'Near {city}', titleFar: 'Closest to you',
+    miles: '25 miles', km: '40 km', away: '{distance} away', about: 'About {distance} away, approximate location',
+    within: 'Within {radius}, closest first: {n}.',
+    far: 'There are no events within {radius}. These are the closest ones.',
+    farType: 'There are no events of this type within {radius}. These are the closest ones.',
+    all: 'All events, closest first: {n}.',
+    fromCity: 'Distances from the center of {city}.', fromSaved: 'Distances are approximate.',
+    you: 'You are here', center: 'Center of {city}', area: 'Your area',
+    finding: 'Finding where you are…',
+    denied: 'We cannot see your location because this browser does not allow it. Search for your city instead.',
+    failed: 'We could not find your location. Search for your city instead.',
+    slow: 'Finding your location is taking too long. Search for your city instead.',
+    noEvents: 'No event has a location yet, so we cannot sort them by distance.',
+  },
   /** Signing in, "My events" and the errors of saving. */
   account: {
     wrongPassword: 'Wrong email or password.',
@@ -169,6 +185,7 @@ export const en = {
     homeHeading: 'Find local events near you',
     homeIntro: 'Yard sales, markets and community events, as well as concerts and festivals.',
     searchLabel: 'City or keyword', search: 'Search',
+    nearMe: 'Events near me', changeCity: 'Change city', stopNear: 'Stop using my location', moreFar: 'Show events farther away',
     poster1: 'Friday', poster1b: 'night live', poster1c: 'Live music', poster2: 'Farmers market', poster2b: 'Every Saturday',
     poster3: 'Yard sale', poster3b: 'Sat · 7 AM', poster3c: 'Free',
     byType: 'Browse by type', comingUp: 'Coming up', byCity: 'Browse by city',

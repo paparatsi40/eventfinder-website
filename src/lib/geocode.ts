@@ -6,6 +6,7 @@
 // https://operations.osmfoundation.org/policies/nominatim/
 // Photon (komoot) needs no key and asks for fair, occasional use. Its data is
 // OpenStreetMap too. https://photon.komoot.io/
+import { distanceKm } from './near.ts';
 import { COUNTRIES, countryName, isCountry, type Country, type CountryCode } from './countries.ts';
 import { PILOT_CITIES, slugBase, splitAddress } from './places.ts';
 import { regionOf, regionOfIso, regionsOf } from './regions.ts';
@@ -132,12 +133,6 @@ async function photon(country: CountryCode, q: string): Promise<Hit | null> {
     cities: [p.city, p.locality, p.district].filter((x): x is string => Boolean(x)),
     state: regionOf(country, p.state ?? '') ?? regionOf(country, p.county ?? ''),
   };
-}
-
-function distanceKm(a: Coords, b: Coords): number {
-  const rad = Math.PI / 180;
-  const x = (b.lng - a.lng) * rad * Math.cos(((a.lat + b.lat) / 2) * rad);
-  return 6371 * Math.hypot(x, (b.lat - a.lat) * rad);
 }
 
 const cityKey = (name: string) =>

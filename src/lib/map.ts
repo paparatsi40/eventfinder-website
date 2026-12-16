@@ -55,12 +55,19 @@ export async function showPlace(element: HTMLElement, at: Coords, approximate: b
 function popup(e: FeedEvent): HTMLElement {
   const box = node('div');
   box.append(node('a', e.title, { href: e.path }), node('p', e.when));
+  if (e.distance) box.append(node('p', e.distance));
   if (e.approximate) box.append(node('p', t('site.approximatePin')));
   return box;
 }
 
+/** The center of the map, what its point is called, and how far to show. */
+export interface Center extends Coords {
+  label: string;
+  km: number;
+}
+
 /** A map of many events. Returns a function that replaces the events on it. */
-export async function showEvents(element: HTMLElement): Promise<(events: FeedEvent[]) => void> {
+export async function showEvents(element: HTMLElement): Promise<(events: FeedEvent[], center?: Center | null) => void> {
   await styles;
   const map = base(element);
   const group = L.markerClusterGroup({
@@ -69,14 +76,24 @@ export async function showEvents(element: HTMLElement): Promise<(events: FeedEve
     iconCreateFunction: (cluster) =>
       L.divIcon({ className: 'pin-group', html: String(cluster.getChildCount()), iconSize: [40, 40] }),
   }).addTo(map);
-  return (events) => {
+  let me: L.Marker | undefined;
+  return (events, center) => {
     group.clearLayers();
+    me?.remove();
     for (const e of events) {
       if (e.lat === null || e.lng === null) continue;
       const marker = L.marker([e.lat, e.lng], { icon: pin(e.approximate), title: e.title, alt: e.title });
       group.addLayer(marker.bindPopup(() => popup(e)));
     }
     map.invalidateSize();
+    if (center) {
+      const at = L.latLng(center.lat, center.lng);
+      const icon = L.divIcon({ className: 'me', iconSize: [22, 22] });
+      me = L.marker(at, { icon, title: center.label, alt: center.label, keyboard: false, zIndexOffset: 1000 }).addTo(map);
+      // Half the planet at most. Not closer than a few streets around, which says less about where somebody is.
+      map.fitBounds(at.toBounds(Math.min(Math.max(center.km, 2), 8000) * 2200), { maxZoom: 13 });
+      return;
+    }
     const bounds = group.getBounds();
     if (bounds.isValid()) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
   };

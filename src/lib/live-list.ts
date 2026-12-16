@@ -4,6 +4,7 @@ import { countText, localPath, pageLang, t } from '../i18n/index.ts';
 import { formatCity, isThisWeekend, livePath, lookOf, type SiteEvent } from './events.ts';
 import { toFeed, type FeedEvent } from './feed.ts';
 import type { Live } from './live.ts';
+import { centerOf } from './near.ts';
 import { el, node } from './ui.ts';
 
 /** The same card as src/components/EventList.astro. */
@@ -15,7 +16,9 @@ export function card(e: FeedEvent): HTMLLIElement {
   const tags = node('p', '', { className: 'tags' });
   if (e.price) tags.append(node('span', e.price, { className: 'tag solid' }), ' ');
   tags.append(node('span', type, { className: 'tag' }));
-  body.append(node('p', e.short, { className: 'when' }), title, node('p', e.where), tags);
+  body.append(node('p', e.short, { className: 'when' }), title, node('p', e.where));
+  if (e.distance) body.append(node('p', e.distance, { className: 'distance' }));
+  body.append(tags);
   const article = node('article', '', { className: 'event-card' });
   article.append(
     e.image
@@ -63,6 +66,12 @@ function watchScreen(): () => boolean {
     });
 }
 
+/** For "near", when somebody chooses this city. */
+function setCenter(item: HTMLElement, events: SiteEvent[]): void {
+  const center = centerOf(events.map((e) => toFeed(e)));
+  if (center) item.dataset.at = `${center.lat},${center.lng}`;
+}
+
 /** With "still", a city is added or removed only if nothing on screen moves. */
 export function updateCities({ events, until }: Live, still: boolean): void {
   const section = document.getElementById('cities');
@@ -90,6 +99,7 @@ export function updateCities({ events, until }: Live, still: boolean): void {
     link.append(node('span', countText(rest.length + 1)));
     const item = node('li');
     item.dataset.city = slug;
+    setCenter(item, [first, ...rest]);
     item.append(link);
     let box = itemsOf(all).find((x) => x.dataset.country === first.country);
     if (!box) {

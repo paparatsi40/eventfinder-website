@@ -186,7 +186,7 @@ ul.error { padding-left: 1.25rem; }
 .map.small { height: 15rem; margin-top: .5rem; }
 .pin::before { content: ''; position: absolute; inset: 2px 4px 6px; background: var(--yellow); border: 3px solid var(--ink); border-radius: 50% 50% 50% 0; transform: rotate(-45deg); box-shadow: 0 1px 4px rgb(0 0 0 / .4); }
 .pin.approximate::before { background: var(--white); border-style: dashed; }
-.pin-group { display: flex; align-items: center; justify-content: center; background: var(--ink); color: var(--yellow); font-weight: 800; border: 3px solid var(--white); border-radius: 50%; box-shadow: 0 1px 5px rgb(0 0 0 / .45); }
+.leaflet-container .pin-group { display: flex; align-items: center; justify-content: center; background: var(--ink); color: var(--yellow); font-weight: 800; border: 3px solid var(--white); border-radius: 50%; box-shadow: 0 1px 5px rgb(0 0 0 / .45); }
 .leaflet-container { font-family: var(--font-text) !important; }
 .leaflet-popup-content { font-size: .9375rem; line-height: 1.4; overflow-wrap: anywhere; }
 .leaflet-popup-content a { font-weight: 800; color: var(--ink) !important; }
@@ -226,3 +226,17 @@ main:has(#browse) { flex: 1 0 auto; min-height: 100vh; }
   .form .row:has([name='state']) { grid-template-columns: 1fr; } /* For the long names of some regions. */
 }
 #filter { margin-left: .5rem; }
+
+.near-me { width: 100%; max-width: 36rem; min-height: 3.25rem; margin-top: .625rem; gap: .625rem; font-size: 1rem; }
+.near-me .icon { width: 1.375rem; height: 1.375rem; }
+.hero .near-message { font-size: 1rem; font-weight: 700; margin-top: var(--space-3); }
+.near-message:empty { display: none; }
+.near-links { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin: -.5rem 0 .5rem; font-size: .9375rem; }
+.event-card .distance { color: var(--ink); font-weight: 700; }
+.more { display: flex; justify-content: center; margin: 1.5rem 0 0; }
+/* Somebody who chose a place sees its events first. */
+.near .home-body { display: flex; flex-direction: column; }
+.near #browse { order: -1; }
+.near.searching #cities { display: block; }
+.near-ready #browse { min-height: 0; } /* What follows is below the screen. */
+.me { border: 4px solid var(--white); border-radius: 50%; background: var(--focus); box-shadow: 0 0 0 2px var(--focus), 0 1px 6px rgb(0 0 0 / .5); }

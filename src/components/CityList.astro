@@ -2,12 +2,19 @@
 import { countText, localPath, type Lang } from '../i18n/index.ts';
 import { byCountry, type City } from '../lib/cities.ts';
 import { countryName } from '../lib/countries.ts';
+import { toFeed } from '../lib/feed.ts';
+import { centerOf } from '../lib/near.ts';
 
 interface Props {
   cities: City[];
   lang: Lang;
 }
 const { lang } = Astro.props;
+/** For "near", when somebody chooses the city. */
+const centerText = (c: City) => {
+  const center = centerOf(c.events.map((e) => toFeed(e)));
+  return center && `${center.lat},${center.lng}`;
+};
 const groups = byCountry(Astro.props.cities);
 // The same as updateCities() in src/lib/live-list.ts.
 ---
@@ -19,7 +26,7 @@ const groups = byCountry(Astro.props.cities);
         <h3 hidden={groups.length < 2}>{countryName(country, lang)}</h3>
         <ul class="cities">
           {cities.map((c) => (
-            <li data-city={c.slug}>
+            <li data-city={c.slug} data-at={centerText(c)}>
               <a href={localPath(`/${c.slug}/`, lang)}>
                 {c.name}, {c.state}
                 <span>{countText(c.events.length, lang)}</span>

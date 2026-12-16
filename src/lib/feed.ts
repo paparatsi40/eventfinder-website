@@ -31,6 +31,8 @@ export interface FeedEvent {
   lat: number | null;
   lng: number | null;
   approximate: boolean;
+  /** "3.2 mi away", while the list is about a place. */
+  distance?: string;
   /** Normalized text to search in. */
   text: string;
 }

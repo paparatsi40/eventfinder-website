@@ -8,10 +8,17 @@ import { isEventType, type EventType } from './event-types.ts';
 import { matches, type FeedEvent } from './feed.ts';
 import { card, updateCities, updateList } from './live-list.ts';
 import { loadUpcoming, mergeFeed, type Live } from './live.ts';
+import {
+  byDistance, cityNamed, distanceText, placeAt, radiusKm, radiusText, recallPlace, rememberPlace, toRemember, type Place,
+} from './near.ts';
 import { el, node } from './ui.ts';
 
 /** A search does not wait longer than this for the live events. */
 const PATIENCE_MS = 1500;
+/** Time to find where somebody is, the question for permission included. */
+const LOCATE_MS = 20_000;
+/** How many events to show when none is near. */
+const FAR_COUNT = 12;
 
 let built: Promise<FeedEvent[]> | undefined;
 
@@ -32,11 +39,15 @@ export function setUpBrowse(): void {
   const types = el<HTMLSelectElement>('type');
   let view: 'list' | 'map' = 'list';
   let latest = 0;
-  let map: Promise<(events: FeedEvent[]) => void> | undefined;
+  let map: ReturnType<typeof import('./map.ts').showEvents> | undefined;
   /** The events that the search or the map shows; null while neither is open. */
   let shown: FeedEvent[] | null = null;
   let live: Live | null = null;
   let loading: Promise<void> | undefined;
+  /** The list is about the events around it. Only on the home page. */
+  let place = city ? null : recallPlace();
+  /** Beyond the radius too. */
+  let everywhere = false;
 
   const queryNow = () => input?.value.trim() ?? '';
   const typeNow = () => (isEventType(types.value) ? types.value : null);
@@ -48,6 +59,23 @@ export function setUpBrowse(): void {
         e.end > Date.now() && (!city || e.citySlug === city) && (!type || e.type === type) && (!query || matches(e, query)),
     );
   };
+
+  /** The events around the place, closest first. */
+  function around(events: FeedEvent[], at: Place): { found: FeedEvent[]; status: string; more: boolean; km: number } {
+    const all = byDistance(events, at);
+    const inside = all.filter((x) => x.km !== null && x.km <= radiusKm(at.country));
+    const some = everywhere ? all : inside.length > 0 ? inside : all.slice(0, FAR_COUNT);
+    const vars = { radius: radiusText(at.country), n: some.length, city: at.name };
+    const what = t(everywhere ? 'near.all' : inside.length > 0 ? 'near.within' : typeNow() ? 'near.farType' : 'near.far', vars);
+    return {
+      found: some.map(({ event, km }) =>
+        km === null ? event : { ...event, distance: distanceText(km, at.country, event.approximate) }),
+      status: at.exact ? what : `${what} ${t(at.name ? 'near.fromCity' : 'near.fromSaved', vars)}`,
+      more: some.length < all.length,
+      // For the map: all of the near ones, or the first of the far ones.
+      km: (inside.length > 0 ? inside.at(-1) : some.slice(0, 3).filter((x) => x.km !== null).at(-1))?.km ?? radiusKm(at.country),
+    };
+  }
 
   const addType = (id: EventType) => {
     if (![...types.options].some((o) => o.value === id)) types.add(new Option(t(`type.${id}`), id));
@@ -93,7 +121,8 @@ export function setUpBrowse(): void {
         // A search was faster than the live events.
         const before = shown;
         if (!before) return;
-        const found = select(mergeFeed(await loadBuilt().catch(() => []), answer));
+        const now = select(mergeFeed(await loadBuilt().catch(() => []), answer));
+        const found = place && !queryNow() ? around(now, place).found : now;
         if (shown !== before || JSON.stringify(found) === JSON.stringify(before)) return;
         const old = new Set(before.map((e) => JSON.stringify(e)));
         offer(found.filter((e) => !old.has(JSON.stringify(e))).length);
@@ -103,32 +132,41 @@ export function setUpBrowse(): void {
     return loading;
   }
 
+  const liveOrLate = () => live ?? Promise.race([loadLive(), new Promise((done) => setTimeout(done, PATIENCE_MS))]);
+
   async function update() {
     const turn = ++latest;
     const [query, type] = [queryNow(), typeNow()];
     const filter = [query && `“${query}”`, type && t(`type.${type}`)].filter(Boolean).join(', ');
-    const plain = !filter && view === 'list';
+    const plain = !filter && view === 'list' && !place;
+    /** A search with words looks everywhere. */
+    const near = query ? null : place;
+    let more = false;
     let found: FeedEvent[] = [];
     let status = '';
     let failed = false;
     if (!plain) {
       try {
-        if (!live) await Promise.race([loadLive(), new Promise((done) => setTimeout(done, PATIENCE_MS))]);
+        await liveOrLate();
         const events = live ? mergeFeed(await loadBuilt().catch(() => []), live) : await loadBuilt();
         if (turn !== latest) return;
         found = select(events);
+        let km = 0;
+        if (near) ({ found, status, more, km } = around(found, near));
         if (view === 'map' && found.length > 0) {
           el('map-view').hidden = false; // Leaflet needs to measure it.
           map ??= import('./map.ts').then(({ showEvents }) => showEvents(el('map')));
           const draw = await map;
           if (turn !== latest) return;
-          draw(found);
+          const label = near && t(near.exact ? 'near.you' : near.name ? 'near.center' : 'near.area', { city: near.name });
+          draw(found, near && { lat: near.lat, lng: near.lng, label: label!, km });
           const unplaced = found.filter((e) => e.lat === null).length;
-          if (unplaced > 0) status = t('site.unplaced', { n: unplaced });
+          if (unplaced > 0) status = `${status} ${t('site.unplaced', { n: unplaced })}`.trim();
         }
       } catch (error) {
         console.error(error);
         failed = true;
+        more = false;
         status = t('site.offline');
       }
     }
@@ -137,9 +175,10 @@ export function setUpBrowse(): void {
     if (turn !== latest) return; // A newer search took over.
     document.documentElement.classList.toggle('searching', !plain && !failed);
     shown = plain || failed ? null : found;
-    if (filter && found.length > 0) status = `${t('site.foundFor', { filter, n: found.length })} ${status}`;
-    el('browse-status').textContent = status;
+    if (filter && !near && found.length > 0) status = `${t('site.foundFor', { filter, n: found.length })} ${status}`;
+    el('browse-status').textContent = empty ? '' : status;
     el('no-results').hidden = !empty;
+    showPlace(failed ? null : near, more && !empty);
     const land = elsewhere ? countryIn(elsewhere.country, pageLang()) : '';
     el('no-results-title').textContent =
       elsewhere && !elsewhere.also ? t('site.notHere', { country: land })
@@ -152,8 +191,112 @@ export function setUpBrowse(): void {
     el('static-list').hidden = !plain && !failed;
     el('map-view').hidden = view !== 'map' || empty || failed;
     el('results').hidden = plain || view === 'map' || empty || failed;
-    el('results').replaceChildren(...(filter && view === 'list' ? found.map(card) : []));
+    el('results').replaceChildren(...(!plain && view === 'list' ? found.map(card) : []));
     showCities();
+  }
+
+  /** The heading and the buttons that go with a place. */
+  function showPlace(near: Place | null, more: boolean) {
+    const heading = document.getElementById('browse-title');
+    if (city || !heading) return;
+    document.documentElement.classList.toggle('near', place !== null);
+    document.documentElement.classList.toggle('near-ready', near !== null);
+    heading.textContent = !near ? heading.dataset.title! : near.name ? t('near.title', { city: near.name }) : t('near.titleFar');
+    el('near-links').hidden = !near;
+    el('stop-near').hidden = near?.by !== 'location';
+    el('more-far').hidden = !more;
+  }
+
+  const everyEvent = async () => {
+    const [built] = await Promise.all([loadBuilt().catch(() => []), liveOrLate()]);
+    return (live ? mergeFeed(built, live) : built).filter((e) => e.end > Date.now());
+  };
+
+  /** A search that names a city with events: the next visit opens there. */
+  async function chooseCity(query: string) {
+    const chosen = cityNamed(query, await everyEvent());
+    if (!chosen) return;
+    place = chosen;
+    everywhere = false;
+    rememberPlace(chosen);
+  }
+
+  function setUpNear(input: HTMLInputElement) {
+    const button = el<HTMLButtonElement>('near-me');
+    const say = (text: string) => (el('near-message').textContent = text);
+    const setPlace = (to: Place | null) => {
+      place = to;
+      everywhere = false;
+      rememberPlace(to);
+      say('');
+    };
+    const clearSearch = () => {
+      input.value = '';
+      remember('q', '');
+    };
+
+    async function found(at: { lat: number; lng: number }) {
+      const events = await everyEvent();
+      const here = placeAt(at, events);
+      // Without any event, the list says it and invites to post one.
+      if (!here) return events.length > 0 ? say(t('near.noEvents')) : root.scrollIntoView();
+      setPlace(here);
+      rememberPlace(toRemember(here, events));
+      clearSearch();
+      await update();
+      root.scrollIntoView();
+    }
+
+    // Only here is the location asked for.
+    button.addEventListener('click', () => {
+      if (!('geolocation' in navigator)) return say(t('near.failed'));
+      let waiting = true;
+      /** The first answer counts. A late one could take away what the person does now. */
+      const settle = (text: string): boolean => {
+        const first = waiting;
+        waiting = false;
+        clearTimeout(timer);
+        if (first) say(text);
+        button.disabled = false;
+        return first;
+      };
+      // Some browsers never answer when the question is closed.
+      const timer = setTimeout(() => settle(t('near.slow')), LOCATE_MS);
+      button.disabled = true;
+      say(t('near.finding'));
+      navigator.geolocation.getCurrentPosition(
+        ({ coords }) => {
+          if (settle('')) void found({ lat: coords.latitude, lng: coords.longitude });
+        },
+        ({ code }) => settle(t(code === 1 ? 'near.denied' : code === 3 ? 'near.slow' : 'near.failed')),
+        { timeout: LOCATE_MS / 2, maximumAge: 5 * 60_000 },
+      );
+    });
+
+    el('change-city').addEventListener('click', () => {
+      setPlace(null);
+      clearSearch();
+      void update();
+      input.focus({ preventScroll: true });
+      input.form!.scrollIntoView({ block: 'center' });
+    });
+    el('stop-near').addEventListener('click', () => {
+      setPlace(null);
+      void update();
+      el('browse-title').scrollIntoView({ block: 'center' });
+    });
+    el('more-far').querySelector('button')!.addEventListener('click', () => {
+      everywhere = true;
+      void update();
+    });
+    // The list of cities: the link opens the page of the city, and the home page will open there.
+    document.getElementById('cities')?.addEventListener('click', (event) => {
+      const item = (event.target as HTMLElement).closest<HTMLElement>('li[data-at]');
+      const [lat, lng] = item?.dataset.at?.split(',').map(Number) ?? [];
+      const name = item?.querySelector('a')?.firstChild?.textContent?.trim().replace(/\s+/g, ' ');
+      const country = item?.closest<HTMLElement>('[data-country]')?.dataset.country;
+      if (name && country && Number.isFinite(lat) && Number.isFinite(lng)) rememberPlace({ lat, lng, name, country, by: 'city' });
+    });
   }
 
   for (const button of el('views').querySelectorAll('button')) {
@@ -194,6 +337,7 @@ export function setUpBrowse(): void {
       event.preventDefault();
       clearTimeout(timer);
       search();
+      void chooseCity(input.value);
       root.scrollIntoView();
     });
     input.value = params.get('q') ?? '';
@@ -210,8 +354,9 @@ export function setUpBrowse(): void {
       void update();
     });
   }
-  if (queryNow() || typeNow()) void update();
-  else document.documentElement.classList.remove('searching');
+  if (!city && form && input) setUpNear(input);
+  if (queryNow() || typeNow() || place) void update();
+  else document.documentElement.classList.remove('searching', 'near');
 
   // After everything the page needs, and when the browser has nothing better to do.
   const whenIdle = () => {

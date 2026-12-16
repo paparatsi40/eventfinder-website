@@ -32,7 +32,7 @@ const tiles: [EventType, Key][] = [
   title={tr('page.homeTitle')}
   description={tr('page.homeDescription')}
   path="/"
-  texts={['type', 'site']}
+  texts={['type', 'site', 'near']}
 >
   <div class="hero home">
     <div class="wrap">
@@ -43,6 +43,11 @@ const tiles: [EventType, Key][] = [
           <input type="search" name="q" aria-label={tr('page.searchLabel')} placeholder={tr('page.searchLabel')} autocomplete="off" />
           <button class="btn">{tr('page.search')}</button>
         </form>
+        <button class="btn outline near-me" id="near-me" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v3m0 14v3M2 12h3m14 0h3M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14m0 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4" /></svg>
+          {tr('page.nearMe')}
+        </button>
+        <p class="near-message" id="near-message" role="status"></p>
       </div>
       <div class="posters" aria-hidden="true">
         <div class="type-music">{tr('page.poster1')}<br />{tr('page.poster1b')}<small>{tr('page.poster1c')}</small></div>
@@ -51,7 +56,7 @@ const tiles: [EventType, Key][] = [
       </div>
     </div>
   </div>
-  <div class="wrap">
+  <div class="wrap home-body">
     <section id="types">
       <h2>{tr('page.byType')}</h2>
       <div class="types">

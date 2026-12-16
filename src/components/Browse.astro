@@ -19,14 +19,22 @@ const present = new Set(events.map((e) => e.eventType));
 const types = (Object.keys(EVENT_TYPES) as EventType[]).filter((t) => present.has(t));
 ---
 
-<noscript><style is:inline>#search, .tools { display: none; }</style></noscript>
+<noscript><style is:inline>#search, #near-me, .tools { display: none; }</style></noscript>
 {/* Before the list is drawn: a link with a search never shows it, so nothing moves when the results come. */}
 <script is:inline>
   if (/[?&](q|type)=[^&]/.test(location.search)) document.documentElement.classList.add('searching');
 </script>
+{!city && (
+  <script is:inline>
+    // The same for somebody who chose a place before: src/lib/near.ts.
+    try {
+      if (localStorage.getItem('near')) document.documentElement.classList.add('searching', 'near');
+    } catch {}
+  </script>
+)}
 <div id="browse" data-city={city}>
   <div class="browse-head">
-    {title && <h2>{title}</h2>}
+    {title && <h2 id="browse-title" data-title={title}>{title}</h2>}
     <div class="tools">
       <div class="toggle" id="views" role="group" aria-label={tr('page.view')} hidden={!events.some((e) => e.coords)}>
         <button type="button" value="list" aria-pressed="true">{tr('page.list')}</button>
@@ -41,6 +49,12 @@ const types = (Object.keys(EVENT_TYPES) as EventType[]).filter((t) => present.ha
       </label>
     </div>
   </div>
+  {!city && (
+    <p class="near-links" id="near-links" hidden>
+      <button class="link" type="button" id="change-city">{tr('page.changeCity')}</button>
+      <button class="link" type="button" id="stop-near">{tr('page.stopNear')}</button>
+    </p>
+  )}
   <p id="browse-status" role="status"></p>
   <section class="panel" id="no-results" hidden>
     <h2 id="no-results-title"></h2>
@@ -52,6 +66,7 @@ const types = (Object.keys(EVENT_TYPES) as EventType[]).filter((t) => present.ha
   </section>
   <ul class="events" id="results" hidden></ul>
   <div id="map-view" hidden><div class="map" id="map"></div></div>
+  {!city && <p class="more" id="more-far" hidden><button class="btn outline" type="button">{tr('page.moreFar')}</button></p>}
   <div id="static-list">
     <slot />
     <div id="no-events" hidden={events.length > 0}><PostPrompt lang={lang} /></div>
