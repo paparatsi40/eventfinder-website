@@ -8,6 +8,7 @@ export interface City {
   slug: string;
   name: string;
   state: string;
+  country: string;
   /** Upcoming events, in the order given. */
   events: SiteEvent[];
   indexable: boolean;
@@ -18,6 +19,14 @@ function commonName(events: SiteEvent[]): string {
   const count = new Map<string, number>();
   for (const e of events) count.set(e.city, (count.get(e.city) ?? 0) + 1);
   return [...count].sort((a, b) => b[1] - a[1])[0][0];
+}
+
+/** The cities of each country, the country with most events first. */
+export function byCountry(cities: City[]): { country: string; cities: City[] }[] {
+  const groups = new Map<string, City[]>();
+  for (const c of cities) groups.set(c.country, [...(groups.get(c.country) ?? []), c]);
+  const count = (list: City[]) => list.reduce((n, c) => n + c.events.length, 0);
+  return [...groups].map(([country, list]) => ({ country, cities: list })).sort((a, b) => count(b.cities) - count(a.cities));
 }
 
 /** Cities with upcoming events, the ones with most events first. */
@@ -32,6 +41,7 @@ export function upcomingCities(events: SiteEvent[], now: number): City[] {
       slug,
       name: commonName(group),
       state: group[0].state,
+      country: group[0].country,
       events: group,
       // Only reviewed and curated events count, so that nobody can get a page
       // indexed by posting three events.

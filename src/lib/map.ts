@@ -6,6 +6,7 @@ import 'leaflet.markercluster'; // Extends the global L that Leaflet sets.
 import leafletCss from 'leaflet/dist/leaflet.css?url';
 import clusterCss from 'leaflet.markercluster/dist/MarkerCluster.css?url';
 import { COLORS } from './brand.ts';
+import { COUNTRIES, type CountryCode } from './countries.ts';
 import type { FeedEvent } from './feed.ts';
 import type { Coords, Location } from './geocode.ts';
 import { node } from './ui.ts';
@@ -85,7 +86,9 @@ export async function showEvents(element: HTMLElement): Promise<(events: FeedEve
  * A map with one pin to drag. Returns a function that places the pin; with null
  * there is no pin, and a click on the map sets it.
  */
-export async function pickPlace(element: HTMLElement, onMove: (at: Coords) => void): Promise<(at: Location) => void> {
+export async function pickPlace(
+  element: HTMLElement, onMove: (at: Coords) => void,
+): Promise<(at: Location, country: CountryCode) => void> {
   await styles;
   const map = base(element, { scrollWheelZoom: false });
   let marker: L.Marker | undefined;
@@ -101,7 +104,7 @@ export async function pickPlace(element: HTMLElement, onMove: (at: Coords) => vo
     put(event.latlng);
     moved(event.latlng);
   });
-  return ({ coords, approximate }) => {
+  return ({ coords, approximate }, country) => {
     map.invalidateSize();
     if (coords) {
       map.setView([coords.lat, coords.lng], approximate ? 13 : 17);
@@ -109,7 +112,9 @@ export async function pickPlace(element: HTMLElement, onMove: (at: Coords) => vo
     } else {
       marker?.remove();
       marker = undefined;
-      map.setView([39.8, -98.6], 3); // The whole country.
+      // Alaska and Hawaii would put the rest of the US out of sight.
+      const [south, west, north, east] = country === 'US' ? [25, -125, 49, -66] : COUNTRIES[country].box;
+      map.fitBounds([[south, west], [north, east]]);
     }
   };
 }

@@ -1,5 +1,6 @@
 ---
 // Event list (the slot, plain HTML) with search and map on top; see src/lib/browse.ts.
+import { ACTIVE_COUNTRIES, countryName } from '../lib/countries.ts';
 import { EVENT_TYPES, type EventType } from '../lib/event-types.ts';
 import type { SiteEvent } from '../lib/events.ts';
 import PostPrompt from './PostPrompt.astro';
@@ -12,6 +13,7 @@ interface Props {
 }
 const { events, city, title } = Astro.props;
 const present = new Set(events.map((e) => e.eventType));
+const countries = ACTIVE_COUNTRIES.map((c) => countryName(c, 'en')).sort().join(', ');
 const types = (Object.keys(EVENT_TYPES) as EventType[]).filter((t) => present.has(t));
 ---
 
@@ -40,8 +42,11 @@ const types = (Object.keys(EVENT_TYPES) as EventType[]).filter((t) => present.ha
   <p id="browse-status" role="status"></p>
   <section class="panel" id="no-results" hidden>
     <h2 id="no-results-title"></h2>
-    <p>Do you know of one? Post it so that others can find it.</p>
-    <a class="btn" href="/post-your-event/">Post your event</a>
+    <p id="not-here" data-countries={countries} hidden></p>
+    <div id="invite">
+      <p>Do you know of one? Post it so that others can find it.</p>
+      <a class="btn" href="/post-your-event/">Post your event</a>
+    </div>
   </section>
   <ul class="events" id="results" hidden></ul>
   <div id="map-view" hidden><div class="map" id="map"></div></div>

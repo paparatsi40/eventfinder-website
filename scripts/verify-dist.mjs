@@ -14,7 +14,7 @@ const required = [
   'fonts/anton.woff2', 'fonts/inter.woff2', 'fonts/anton-LICENSE.txt', 'fonts/inter-LICENSE.txt',
   // GitHub Pages serves name.html at both /name and /name.html.
   'privacy.html', 'terms.html', 'delete-account.html',
-  'e/index.html', 'post-your-event/index.html', 'my-events/index.html', 'admin/index.html', 'flyer-maker/index.html', 'events-template.csv', 'events.json',
+  'e/index.html', 'post-your-event/index.html', 'my-events/index.html', 'admin/index.html', 'flyer-maker/index.html', 'events-template.csv', 'events.json', 'elsewhere.json',
   ...pilot.map((c) => `${c}/index.html`),
 ];
 for (const f of required) if (!existsSync(join(dist, f))) problems.push(`missing ${f}`);

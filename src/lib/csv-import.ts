@@ -1,6 +1,7 @@
 // Reads the CSV of curated events. No DOM and no Firebase here.
 import { validateEvent, type EventInput } from './event-input.ts';
 import { safeUrl, type SiteEvent } from './events.ts';
+import { COUNTRIES, countryName, isActive, isCountry } from './countries.ts';
 import type { Coords } from './geocode.ts';
 import { slugBase, TIMEZONES } from './places.ts';
 
@@ -8,17 +9,18 @@ export const CSV_HEADERS = [
   'title', 'description', 'eventType', 'date', 'start_time', 'end_time', 'city', 'state', 'venue', 'address', 'price',
   'image_url', 'external_url',
 ] as const;
-/** May be left out of the file. Only states with two time zones need the time zone. */
-const OPTIONAL_HEADERS = ['timezone', 'latitude', 'longitude'] as const;
+/** May be left out of the file. Without a country, it is the US; without a time zone, the one of the place. */
+const OPTIONAL_HEADERS = ['country', 'postal_code', 'timezone', 'latitude', 'longitude'] as const;
 
 /** event_type and eventType are the same column. */
 const columnKey = (name: string) => name.trim().toLowerCase().replaceAll('_', '');
 
-/** Coordinates of a row: null when empty, undefined when wrong. Wide limits of the US with Puerto Rico. */
-function csvCoords(latitude: string, longitude: string): Coords | null | undefined {
+/** Coordinates of a row: null when empty, undefined when wrong, such as with the minus sign lost. */
+function csvCoords(latitude: string, longitude: string, country: string): Coords | null | undefined {
   if (!latitude && !longitude) return null;
   const [lat, lng] = [latitude, longitude].map((x) => (/^-?\d+(\.\d+)?$/.test(x) ? Number(x) : NaN));
-  return lat >= 17 && lat <= 72 && lng >= -180 && lng <= -64 ? { lat, lng } : undefined;
+  const [south, west, north, east] = COUNTRIES[isCountry(country) ? country : 'US'].box;
+  return lat >= south && lat <= north && lng >= west && lng <= east ? { lat, lng } : undefined;
 }
 
 const MAX_ROWS = 200;
@@ -75,6 +77,14 @@ function csvTime(value: string): string {
   return `${String(hour).padStart(2, '0')}:${m[2]}`;
 }
 
+/** "MX", "mx" or "Mexico". */
+function csvCountry(value: string): string {
+  const code = value.toUpperCase();
+  if (!value || isCountry(code)) return code || 'US';
+  const same = (c: string) => ['en', 'es'].some((l) => slugBase(countryName(c, l)) === slugBase(value));
+  return Object.keys(COUNTRIES).find(same) ?? value;
+}
+
 /** "Central" or America/Chicago. */
 function csvTimezone(value: string): string {
   const found = Object.entries(TIMEZONES).find(([id, name]) => [id, name].some((x) => x.toLowerCase() === value.toLowerCase()));
@@ -111,6 +121,7 @@ export function readImport(text: string, existing: SiteEvent[], now: number): Im
   return rows.map((cells, i) => {
     const get = (name: (typeof CSV_HEADERS)[number] | (typeof OPTIONAL_HEADERS)[number]) =>
       (cells[names.indexOf(columnKey(name))] ?? '').trim();
+    const country = csvCountry(get('country'));
     const { errors, value } = validateEvent(
       {
         title: get('title'),
@@ -119,8 +130,10 @@ export function readImport(text: string, existing: SiteEvent[], now: number): Im
         date: csvDate(get('date')),
         startTime: csvTime(get('start_time')),
         endTime: csvTime(get('end_time')),
+        country,
         city: get('city'),
         state: get('state'),
+        postalCode: get('postal_code'),
         timezone: csvTimezone(get('timezone')),
         venueName: get('venue'),
         address: get('address'),
@@ -135,9 +148,10 @@ export function readImport(text: string, existing: SiteEvent[], now: number): Im
     if (get('external_url') && (externalUrl === null || externalUrl.length > 2048)) {
       errors.push('external_url must be a web address.');
     }
-    const coords = csvCoords(get('latitude'), get('longitude'));
+    const coords = csvCoords(get('latitude'), get('longitude'), country);
     if (coords === undefined) {
-      errors.push('latitude and longitude must be a place in the US, such as 32.7761 and -115.5807, or both empty.');
+      const where = isActive(country) && country !== 'US' ? countryName(country, 'en') : 'the US';
+      errors.push(`latitude and longitude must be a place in ${where}, such as 32.7761 and -115.5807, or both empty.`);
     }
     const key = value && duplicateKey(value.title, value.startAt, value.citySlug);
     const duplicate = key !== null && seen.has(key);

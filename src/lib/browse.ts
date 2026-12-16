@@ -1,6 +1,8 @@
 // Search box, filters and list/map switch of src/components/Browse.astro. The
 // list in the HTML is complete as it is; once the page has loaded, the events
 // that changed since the last build are brought in.
+import { countryName } from './countries.ts';
+import { findElsewhere } from './elsewhere.ts';
 import { EVENT_TYPES, isEventType, type EventType } from './event-types.ts';
 import { matches, type FeedEvent } from './feed.ts';
 import { card, updateCities, updateList } from './live-list.ts';
@@ -127,15 +129,24 @@ export function setUpBrowse(): void {
         status = 'We could not load the events. Check your connection and try again.';
       }
     }
-    if (turn !== latest) return; // A newer search took over.
     const failed = status.startsWith('We could');
     const empty = !plain && !failed && found.length === 0;
+    const elsewhere = empty && query && !city ? await findElsewhere(query) : null;
+    if (turn !== latest) return; // A newer search took over.
     document.documentElement.classList.toggle('searching', !plain && !failed);
     shown = plain || failed ? null : found;
     if (filter && found.length > 0) status = `Events found for ${filter}: ${found.length}. ${status}`;
     el('browse-status').textContent = status;
     el('no-results').hidden = !empty;
-    el('no-results-title').textContent = filter ? `No upcoming events found for ${filter}` : 'No upcoming events';
+    const land = elsewhere && countryName(elsewhere.country, 'en');
+    el('no-results-title').textContent =
+      elsewhere && !elsewhere.also ? `EventFinder is not available in ${land} yet`
+      : filter ? `No upcoming events found for ${filter}` : 'No upcoming events';
+    el('not-here').textContent = !elsewhere ? '' : elsewhere.also
+      ? `If you mean the one in ${land}: EventFinder is not available there yet.`
+      : `We have no events for “${query}” because it is in a country where EventFinder does not work yet. These are the countries where it does: ${el('not-here').dataset.countries}.`;
+    el('not-here').hidden = !elsewhere;
+    el('invite').hidden = elsewhere !== null && !elsewhere.also;
     el('static-list').hidden = !plain && !failed;
     el('map-view').hidden = view !== 'map' || empty || failed;
     el('results').hidden = plain || view === 'map' || empty || failed;

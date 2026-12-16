@@ -1,20 +1,30 @@
 ---
-import type { City } from '../lib/cities.ts';
+import { byCountry, type City } from '../lib/cities.ts';
+import { countryName } from '../lib/countries.ts';
 
 interface Props {
   cities: City[];
 }
+const groups = byCountry(Astro.props.cities);
+// The same as updateCities() in src/lib/live-list.ts.
 ---
 
-<ul class="cities">
+<div class="countries">
   {
-    Astro.props.cities.map((c) => (
-      <li data-city={c.slug}>
-        <a href={`/${c.slug}/`}>
-          {c.name}, {c.state}
-          <span>{c.events.length === 1 ? '1 event' : `${c.events.length} events`}</span>
-        </a>
-      </li>
+    groups.map(({ country, cities }) => (
+      <div data-country={country}>
+        <h3 hidden={groups.length < 2}>{countryName(country, 'en')}</h3>
+        <ul class="cities">
+          {cities.map((c) => (
+            <li data-city={c.slug}>
+              <a href={`/${c.slug}/`}>
+                {c.name}, {c.state}
+                <span>{c.events.length === 1 ? '1 event' : `${c.events.length} events`}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
     ))
   }
-</ul>
+</div>

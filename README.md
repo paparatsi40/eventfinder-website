@@ -14,6 +14,20 @@ The look (colors, fonts, spaces, one color per type of event) is in `src/lib/bra
 it, run `node scripts/make-icons.mjs` to redraw the icons. Fonts are served from `public/fonts`, under
 the SIL Open Font License.
 
+## Countries
+
+`ACTIVE_COUNTRIES` in `src/lib/countries.ts` is the only list to change to open or close a country. The data of
+Spain, the United Kingdom, Ireland and Cuba is ready; their regions are in `src/lib/regions.ts`.
+
+- An event has `country`, the ISO code of two letters. Without it, the event is in the US.
+- The page of a city is `/el-centro-ca/` in the US, and has the country before it elsewhere: `/mx/mexicali-bc/`.
+  `citySlug` in Firestore is the same text without the first and the last slash. The region comes from a list, so it
+  is always written the same.
+- The time zone comes from the position on the map (`src/lib/timezones.ts`), with [tz-lookup](https://github.com/photostructure/tz-lookup)
+  (CC0). `SAME_CLOCK` there joins zones with the same time. Governments change it: a test fails when that happens.
+- `src/data/cities.json` has the names of large cities, to tell people that their country is not available yet.
+  It comes from [GeoNames](https://www.geonames.org/) (CC BY 4.0); `scripts/make-cities.mjs` makes it again.
+
 The flyer maker is in `src/lib/flyer`: `layout.ts` draws text and boxes on a canvas, `templates.ts` has the
 ten templates, and `export.ts` makes the files. It runs in the browser and saves nothing. `src/pages/pictures`
 copies the pictures of upcoming events, because Firebase Storage does not let a canvas read them.

@@ -1,5 +1,6 @@
 // Event model shared by the build and by the browser page /e/.
 // No DOM and no Node APIs here.
+import { countryName, countryOf, COUNTRIES, isActive, isCountry } from './countries.ts';
 import { isEventType, typeFromCategory, type EventType } from './event-types.ts';
 import { citySlugOf, DEFAULT_TIMEZONE, slugBase, splitAddress, stateCode, STATES } from './places.ts';
 
@@ -29,16 +30,21 @@ export interface SiteEvent {
   venueName: string;
   address: string;
   city: string;
-  /** "el-centro-ca". Null when the document has no city or no US state. */
+  /** "el-centro-ca" or "mx/mexicali-bc". Null when the document has no city or no region. */
   citySlug: string | null;
+  /** The code or the name of the region: src/lib/regions.ts. */
   state: string;
+  /** Two letters. */
   country: string;
+  postalCode: string;
   /** Old documents: free text. */
   legacyLocation: string;
   coords: { lat: number; lng: number } | null;
   /** The coordinates are the center of the city, not the address. */
   approximate: boolean;
   price: number | null;
+  /** The price as the organizer wrote it. Empty: "price" says it all, in US dollars. */
+  priceText: string;
   imageUrl: string | null;
   externalUrl: string | null;
   status: EventStatus;
@@ -115,15 +121,22 @@ function parseStatus(value: unknown): EventStatus {
   return value === 'cancelled' ? 'cancelled' : 'hidden';
 }
 
+function defaultZone(country: string, state: string | null): string {
+  if (country !== 'US') return isCountry(country) ? COUNTRIES[country].zones[0] : 'UTC';
+  return state ? STATES[state].zones[0] : DEFAULT_TIMEZONE;
+}
+
 /** Null when the document has no usable id or title. Check isVisible before showing it. */
 export function parseEventData(id: string, f: Record<string, unknown>): SiteEvent | null {
   const title = str(f.title);
   if (!isValidId(id) || !title) return null;
 
   const city = str(f.city);
-  const state = stateCode(str(f.state));
+  const country = countryOf(f.country);
+  const state = country === 'US' ? stateCode(str(f.state)) : str(f.state);
   // Built from the city and the state, so that the URL always says what the page says.
-  const citySlug = str(f.citySlug) && state ? citySlugOf(city, state) : '';
+  const citySlug = str(f.citySlug) && state ? citySlugOf(city, state, country) : '';
+  const address = str(f.address);
   const tz = str(f.timezone);
   const startAt = instant(f.startAt);
   const endAt = instant(f.endAt);
@@ -137,19 +150,22 @@ export function parseEventData(id: string, f: Record<string, unknown>): SiteEven
     eventType: isEventType(eventType) ? eventType : typeFromCategory(str(f.category).toUpperCase()),
     startAt,
     endAt: startAt !== null && endAt !== null && endAt > startAt ? endAt : null,
-    timezone: validTimezone(tz) ? tz : state ? STATES[state].zones[0] : DEFAULT_TIMEZONE,
+    timezone: validTimezone(tz) ? tz : defaultZone(country, state),
     legacyDate: instant(f.date),
     legacyTime: str(f.time),
     venueName: str(f.venueName),
-    address: str(f.address),
+    address,
     city,
     citySlug: citySlug || null,
     state: state ?? str(f.state),
-    country: str(f.country) || (state ? 'US' : ''),
+    country,
+    // Older events have it at the end of the address.
+    postalCode: str(f.postalCode) || splitAddress(address, city, state ?? '', country).postalCode,
     legacyLocation: str(f.location),
     coords: coordinates(f),
     approximate: f.geoApproximate === true,
     price: price !== null && price >= 0 ? price : null,
+    priceText: str(f.priceText),
     imageUrl: safeUrl(str(f.imageUrl), true),
     externalUrl: safeUrl(str(f.externalUrl)),
     status: parseStatus(f.status),
@@ -184,7 +200,9 @@ export const isPast = (e: SiteEvent, now: number): boolean => (endsAt(e) ?? 0) <
 
 export const isVisible = (e: SiteEvent): boolean => e.status !== 'hidden';
 
-export const isUpcoming = (e: SiteEvent, now: number): boolean => e.status === 'published' && !isPast(e, now);
+/** The events of a country that was closed stay out of the lists. */
+export const isUpcoming = (e: SiteEvent, now: number): boolean =>
+  e.status === 'published' && isActive(e.country) && !isPast(e, now);
 
 /** Only events that an admin added or checked reach search engines. */
 export const isIndexable = (e: SiteEvent, now: number): boolean =>
@@ -233,25 +251,34 @@ export function formatTime(e: SiteEvent): string {
 }
 
 export function formatPrice(e: SiteEvent): string {
+  if (e.priceText) return e.priceText;
   if (e.price === null) return '';
   if (e.price === 0) return 'Free';
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(e.price);
 }
 
+/** "El Centro, CA", and outside the US "Mexicali, BC, Mexico". */
+export const formatCity = (e: Pick<SiteEvent, 'city' | 'state' | 'country'>, withCountry = e.country !== 'US'): string =>
+  [e.city, e.state, withCountry && e.city ? countryName(e.country, 'en') : ''].filter(Boolean).join(', ');
+
+export const streetOf = (e: SiteEvent): string => splitAddress(e.address, e.city, e.state, e.country).street;
+
 export function formatPlace(e: SiteEvent): string {
-  const { street, postalCode } = splitAddress(e.address, e.city, e.state);
-  const region = [[e.city, e.state].filter(Boolean).join(', '), postalCode].filter(Boolean).join(' ');
-  return [e.venueName, street, region].filter(Boolean).join(' · ') || e.legacyLocation;
+  const region = [formatCity(e, false), e.postalCode].filter(Boolean).join(' ');
+  const country = e.country !== 'US' ? countryName(e.country, 'en') : '';
+  return (
+    [e.venueName, streetOf(e), [region, region && country].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || e.legacyLocation
+  );
 }
 
 /** The venue and the city, without the address. */
 export const formatWhere = (e: SiteEvent): string =>
-  [e.venueName, [e.city, e.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || formatPlace(e);
+  [e.venueName, formatCity(e)].filter(Boolean).join(' · ') || formatPlace(e);
 
 /** What to ask a map app for: the address, which people recognize, or the coordinates. */
 export function mapTarget(e: SiteEvent): string | null {
-  const { street, postalCode } = splitAddress(e.address, e.city, e.state);
-  const text = [e.venueName, street, e.city, `${e.state} ${postalCode}`.trim()].filter(Boolean).join(', ');
+  const country = e.country !== 'US' ? countryName(e.country, 'en') : '';
+  const text = [e.venueName, streetOf(e), e.city, `${e.state} ${e.postalCode}`.trim(), country].filter(Boolean).join(', ');
   if (e.venueName || e.address) return text;
   return e.coords ? `${e.coords.lat},${e.coords.lng}` : text || e.legacyLocation || null;
 }
@@ -277,7 +304,7 @@ export function isoWithOffset(ms: number, timeZone: string): string {
 /** schema.org Event, or null when a start, a place or a city is missing. */
 export function eventJsonLd(e: SiteEvent, pageUrl: string): Record<string, unknown> | null {
   if (e.startAt === null || !(e.venueName || e.address) || !e.city) return null;
-  const { street, postalCode } = splitAddress(e.address, e.city, e.state);
+  const street = streetOf(e);
   return {
     '@context': 'https://schema.org',
     '@type': 'Event',
@@ -297,14 +324,16 @@ export function eventJsonLd(e: SiteEvent, pageUrl: string): Record<string, unkno
         ...(street && { streetAddress: street }),
         addressLocality: e.city,
         ...(e.state && { addressRegion: e.state }),
-        ...(postalCode && { postalCode }),
-        ...(e.country && { addressCountry: e.country }),
+        ...(e.postalCode && { postalCode: e.postalCode }),
+        addressCountry: e.country,
       },
       ...(e.coords && !e.approximate && {
         geo: { '@type': 'GeoCoordinates', latitude: e.coords.lat, longitude: e.coords.lng },
       }),
     },
-    ...(e.price !== null && {
+    ...(e.price === 0 && !e.priceText && e.country !== 'US' && { isAccessibleForFree: true }),
+    // Only these are known to be in dollars.
+    ...(e.price !== null && !e.priceText && e.country === 'US' && {
       offers: { '@type': 'Offer', price: e.price, priceCurrency: 'USD', url: e.externalUrl ?? pageUrl },
     }),
   };

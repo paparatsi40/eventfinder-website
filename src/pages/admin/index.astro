@@ -2,6 +2,7 @@
 import AuthGate from '../../components/AuthGate.astro';
 import Base from '../../layouts/Base.astro';
 import { EVENT_TYPES } from '../../lib/event-types.ts';
+import { ACTIVE_COUNTRIES, countryName } from '../../lib/countries.ts';
 import { TIMEZONES } from '../../lib/places.ts';
 ---
 
@@ -34,7 +35,12 @@ import { TIMEZONES } from '../../lib/places.ts';
           </p>
           <p class="hint">Values of eventType: {Object.keys(EVENT_TYPES).join(', ')}.</p>
           <p class="hint">
-            Any US city, with its state. The timezone column is needed only in states with two time zones:{' '}
+            country is optional: without it, the event is in the US. Use the code of two letters:{' '}
+            {ACTIVE_COUNTRIES.map((c) => `${c} (${countryName(c, 'en')})`).join(', ')}. The state column takes the state,
+            province, department or region, with its name or its usual code. postal_code is optional.
+          </p>
+          <p class="hint">
+            timezone is optional too: without it, the position on the map decides. In the US it can be{' '}
             {Object.values(TIMEZONES).join(', ')}.
           </p>
           <p class="hint">
@@ -56,10 +62,12 @@ import { TIMEZONES } from '../../lib/places.ts';
     createEvent, deleteEvent, isAdmin, listAllEvents, moderate, movePin, type OwnedEvent,
   } from '../../lib/backend.ts';
   import { duplicateKey, readImport, type ImportRow } from '../../lib/csv-import.ts';
-  import { moveTo, type EventInput } from '../../lib/event-input.ts';
+  import { COUNTRIES, countryName, isCountry } from '../../lib/countries.ts';
+  import { moveTo, withZone, type EventInput } from '../../lib/event-input.ts';
   import { EVENT_TYPES } from '../../lib/event-types.ts';
   import { formatDate, formatPlace, formatTime, isPast, startsAt } from '../../lib/events.ts';
   import { lookUp, type Coords, type Location } from '../../lib/geocode.ts';
+  import { zoneAt, zoneLabel } from '../../lib/timezones.ts';
   import { el, messageFor, node } from '../../lib/ui.ts';
 
   let events: OwnedEvent[] = [];
@@ -130,7 +138,8 @@ import { TIMEZONES } from '../../lib/places.ts';
       try {
         const { pickPlace } = await import('../../lib/map.ts');
         const show = await pickPlace(map, (coords) => choose(coords, `New position: ${coords.lat}, ${coords.lng}`));
-        show({ coords: e.coords, approximate: e.approximate });
+        const country = isCountry(e.country) ? e.country : 'US';
+        show({ coords: e.coords, approximate: e.approximate }, country);
         hint.textContent = !e.coords
           ? 'This event has no pin. Move the map and click it to place one.'
           : `${e.approximate ? 'Approximate, center of the city' : 'Current position'}: ${e.coords.lat}, ${e.coords.lng}. Drag the pin to adjust.`;
@@ -141,7 +150,7 @@ import { TIMEZONES } from '../../lib/places.ts';
           const found = await lookUp(e);
           const at = found.kind === 'elsewhere' ? found.there : found.location;
           if (at.coords && !at.approximate) {
-            show(at);
+            show(at, country);
             const where = found.kind === 'elsewhere' ? ` in ${found.city}, ${found.state}` : '';
             choose(at.coords, `Address found${where}: ${at.coords.lat}, ${at.coords.lng}`);
           } else hint.textContent = 'The address was not found. Drag the pin to the right spot.';
@@ -168,7 +177,7 @@ import { TIMEZONES } from '../../lib/places.ts';
       action('Delete', () => deleteEvent(e.id), `Delete "${e.title}"? This cannot be undone.`),
     );
     const facts = [
-      EVENT_TYPES[e.eventType].name, e.status, isPast(e, Date.now()) ? 'ended' : '', e.curated ? 'curated' : 'user',
+      countryName(e.country, 'en'), EVENT_TYPES[e.eventType].name, e.status, isPast(e, Date.now()) ? 'ended' : '', e.curated ? 'curated' : 'user',
       e.reviewed ? 'reviewed' : 'not reviewed',
       !e.coords ? 'no pin' : e.approximate ? 'approximate pin' : '', `organizer ${e.organizerId}`,
     ];
@@ -214,16 +223,45 @@ import { TIMEZONES } from '../../lib/places.ts';
 
   function describe({ row, value, location }: Ready): string {
     const where = row.coords ? 'position from the file' : !location.coords ? 'no map location' : location.approximate ? 'center of the city' : 'address found';
-    return `Ready: ${value.city}, ${value.state} (${where})`;
+    const zone = value.country === 'US' ? '' : `, ${zoneLabel(value.timezone, 'en')}`;
+    return `Ready: ${value.city}, ${value.state}, ${value.country} (${where}${zone})`;
   }
 
   /** Finds the address of a row. When the map disagrees, waits until the admin chooses. */
   async function resolvePlace(row: ImportRow, li: HTMLElement): Promise<Ready> {
     const value = row.value!;
     const tag = li.querySelector('.tag')!;
-    const finish = (ready: Ready) => {
-      tag.textContent = describe(ready);
-      return ready;
+    /** Waits until the admin presses one of the buttons. */
+    const choose = <T,>(choices: [string, T][]) =>
+      new Promise<T>((resolve) => {
+        const links = node('div', '', { className: 'links' });
+        for (const [text, answer] of choices) {
+          const button = node('button', text, { type: 'button', className: 'link' });
+          button.addEventListener('click', () => {
+            links.remove();
+            resolve(answer);
+          });
+          links.append(button);
+        }
+        li.append(links);
+      });
+    /** The position gives the time zone of the rows that have none. */
+    const finish = async (ready: Ready): Promise<Ready> => {
+      let { value } = ready;
+      const { country, state } = value;
+      let zone = value.timezone || (await zoneAt(country, state, ready.location.coords));
+      while (!value.timezone) {
+        if (!zone) {
+          tag.textContent = `${value.city}, ${state} may be in several time zones. Choose one.`;
+          zone = await choose(COUNTRIES[country].zones.map((z): [string, string] => [zoneLabel(z, 'en'), z]));
+        }
+        const timed = withZone(value, zone);
+        if (timed) value = timed;
+        zone = null; // That time does not exist there, on the day when the clocks change.
+      }
+      const done = { ...ready, value };
+      tag.textContent = describe(done);
+      return done;
     };
     if (row.coords) return finish({ row, value, location: { coords: row.coords, approximate: false } });
     tag.textContent = 'Looking for the address…';
@@ -235,25 +273,13 @@ import { TIMEZONES } from '../../lib/places.ts';
     if (found.kind === 'elsewhere') {
       const other = `${found.city}, ${found.state}`;
       tag.textContent = `The map places this address in ${other}, but the file says ${written}. Choose one, or fix the file.`;
-      const moved = moveTo(value, found.city, found.state);
-      if (moved) choices.push([`Use ${other}`, { row, value: moved, location: found.there }]);
+      choices.push([`Use ${other}`, { row, value: moveTo(value, found.city, found.state), location: found.there }]);
       choices.push([`Keep ${written}`, { row, value, location: found.here }]);
     } else {
       tag.textContent = `${written} is not on the map. Confirm it, or fix the file.`;
       choices.push([`Keep ${written}`, { row, value, location: found.location }]);
     }
-    return new Promise((resolve) => {
-      const links = node('div', '', { className: 'links' });
-      for (const [text, ready] of choices) {
-        const button = node('button', text, { type: 'button', className: 'link' });
-        button.addEventListener('click', () => {
-          links.remove();
-          resolve(finish(ready));
-        });
-        links.append(button);
-      }
-      li.append(links);
-    });
+    return finish(await choose(choices));
   }
 
   function setUpImport(uid: string) {
@@ -272,9 +298,11 @@ import { TIMEZONES } from '../../lib/places.ts';
       const file = input.files?.[0];
       if (!file) return;
       let rows: ImportRow[];
+      let existing: OwnedEvent[];
       try {
         // Read again, so that events added meanwhile count as duplicates.
-        rows = readImport(await readText(file), await listAllEvents(), Date.now());
+        existing = await listAllEvents();
+        rows = readImport(await readText(file), existing, Date.now());
       } catch (error) {
         if (mine === turn) tell(messageFor(error));
         return;
@@ -305,7 +333,10 @@ import { TIMEZONES } from '../../lib/places.ts';
         ),
       );
       if (mine !== turn) return;
-      ready = resolved;
+      // The time zone is known only now.
+      const there = new Set(existing.map((e) => duplicateKey(e.title, e.startAt, e.citySlug)));
+      ready = resolved.filter(({ value }) => !there.has(duplicateKey(value.title, value.startAt, value.citySlug)));
+      if (ready.length === 0) return tell('All these events already exist.');
       tell(`Events ready: ${ready.length}. Nothing is written yet.`);
       start.textContent = `Import (${ready.length})`;
       start.hidden = false;

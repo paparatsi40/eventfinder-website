@@ -104,7 +104,7 @@ function fakeServices(...replies: (object | Error)[]): URL[] {
   };
   return asked;
 }
-const at = (address: string, city = 'El Centro', state = 'CA', venueName = 'Home') => ({ venueName, address, city, state });
+const at = (address: string, city = 'El Centro', state = 'CA', venueName = 'Home') => ({ venueName, address, city, state, country: 'US' });
 const hit = (city: string, state: string, more = {}) => ({
   lat: '32.79', lon: '-115.57', place_rank: 30, category: 'place', address: { city, 'ISO3166-2-lvl4': `US-${state}` }, ...more,
 });

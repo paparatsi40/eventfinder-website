@@ -1,0 +1,4 @@
+title,description,eventType,date,start_time,end_time,city,state,timezone,venue,address,latitude,longitude,price,image_url,external_url
+Example: Friday concert,"Live music, food and family fun",music,2026-01-16,19:00,22:00,El Centro,CA,,Bucklin Park,800 S 8th St,,,,,https://example.com/concert
+Example: Yard sale,"Furniture, tools and clothes",yard-sale,01/17/2026,7:00 AM,11:00 AM,Yuma,Arizona,,Private home,123 Main St,32.7253,-114.6244,,https://example.com/photo.jpg,
+Example: Art workshop,The time zone is needed only in states that have two,arts,2026-01-18,10:00,,El Paso,TX,Mountain,Community Center,456 Main St,,,12.50,,

@@ -1,5 +1,6 @@
 // Puts the live events into the list of the HTML without moving what is on screen.
-import { isThisWeekend, type SiteEvent } from './events.ts';
+import { countryName } from './countries.ts';
+import { formatCity, isThisWeekend, type SiteEvent } from './events.ts';
 import { EVENT_TYPES } from './event-types.ts';
 import { toFeed, type FeedEvent } from './feed.ts';
 import { livePath, type Live } from './live.ts';
@@ -51,7 +52,7 @@ const onScreen = (r: DOMRect) => r.height > 0 && r.bottom > 0 && r.top < innerHe
 /** Notes where everything is; the result tells whether anything moved on, into or out of the screen. */
 function watchScreen(): () => boolean {
   const watched = document.querySelectorAll<HTMLElement>(
-    '.tools > *, #browse h2, #browse li, #no-results, #map, #browse ~ *, #cities li, .band, .site-footer',
+    '.tools > *, #browse h2, #browse li, #no-results, #map, #browse ~ *, #cities li, #cities h3, .band, .site-footer',
   );
   const before = [...watched].flatMap((item) => {
     const r = item.getBoundingClientRect();
@@ -72,15 +73,17 @@ const countText = (n: number) => (n === 1 ? '1 event' : `${n} events`);
 
 /** With "still", a city is added or removed only if nothing on screen moves. */
 export function updateCities({ events, until }: Live, still: boolean): void {
-  const list = document.querySelector<HTMLElement>('#cities ul');
-  if (!list) return;
+  const section = document.getElementById('cities');
+  const all = section?.querySelector<HTMLElement>('.countries');
+  if (!section || !all) return;
   const groups = new Map<string, SiteEvent[]>();
   for (const e of events) {
     if (e.citySlug) groups.set(e.citySlug, [...(groups.get(e.citySlug) ?? []), e]);
   }
-  const before = itemsOf(list);
+  const countriesNow = () => itemsOf(all).map((box) => ({ box, title: box.querySelector('h3')!, list: box.querySelector('ul')! }));
+  const before = countriesNow().map((x) => ({ ...x, hidden: x.title.hidden, items: itemsOf(x.list) }));
   const moved = watchScreen();
-  for (const item of before) {
+  for (const item of before.flatMap((x) => x.items)) {
     // Without all the events there is nothing to count, only new cities to add.
     if (until === null) {
       const count = groups.get(item.dataset.city!)?.length ?? 0;
@@ -90,19 +93,32 @@ export function updateCities({ events, until }: Live, still: boolean): void {
     groups.delete(item.dataset.city!);
   }
   for (const [slug, [first, ...rest]] of groups) {
-    const name = `${first.city}, ${first.state}`;
     // Its page does not exist until the next build.
-    const link = node('a', name, { href: `/?q=${encodeURIComponent(name)}` });
+    const link = node('a', formatCity(first, false), { href: `/?q=${encodeURIComponent(formatCity(first))}` });
     link.append(node('span', countText(rest.length + 1)));
     const item = node('li');
     item.dataset.city = slug;
     item.append(link);
-    list.append(item);
+    let box = itemsOf(all).find((x) => x.dataset.country === first.country);
+    if (!box) {
+      box = node('div');
+      box.dataset.country = first.country;
+      box.append(node('h3', countryName(first.country, 'en')), node('ul', '', { className: 'cities' }));
+      all.append(box);
+    }
+    box.querySelector('ul')!.append(item);
   }
-  list.closest('section')!.hidden = list.children.length === 0;
+  for (const { box, list } of countriesNow()) if (list.children.length === 0) box.remove();
+  const left = countriesNow();
+  for (const { title } of left) title.hidden = left.length < 2;
+  section.hidden = left.length === 0;
   if (still && moved()) {
-    place(list, before);
-    list.closest('section')!.hidden = before.length === 0;
+    place(all, before.map((x) => x.box));
+    for (const x of before) {
+      place(x.list, x.items);
+      x.title.hidden = x.hidden;
+    }
+    section.hidden = before.length === 0;
   }
 }
 

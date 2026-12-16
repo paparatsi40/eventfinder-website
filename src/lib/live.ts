@@ -34,7 +34,7 @@ export interface Live {
 const FIELDS = [
   'title', 'description', 'eventType', 'category', 'startAt', 'endAt', 'timezone', 'date', 'time', 'venueName', 'address',
   'city', 'citySlug', 'state', 'country', 'location', 'geoPoint', 'latitude', 'longitude', 'geoApproximate', 'price',
-  'imageUrl', 'externalUrl', 'status', 'source', 'reviewed',
+  'priceText', 'postalCode', 'imageUrl', 'externalUrl', 'status', 'source', 'reviewed',
 ];
 
 const filter = (fieldPath: string, op: string, value: object) => ({ fieldFilter: { field: { fieldPath }, op, value } });
@@ -43,7 +43,7 @@ const filter = (fieldPath: string, op: string, value: object) => ({ fieldFilter:
 async function ask(now: number, city: string | undefined): Promise<Live> {
   const recent = filter('date', 'GREATER_THAN_OR_EQUAL', { integerValue: String(now - MARGIN) });
   // Events from before cities had the state in their URL hold "el-centro" instead of "el-centro-ca".
-  const slugs = city && [city, city.replace(/-[a-z]{2}$/, '')].map((stringValue) => ({ stringValue }));
+  const slugs = city && [city, ...(city.includes('/') ? [] : [city.replace(/-[a-z]{2}$/, '')])].map((stringValue) => ({ stringValue }));
   const res = await fetch(`${DOCUMENTS}:runQuery`, {
     method: 'POST',
     body: JSON.stringify({

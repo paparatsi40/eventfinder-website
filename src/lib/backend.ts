@@ -76,6 +76,8 @@ export async function updateEvent(id: string, input: EventInput, location: Locat
   const target = doc(events, id);
   const old = (await getDoc(target)).data() ?? {};
   const content = contentOf(input, location, imageUrl);
+  // Older events lack this field: an empty one is not a change that has to be reviewed.
+  if (content.postalCode === '' && old.postalCode === undefined) delete content.postalCode;
   const same = (a: unknown, b: unknown) => (a instanceof GeoPoint && b instanceof GeoPoint ? a.isEqual(b) : a === b);
   // The rules demand it: a reviewed event that changes has to be reviewed again.
   const changed = REVIEWED_FIELDS.some((f) => !same(old[f], content[f]));

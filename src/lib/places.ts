@@ -1,4 +1,5 @@
 // Cities, states and time zones. Shared by the build and the browser.
+import { COUNTRIES, countryName, isCountry } from './countries.ts';
 
 export const DEFAULT_TIMEZONE = 'America/Los_Angeles';
 
@@ -56,11 +57,19 @@ export function stateCode(text: string): string | null {
   return found?.[0] ?? (key === 'calif' ? 'CA' : null);
 }
 
-/** "El Centro", "CA" to "el-centro-ca". Empty when either part is unusable. */
-export function citySlugOf(city: string, state: string): string {
+/**
+ * "el-centro-ca" in the US, "mx/mexicali-bc" elsewhere; empty when a part is unusable. It is
+ * also the path of the page of the city. No slug of the US has a slash, so that two
+ * countries never share one, and the region tells apart two cities with the same name.
+ */
+export function citySlugOf(city: string, state: string, country = 'US'): string {
   const base = slugBase(city);
-  const code = stateCode(state);
-  return base && code ? `${base}-${code.toLowerCase()}` : '';
+  if (country === 'US') {
+    const code = stateCode(state);
+    return base && code ? `${base}-${code.toLowerCase()}` : '';
+  }
+  const region = slugBase(state);
+  return isCountry(country) && base && region ? `${COUNTRIES[country].path ?? country.toLowerCase()}/${base}-${region}` : '';
 }
 
 /** Single spaces, and capitals when the name was typed all in lower or upper case. */
@@ -85,20 +94,26 @@ export const PILOT_CITIES = [
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** Postal codes as people write them. What is not here has 4 to 7 digits. */
+const ZIPS: Record<string, string> = { US: '(\\d{5})(?:-\\d{4})?', CA: '([A-Z]\\d[A-Z]\\s?\\d[A-Z]\\d)' };
+
 /**
- * Takes the city, state and postal code off the end of an address, because
+ * Takes the country, city, state and postal code off the end of an address, because
  * people write them there even with fields of their own. Another city stays.
  */
-export function splitAddress(address: string, city: string, state: string): { street: string; postalCode: string } {
-  const text = address.trim().replace(/[\s,]+(?:USA|U\.S\.A\.|United States)$/i, '');
-  const zip = '(\\d{5})(?:-\\d{4})?';
+export function splitAddress(address: string, city: string, state: string, country = 'US'): { street: string; postalCode: string } {
+  const land = country === 'US' ? ['USA', 'U.S.A.', 'United States'] : ['en', 'es'].map((l) => countryName(country, l));
+  const text = address.trim().replace(new RegExp(`[\\s,]+(?:${land.map(escapeRegExp).join('|')})$`, 'i'), '');
+  const zip = ZIPS[country] ?? '(\\d{4,7})';
   const name = city.trim().split(/\s+/).map(escapeRegExp).join('\\s+');
-  const region = `(?:${[state, STATES[state]?.name].filter(Boolean).map((s) => escapeRegExp(s!)).join('|')})`;
+  const regionName = country === 'US' ? STATES[state]?.name : isCountry(country) ? COUNTRIES[country].codes?.[state] : '';
+  const region = `(?:${[state, regionName].filter(Boolean).map((s) => escapeRegExp(s!)).join('|')})`;
   const endings = [
     ...(name && state ? [`[\\s,]+${name}[\\s,]+${region}\\.?(?:[\\s,]+${zip})?`] : []),
     ...(name ? [`\\s*,\\s*${name}(?:[\\s,]+${zip})?`] : []),
     ...(state ? [`[\\s,]+${region}[\\s,]+${zip}`] : []),
-    `\\s*,\\s*${zip}`,
+    // "Av. Corrientes, 1234" ends with the number of the house.
+    ...(ZIPS[country] ? [`\\s*,\\s*${zip}`] : []),
   ];
   for (const ending of endings) {
     const found = text.match(new RegExp(`^(.+?)${ending}$`, 'i'));

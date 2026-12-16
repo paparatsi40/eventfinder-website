@@ -1,11 +1,12 @@
 ---
-// A page for each city with upcoming events, and the old URLs of the pilot cities.
+// A page for each city with upcoming events, such as /el-centro-ca/ and /mx/mexicali-bc/,
+// and the old URLs of the pilot cities.
 import Browse from '../../components/Browse.astro';
 import CityList from '../../components/CityList.astro';
 import EventList from '../../components/EventList.astro';
 import Base from '../../layouts/Base.astro';
 import { upcomingCities, type City } from '../../lib/cities.ts';
-import { isThisWeekend } from '../../lib/events.ts';
+import { formatCity, isThisWeekend } from '../../lib/events.ts';
 import { BUILD_TIME, loadEvents } from '../../lib/load-events.ts';
 import { citySlugOf, PILOT_CITIES } from '../../lib/places.ts';
 import { SITE_URL } from '../../lib/site.ts';
@@ -30,6 +31,7 @@ export async function getStaticPaths() {
 
 const props = Astro.props as Props;
 const city = 'city' in props ? props.city : null;
+const name = city && formatCity({ ...city, city: city.name });
 const weekend = city?.events.filter((e) => isThisWeekend(e, BUILD_TIME, e.timezone)) ?? [];
 const later = city?.events.filter((e) => !weekend.includes(e)) ?? [];
 ---
@@ -56,15 +58,15 @@ const later = city?.events.filter((e) => !weekend.includes(e)) ?? [];
 {
   'city' in props && city && (
     <Base
-      title={`Events in ${city.name}, ${city.state} - EventFinder`}
-      description={`Upcoming events in ${city.name}, ${city.state}: yard sales, markets, concerts and community events this weekend and in the coming weeks.`}
+      title={`Events in ${name} - EventFinder`}
+      description={`Upcoming events in ${name}: yard sales, markets, concerts and community events this weekend and in the coming weeks.`}
       path={`/${city.slug}/`}
       noindex={!city.indexable}
     >
       <div class="hero">
         <div class="wrap">
           <p class="crumbs"><a href="/">All cities</a></p>
-          <h1>Events in {city.name}, {city.state}</h1>
+          <h1>Events in {name}</h1>
         </div>
       </div>
       <div class="wrap">

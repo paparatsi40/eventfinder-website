@@ -2,14 +2,15 @@
 import AuthGate from '../../components/AuthGate.astro';
 import Base from '../../layouts/Base.astro';
 import { LIMITS } from '../../lib/event-input.ts';
+import { ACTIVE_COUNTRIES, countryName } from '../../lib/countries.ts';
 import { EVENT_TYPES } from '../../lib/event-types.ts';
 import { loadEvents } from '../../lib/load-events.ts';
-import { STATES, TIMEZONES } from '../../lib/places.ts';
 
 // Suggestions: every city that has had an event, once.
 const cities = new Map(
-  (await loadEvents()).filter((e) => e.citySlug !== null).map((e) => [e.citySlug, { name: e.city, state: e.state }]),
+  (await loadEvents()).filter((e) => e.citySlug !== null).map((e) => [e.citySlug, { name: e.city, state: e.state, country: e.country }]),
 );
+const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code, 'en') })).sort((a, b) => a.name.localeCompare(b.name));
 ---
 
 <Base
@@ -42,25 +43,23 @@ const cities = new Map(
           <label>End time <span class="hint">Optional</span> <input type="time" name="endTime" /></label>
         </div>
         <p class="hint">Local time of the city. An end time before the start means the next day.</p>
+        <label>
+          Country
+          <select name="country" required autocomplete="off">
+            {countries.map(({ code, name }) => <option value={code} selected={code === 'US'}>{name}</option>)}
+          </select>
+        </label>
         <div class="row">
           <label>City <input name="city" maxlength={LIMITS.city} list="city-list" autocomplete="off" required /></label>
-          <label>State <input name="state" maxlength="30" list="state-list" placeholder="CA" autocomplete="off" required /></label>
-          <label>
-            Time zone
-            <select name="timezone" required>
-              <option value="">Choose one</option>
-              {Object.entries(TIMEZONES).map(([id, name]) => <option value={id}>{name}</option>)}
-            </select>
+          <label><span id="region-label">State</span> <select name="state" required autocomplete="off"></select></label>
+          <label id="postal-field">
+            <span id="postal-label">ZIP code</span> <span class="hint">Optional</span>
+            <input name="postalCode" maxlength={LIMITS.postalCode} autocomplete="off" />
           </label>
         </div>
-        <datalist id="city-list">
-          {[...cities.values()].map((c) => <option value={c.name} data-state={c.state}>{c.state}</option>)}
-        </datalist>
-        <datalist id="state-list">
-          {Object.entries(STATES).map(([code, { name }]) => <option value={code}>{name}</option>)}
-        </datalist>
+        <datalist id="city-list" data-cities={JSON.stringify([...cities.values()])}></datalist>
         <label>Venue <input name="venueName" maxlength={LIMITS.venueName} placeholder="Community Center" required /></label>
-        <label>Street address <input name="address" maxlength={LIMITS.address} placeholder="123 Main St" required /></label>
+        <label>Street and number <input name="address" maxlength={LIMITS.address} placeholder="123 Main St" required /></label>
         <p class="hint">
           The address is public and is sent to OpenStreetMap and Photon to place the event on the map.
         </p>
@@ -74,11 +73,24 @@ const cities = new Map(
           <p class="hint" id="spot-hint"></p>
           <div class="map small" id="spot-map"></div>
         </section>
+        <div id="zone">
+          <p class="hint" id="zone-line" hidden>
+            Time zone: <strong id="zone-name"></strong>
+            <button class="link" type="button" id="zone-change">Change</button>
+          </p>
+          <label id="zone-field" hidden>
+            Time zone
+            <select name="timezone" autocomplete="off"></select>
+          </label>
+        </div>
         <fieldset>
           <legend>Price</legend>
           <label class="inline"><input type="radio" name="cost" value="free" checked /> Free</label>
           <label class="inline"><input type="radio" name="cost" value="paid" /> Paid</label>
-          <label id="price-field" hidden>Price in US dollars <input name="price" inputmode="decimal" placeholder="12.50" /></label>
+          <label id="price-field" hidden>
+            Price <input name="price" maxlength={LIMITS.price} autocomplete="off" />
+            <span class="hint" id="price-hint"></span>
+          </label>
         </fieldset>
         <label>Image <span class="hint">Optional</span> <input type="file" name="image" accept="image/*" /></label>
         <label class="inline" id="keep-image" hidden>
@@ -103,11 +115,14 @@ const cities = new Map(
   import type { User } from 'firebase/auth';
   import { withUser } from '../../lib/auth-gate.ts';
   import { createEvent, getEvent, updateEvent, uploadImage, type OwnedEvent } from '../../lib/backend.ts';
+  import { COUNTRIES, countryName, isActive, type CountryCode } from '../../lib/countries.ts';
   import { toLocal, toRaw, validateEvent } from '../../lib/event-input.ts';
   import { isValidId } from '../../lib/events.ts';
   import { compressImage } from '../../lib/image.ts';
-  import { lookUp, type Location, type Place } from '../../lib/geocode.ts';
-  import { cleanCity, DEFAULT_TIMEZONE, slugBase, stateCode, STATES } from '../../lib/places.ts';
+  import { lookUp, type Coords, type Location, type Place } from '../../lib/geocode.ts';
+  import { cleanCity, DEFAULT_TIMEZONE, slugBase } from '../../lib/places.ts';
+  import { regionsOf } from '../../lib/regions.ts';
+  import { onlyZone, zoneAt, zoneLabel } from '../../lib/timezones.ts';
   import { el, messageFor, node } from '../../lib/ui.ts';
 
   const form = el<HTMLFormElement>('event-form');
@@ -122,17 +137,68 @@ const cities = new Map(
     if (errors.length > 0) el('form-errors').scrollIntoView({ block: 'center' });
   }
 
-  /** Fills in the state of a suggested city, and the time zone of a state that has only one. */
+  const countryNow = (): CountryCode => (isActive(field('country').value) ? (field('country').value as CountryCode) : 'US');
+  const select = (name: string) => form.elements.namedItem(name) as HTMLSelectElement;
+
+  // ---------- the country decides the labels, the regions and the time zones
+  const LAST_COUNTRY = 'country';
+  const REGION = {
+    state: 'State', province: 'Province', department: 'Department', region: 'Region', county: 'County', nation: 'Country',
+    'state-territory': 'State or territory', 'province-territory': 'Province or territory',
+  };
+  const POSTAL = { zip: 'ZIP code', postal: 'Postal code', postcode: 'Postcode' };
+  const cities: { name: string; state: string; country: string }[] = JSON.parse(el('city-list').dataset.cities!);
+
+  function showCountry() {
+    const code = countryNow();
+    const { region, postal, zones, language } = COUNTRIES[code];
+    el('region-label').textContent = REGION[region];
+    select('state').replaceChildren(new Option('Choose one', ''), ...regionsOf(code).map((r) => new Option(r.name, r.id)));
+    el('postal-field').hidden = postal === null;
+    if (postal) el('postal-label').textContent = POSTAL[postal];
+    else field('postalCode').value = '';
+    field('address').placeholder = language === 'es' ? 'Av. Juárez 123' : '123 Main St';
+    select('timezone').replaceChildren(
+      new Option('Choose one', ''), ...zones.map((z) => new Option(zoneLabel(z, 'en'), z)),
+    );
+    el('price-hint').textContent = code === 'US'
+      ? 'A number alone means US dollars.' : 'Include the currency, as you want people to read it.';
+    el('city-list').replaceChildren(
+      ...cities.filter((c) => c.country === code).map((c) => new Option(c.state, c.name)),
+    );
+    setZone('');
+  }
+
+  /** The city whose time zone the person chose, or had saved. */
+  let ownZone: string | null = null;
+  const cityKey = () => [field('country').value, field('state').value, slugBase(field('city').value)].join();
+
+  /** Without a zone, nothing is said until the place is known; "ask" shows the list. */
+  function setZone(zone: string, ask = false) {
+    field('timezone').value = zone;
+    el('zone-field').hidden = !ask;
+    el('zone-line').hidden = ask || !zone;
+    if (zone) el('zone-name').textContent = zoneLabel(zone, 'en');
+  }
+
+  let finding: Promise<void> = Promise.resolve();
+  /** From the pin, unless the person chose it for this place. */
+  function findZone(key: string, coords: Coords | null): void {
+    if (ownZone === cityKey()) return;
+    finding = zoneAt(countryNow(), field('state').value, coords).then((zone) => {
+      if (spot?.key === key && ownZone !== cityKey()) setZone(zone ?? '', zone === null);
+    });
+  }
+
+  /** Fills in the region of a suggested city, and the time zone of a region that has only one. */
   function completePlace(changed: EventTarget | null) {
+    if (changed === field('country')) return showCountry();
     if (changed === field('city') && !field('state').value) {
-      const same = [...document.querySelectorAll<HTMLOptionElement>('#city-list option')].filter(
-        (o) => slugBase(o.value) === slugBase(field('city').value),
-      );
-      if (same.length === 1) field('state').value = same[0].dataset.state!;
+      const same = cities.filter((c) => c.country === countryNow() && slugBase(c.name) === slugBase(field('city').value));
+      if (same.length === 1) field('state').value = same[0].state;
       else return;
     } else if (changed !== field('state')) return;
-    const zones = STATES[stateCode(field('state').value) ?? '']?.zones ?? [];
-    if (!zones.includes(field('timezone').value)) field('timezone').value = zones.length === 1 ? zones[0] : '';
+    if (ownZone !== cityKey()) setZone(onlyZone(countryNow(), field('state').value) ?? '');
   }
 
   /** Asks inside the form. Gives the position of the chosen answer. */
@@ -162,7 +228,9 @@ const cities = new Map(
       venueName: field('venueName').value.trim(),
       address: field('address').value.trim(),
       city: cleanCity(field('city').value),
-      state: stateCode(field('state').value) ?? '',
+      state: field('state').value,
+      country: countryNow(),
+      postalCode: field('postalCode').value.trim(),
     };
     return place.venueName && place.address && place.city && place.state ? place : null;
   }
@@ -171,7 +239,7 @@ const cities = new Map(
   /** Where the pin is, and the place it was set for. */
   let spot: { key: string; location: Location } | null = null;
   let searching: { key: string; done: Promise<void> } | null = null;
-  let picker: Promise<(at: Location) => void> | undefined;
+  let picker: Promise<(at: Location, country: CountryCode) => void> | undefined;
 
   function setHint({ coords, approximate }: Location) {
     el('spot-hint').textContent = !coords
@@ -184,6 +252,7 @@ const cities = new Map(
   async function showSpot(key: string, location: Location) {
     spot = { key, location };
     setHint(location);
+    findZone(key, location.coords);
     el('spot').hidden = false; // Leaflet needs to measure it.
     try {
       picker ??= import('../../lib/map.ts').then(({ pickPlace }) =>
@@ -191,10 +260,11 @@ const cities = new Map(
           if (!spot) return;
           spot = { key: spot.key, location: { coords, approximate: false } };
           setHint(spot.location);
+          findZone(spot.key, coords);
         }),
       );
       const show = await picker;
-      if (spot.key === key) show(spot.location);
+      if (spot.key === key) show(spot.location, countryNow());
     } catch (error) {
       // Without the map the event can still be saved where it was found.
       console.error(error);
@@ -260,15 +330,29 @@ const cities = new Map(
     const event = isValidId(id) ? await getEvent(id) : null;
     if (!event || event.organizerId !== user.uid) throw new Error('We could not find this event among yours.');
     const raw = toRaw(event);
+    if (!isActive(raw.country)) {
+      throw new Error(`EventFinder is not available in ${countryName(raw.country, 'en')} now, so this event cannot be edited.`);
+    }
+    field('country').value = raw.country;
+    showCountry();
     for (const [name, value] of Object.entries(raw)) field(name).value = value;
     form.querySelector<HTMLInputElement>(`[name=cost][value=${raw.price ? 'paid' : 'free'}]`)!.checked = true;
     showPrice();
     el('keep-image').hidden = !event.imageUrl;
     el('review-hint').hidden = !event.reviewed;
     const key = keyOf(typedPlace());
+    if (raw.timezone) {
+      ownZone = cityKey();
+      setZone(raw.timezone);
+    }
     if (key && event.coords) void showSpot(key, { coords: event.coords, approximate: event.approximate });
     return event;
   }
+
+  el('zone-change').addEventListener('click', () => {
+    setZone(field('timezone').value, true);
+    field('timezone').focus();
+  });
 
   withUser(async (user) => {
     const editId = new URLSearchParams(location.search).get('edit');
@@ -289,12 +373,21 @@ const cities = new Map(
       form.hidden = false;
       locate(false);
     } else {
+      let last: string | null = null;
+      try {
+        last = localStorage.getItem(LAST_COUNTRY);
+      } catch {
+        // Without storage, it starts with the US.
+      }
+      if (last && isActive(last)) field('country').value = last;
+      showCountry();
       field('date').min = toLocal(Date.now(), DEFAULT_TIMEZONE).date;
     }
     form.addEventListener('change', (event) => {
       showPrice();
       completePlace(event.target);
-      if (['venueName', 'address', 'city', 'state'].some((name) => event.target === field(name))) locate(false);
+      if (event.target === field('timezone')) ownZone = cityKey();
+      if (['venueName', 'address', 'city', 'state', 'country', 'postalCode'].some((name) => event.target === field(name))) locate(false);
     });
 
     // Kept between attempts, so that a retry does not upload the picture twice.
@@ -310,16 +403,18 @@ const cities = new Map(
       event.preventDefault();
       if (submit.disabled) return;
       const get = (name: string) => field(name).value;
-      const { errors, value } = validateEvent(
+      const validate = () => validateEvent(
         {
           title: get('title'), description: get('description'), eventType: get('eventType'), date: get('date'),
-          startTime: get('startTime'), endTime: get('endTime'), city: get('city'), state: get('state'),
-          timezone: get('timezone'), venueName: get('venueName'), address: get('address'), price: isPaid() ? get('price') : '',
+          startTime: get('startTime'), endTime: get('endTime'), country: get('country'), city: get('city'), state: get('state'),
+          postalCode: get('postalCode'), timezone: get('timezone'), venueName: get('venueName'), address: get('address'),
+          price: isPaid() ? get('price') : '',
         },
         Date.now(),
         { allowPast: editing !== null },
       );
-      if (isPaid() && (!get('price').trim() || value?.price === 0)) errors.push('Enter the price, or choose Free.');
+      const { errors, value } = validate();
+      if (isPaid() && (!get('price').trim() || (value?.price === 0 && !value.priceText))) errors.push('Enter the price, or choose Free.');
       if (get('company_fax')) errors.push('We could not publish this event. Reload the page and try again.');
       showErrors(errors);
       if (!value || errors.length > 0) return;
@@ -340,6 +435,17 @@ const cities = new Map(
       }
       const place = spot!.location;
 
+      // The pin gives the time zone, and with it the exact moment of the event.
+      await finding;
+      if (!get('timezone')) {
+        setZone('', true);
+        showErrors(['Choose the time zone of the place.']);
+        return;
+      }
+      const final = validate();
+      if (!final.value) return showErrors(final.errors);
+      const input = final.value;
+
       const label = submit.textContent;
       submit.disabled = true;
       submit.textContent = 'Saving…';
@@ -350,8 +456,13 @@ const cities = new Map(
       try {
         const image = await imageUrl();
         let id = editing?.id;
-        if (editing) await updateEvent(editing.id, value, place, image);
-        else id = await createEvent(user.uid, value, place, image);
+        if (editing) await updateEvent(editing.id, input, place, image);
+        else id = await createEvent(user.uid, input, place, image);
+        try {
+          localStorage.setItem(LAST_COUNTRY, input.country);
+        } catch {
+          // It is only to start with it the next time.
+        }
         location.assign(`/e/?id=${id}&saved=${editing ? 'edit' : 'new'}`);
       } catch (error) {
         showErrors([messageFor(error)]);
