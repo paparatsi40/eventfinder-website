@@ -8,6 +8,7 @@ export type Language = 'en' | 'es';
 
 /** The facts, whether they come from an event or from the form. */
 export interface Facts {
+  /** Empty while nobody has typed one: the flyer shows an example. */
   title: string;
   type: EventType;
   /** Real instants, or the calendar day at UTC midnight when "timed" is false. */
@@ -59,8 +60,8 @@ const LABELS: Record<EventType, [string, string]> = {
 };
 
 const WORDS = {
-  en: { free: 'Free', entry: 'Free entry', scan: 'Scan for details', made: 'Made with EventFinder', when: 'When', where: 'Where' },
-  es: { free: 'Gratis', entry: 'Entrada gratis', scan: 'Escanea para ver detalles', made: 'Hecho con EventFinder', when: 'Cuándo', where: 'Dónde' },
+  en: { free: 'Free', entry: 'Free entry', scan: 'Scan for details', made: 'Made with EventFinder', when: 'When', where: 'Where', title: 'Your event' },
+  es: { free: 'Gratis', entry: 'Entrada gratis', scan: 'Escanea para ver detalles', made: 'Hecho con EventFinder', when: 'Cuándo', where: 'Dónde', title: 'Tu evento' },
 };
 
 export const SUGGESTIONS: Record<Language, string[]> = {
@@ -133,7 +134,7 @@ export function contentOf(facts: Facts, language: Language, phrase: string, now:
     : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(facts.price).replace('.00', '');
   const free = ['free', 'gratis', 'free entry', 'entrada gratis'].includes(plain(phrase));
   return {
-    title: facts.title,
+    title: facts.title || words.title,
     label: LABELS[facts.type][language === 'es' ? 1 : 0],
     city: facts.city,
     shortDate: start === null ? '' : days || short(start) + year,

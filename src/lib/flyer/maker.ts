@@ -33,7 +33,7 @@ function typedFacts(): Facts {
   const price = get('price').replace(/[$\s]/g, '');
   const type = get('type');
   return {
-    title: get('title') || 'Your event', type: isEventType(type) ? type : 'other',
+    title: get('title'), type: isEventType(type) ? type : 'other',
     start: Number.isFinite(start) ? start : null, end: Number.isFinite(end) ? end : null, timed: from !== '', timezone: 'UTC',
     venue: get('venue'), street: get('street'), city: get('city'), details: get('details'),
     price: /^(free|gratis|0)$/i.test(price) ? 0 : /^\d+([.,]\d{1,2})?$/.test(price) ? Number(price.replace(',', '.')) : null,
@@ -200,7 +200,8 @@ async function start(): Promise<void> {
     const full = document.createElement('canvas');
     const format = formatNow();
     render(full, choiceNow(), contentNow(), extras());
-    const file = await fileOf(full, `${slugify(latest.title)}-${format}`, latest.title, format === 'letter');
+    const { title } = contentNow();
+    const file = await fileOf(full, `${slugify(title)}-${format}`, title, format === 'letter');
     full.width = full.height = 0; // Phones are short of memory for canvases.
     return file;
   }
@@ -225,7 +226,7 @@ async function start(): Promise<void> {
     void run(async (file) => {
       if (!navigator.canShare({ files: [file] })) return save(file);
       try {
-        await navigator.share({ files: [file], title: latest.title });
+        await navigator.share({ files: [file], title: contentNow().title });
         say('');
       } catch (error) {
         if ((error as Error).name === 'AbortError') return void say(''); // The person changed their mind.

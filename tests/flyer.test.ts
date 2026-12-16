@@ -103,3 +103,17 @@ test('each picture has its own file', () => {
   assert.match(a, /^\/pictures\/[0-9a-f]{16}\.jpg$/);
   assert.notEqual(a, b);
 });
+
+test('without a title, the example is in the language of the flyer, and so is everything else', () => {
+  const example = facts({ title: '' });
+  assert.equal(contentOf(example, 'en', '', NOW).title, 'Your event');
+  assert.equal(contentOf(example, 'es', '', NOW).title, 'Tu evento');
+  // The same in both languages: the names of places and the time.
+  const same = ['city', 'venue', 'address', 'details', 'startTime', 'time', 'day'];
+  for (const type of Object.keys(EVENT_TYPES) as (keyof typeof EVENT_TYPES)[]) {
+    const [en, es] = (['en', 'es'] as const).map((l) => Object.entries(contentOf(facts({ title: '', type }), l, '', NOW)));
+    for (const [i, [name, value]] of en.entries()) {
+      if (!same.includes(name) && type !== 'festival') assert.notEqual(value, es[i][1], `${type}: ${name}`);
+    }
+  }
+});
