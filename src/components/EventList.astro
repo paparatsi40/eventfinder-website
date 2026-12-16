@@ -20,7 +20,7 @@ const { events, group, limit } = Astro.props;
       const e = toFeed(event, BUILD_TIME);
       const type = EVENT_TYPES[e.type].name;
       return (
-        <li data-id={e.id}>
+        <li data-id={e.id} data-day={e.day}>
           <article class="event-card">
             {e.image ? (
               <img src={e.image} alt="" width="640" height="360" loading="lazy" referrerpolicy="no-referrer" />

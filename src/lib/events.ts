@@ -23,7 +23,7 @@ export interface SiteEvent {
   startAt: number | null;
   endAt: number | null;
   timezone: string;
-  /** Old documents: calendar day at UTC midnight. */
+  /** Calendar day at UTC midnight. The only date of old documents. */
   legacyDate: number | null;
   legacyTime: string;
   venueName: string;

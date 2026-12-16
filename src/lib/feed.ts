@@ -16,6 +16,8 @@ export interface FeedEvent {
   type: EventType;
   image: string | null;
   citySlug: string | null;
+  /** The field "date": the calendar day at UTC midnight. */
+  day: number;
   /** The moment it stops being upcoming. */
   end: number;
   lat: number | null;
@@ -42,6 +44,7 @@ export const toFeed = (e: SiteEvent, now = Date.now()): FeedEvent => ({
   type: e.eventType,
   image: e.imageUrl,
   citySlug: e.citySlug,
+  day: e.legacyDate ?? 0,
   end: endsAt(e) ?? 0,
   lat: e.coords?.lat ?? null,
   lng: e.coords?.lng ?? null,

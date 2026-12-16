@@ -1,8 +1,8 @@
 // The upcoming events as they are now, to bring the pages of the last build up to date.
 //
-// One query gives them all instead of only the ones changed since the build: the
-// app does not save when an event changed, and a deleted event leaves no trace.
-// It filters by "date", which both the app and the website always write.
+// A query gives all the events of a page instead of only the ones changed since
+// the build: the app does not save when an event changed, and a deleted event
+// leaves no trace. It filters by "date", which both the app and the website always write.
 import { byStart, FIRESTORE_EVENTS, isUpcoming, parseEvent, type FirestoreDocument, type SiteEvent } from './events.ts';
 import { toFeed, type FeedEvent } from './feed.ts';
 
@@ -15,6 +15,21 @@ const DOCUMENTS =
 /** "date" is the calendar day at UTC midnight: events of the last days may not have ended. */
 const MARGIN = 3 * 86_400_000;
 
+/**
+ * The most documents that a page reads, and so the most that a visit costs. The
+ * home page lists 24 events: this leaves room for those of the margin, hidden or cancelled.
+ */
+export const MAX_READ = 60;
+
+/** Pages opened one after another share an answer this long. */
+const KEEP_MS = 5 * 60_000;
+
+export interface Live {
+  events: SiteEvent[];
+  /** There were more events than MAX_READ: nothing is known from this day ("date") on. */
+  until: number | null;
+}
+
 /** Everything parseEvent reads. The design fields of the app stay out. */
 const FIELDS = [
   'title', 'description', 'eventType', 'category', 'startAt', 'endAt', 'timezone', 'date', 'time', 'venueName', 'address',
@@ -22,21 +37,24 @@ const FIELDS = [
   'imageUrl', 'externalUrl', 'status', 'source', 'reviewed',
 ];
 
+const filter = (fieldPath: string, op: string, value: object) => ({ fieldFilter: { field: { fieldPath }, op, value } });
+
 /** Throws unless the whole answer arrived: a missing event would look like a deleted one. */
-export async function loadUpcoming(now: number): Promise<SiteEvent[]> {
+async function ask(now: number, city: string | undefined): Promise<Live> {
+  const recent = filter('date', 'GREATER_THAN_OR_EQUAL', { integerValue: String(now - MARGIN) });
+  // Events from before cities had the state in their URL hold "el-centro" instead of "el-centro-ca".
+  const slugs = city && [city, city.replace(/-[a-z]{2}$/, '')].map((stringValue) => ({ stringValue }));
   const res = await fetch(`${DOCUMENTS}:runQuery`, {
     method: 'POST',
     body: JSON.stringify({
       structuredQuery: {
         from: [{ collectionId: 'events' }],
         select: { fields: FIELDS.map((fieldPath) => ({ fieldPath })) },
-        where: {
-          fieldFilter: {
-            field: { fieldPath: 'date' },
-            op: 'GREATER_THAN_OR_EQUAL',
-            value: { integerValue: String(now - MARGIN) },
-          },
-        },
+        where: slugs
+          ? { compositeFilter: { op: 'AND', filters: [filter('citySlug', 'IN', { arrayValue: { values: slugs } }), recent] } }
+          : recent,
+        orderBy: [{ field: { fieldPath: 'date' }, direction: 'ASCENDING' }],
+        limit: MAX_READ,
       },
     }),
     signal: AbortSignal.timeout(10_000),
@@ -44,10 +62,48 @@ export async function loadUpcoming(now: number): Promise<SiteEvent[]> {
   if (!res.ok) throw new Error(`Firestore answered ${res.status}`);
   const rows = (await res.json()) as { document?: FirestoreDocument; error?: unknown }[];
   if (!Array.isArray(rows) || rows.some((r) => r.error)) throw new Error('Firestore sent an incomplete answer');
-  return rows
-    .flatMap((r) => (r.document ? [parseEvent(r.document)] : []))
-    .filter((e): e is SiteEvent => e !== null && isUpcoming(e, now))
-    .sort(byStart);
+  const documents = rows.flatMap((r) => (r.document ? [r.document] : []));
+  const last = documents.at(-1)?.fields?.date;
+  return {
+    events: documents.map(parseEvent).filter((e) => e !== null),
+    until: documents.length < MAX_READ ? null : Number(last?.integerValue ?? last?.doubleValue ?? 0),
+  };
+}
+
+const keyOf = (city = '') => `live:${city}`;
+
+function recall(now: number, city?: string): Live | null {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(keyOf(city)) ?? 'null') as (Live & { at: number }) | null;
+    return saved && now - saved.at < KEEP_MS && now >= saved.at ? saved : null;
+  } catch {
+    return null; // Without storage, or with something else in it.
+  }
+}
+
+/** After a change of this visitor, so that they see it at once. */
+export function forgetLive(): void {
+  try {
+    for (const key of Object.keys(sessionStorage)) if (key.startsWith(keyOf())) sessionStorage.removeItem(key);
+  } catch {
+    // Without storage there is nothing to forget.
+  }
+}
+
+/** Every upcoming event up to the limit, or those of a city. */
+export async function loadUpcoming(now: number, city?: string): Promise<Live> {
+  const all = recall(now);
+  let found = (city && all?.until === null ? all : null) ?? recall(now, city);
+  if (!found) {
+    found = await ask(now, city);
+    try {
+      sessionStorage.setItem(keyOf(city), JSON.stringify({ ...found, at: now }));
+    } catch {
+      // Without storage, every page asks.
+    }
+  }
+  const events = found.events.filter((e) => isUpcoming(e, now) && (!city || e.citySlug === city)).sort(byStart);
+  return { events, until: found.until };
 }
 
 /** The page that loads an event live: the fixed one is missing or out of date. */
@@ -56,12 +112,17 @@ export const livePath = (id: string): string => `/e/?id=${id}`;
 /** Browsers may put other kinds of space inside times. */
 const content = ({ path, ...rest }: FeedEvent) => JSON.stringify(rest).replace(/\s+/g, ' ');
 
-/** The live events; the ones that did not change since the build keep the link to their fixed page. */
-export function mergeFeed(built: FeedEvent[], live: SiteEvent[]): FeedEvent[] {
+/**
+ * The live events, and the built ones of days that the live answer did not reach.
+ * The ones that did not change since the build keep the link to their fixed page.
+ */
+export function mergeFeed(built: FeedEvent[], { events, until }: Live): FeedEvent[] {
   const known = new Map(built.map((e) => [e.id, e]));
-  return live.map((event) => {
+  const live = events.map((event) => {
     const now = toFeed(event);
     const before = known.get(event.id);
     return before && content(before) === content(now) ? before : { ...now, path: livePath(event.id) };
   });
+  const ids = new Set(live.map((e) => e.id));
+  return [...live, ...built.filter((e) => until !== null && e.day >= until && !ids.has(e.id))];
 }

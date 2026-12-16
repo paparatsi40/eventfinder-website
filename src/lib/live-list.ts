@@ -2,7 +2,7 @@
 import { isThisWeekend, type SiteEvent } from './events.ts';
 import { EVENT_TYPES } from './event-types.ts';
 import { toFeed, type FeedEvent } from './feed.ts';
-import { livePath } from './live.ts';
+import { livePath, type Live } from './live.ts';
 import { el, node } from './ui.ts';
 
 /** The same card as src/components/EventList.astro. */
@@ -24,6 +24,7 @@ export function card(e: FeedEvent): HTMLLIElement {
   );
   const item = node('li');
   item.dataset.id = e.id;
+  item.dataset.day = String(e.day);
   item.append(article);
   return item;
 }
@@ -70,7 +71,7 @@ function watchScreen(): () => boolean {
 const countText = (n: number) => (n === 1 ? '1 event' : `${n} events`);
 
 /** With "still", a city is added or removed only if nothing on screen moves. */
-export function updateCities(events: SiteEvent[], still: boolean): void {
+export function updateCities({ events, until }: Live, still: boolean): void {
   const list = document.querySelector<HTMLElement>('#cities ul');
   if (!list) return;
   const groups = new Map<string, SiteEvent[]>();
@@ -80,9 +81,12 @@ export function updateCities(events: SiteEvent[], still: boolean): void {
   const before = itemsOf(list);
   const moved = watchScreen();
   for (const item of before) {
-    const count = groups.get(item.dataset.city!)?.length ?? 0;
-    item.querySelector('span')!.textContent = countText(count);
-    if (count === 0) item.remove();
+    // Without all the events there is nothing to count, only new cities to add.
+    if (until === null) {
+      const count = groups.get(item.dataset.city!)?.length ?? 0;
+      item.querySelector('span')!.textContent = countText(count);
+      if (count === 0) item.remove();
+    }
     groups.delete(item.dataset.city!);
   }
   for (const [slug, [first, ...rest]] of groups) {
@@ -107,7 +111,7 @@ export function updateCities(events: SiteEvent[], still: boolean): void {
  * screen moves: what does not fit that way is left out, and the result is how
  * many new or changed events are waiting.
  */
-export function updateList(events: SiteEvent[], still: boolean, showTools: () => void): number {
+export function updateList({ events, until }: Live, still: boolean, showTools: () => void): number {
   const root = el('static-list');
   const city = el('browse').dataset.city;
   const lists = [...root.querySelectorAll<HTMLElement>('ul.events')];
@@ -118,12 +122,16 @@ export function updateList(events: SiteEvent[], still: boolean, showTools: () =>
   const old = new Map(before.flat().map((item) => [item.dataset.id!, item]));
   const now = Date.now();
   const here = events.filter((e) => !city || e.citySlug === city);
+  const current = new Set(here.map((e) => e.id));
+  /** Of days that the answer did not reach: they stay. */
+  const unknown = (item: HTMLElement) => until !== null && Number(item.dataset.day) >= until && !current.has(item.dataset.id!);
   let waiting = 0;
-  const wanted = lists.map((list) => {
+  const wanted = lists.map((list, i) => {
     const { group, limit } = list.dataset;
-    return here
+    const max = limit ? Number(limit) : undefined;
+    const items = here
       .filter((e) => !group || (group === 'weekend') === isThisWeekend(e, now, e.timezone))
-      .slice(0, limit ? Number(limit) : undefined)
+      .slice(0, max)
       .map((e) => {
         const fresh = card({ ...toFeed(e), path: livePath(e.id) });
         const known = old.get(e.id);
@@ -131,6 +139,7 @@ export function updateList(events: SiteEvent[], still: boolean, showTools: () =>
         waiting++;
         return fresh;
       });
+    return [...items, ...before[i].filter(unknown)].slice(0, max);
   });
 
   const hidden = toggled.map((x) => x.hidden);
@@ -139,15 +148,14 @@ export function updateList(events: SiteEvent[], still: boolean, showTools: () =>
     place(list, wanted[i]);
     list.closest('section')!.hidden = wanted[i].length === 0;
   });
-  el('no-events').hidden = here.length > 0;
+  el('no-events').hidden = wanted.some((items) => items.length > 0);
   showTools();
   if (!still || !moved()) return 0;
 
   // Back to how it was. The browser has not painted any of this.
   lists.forEach((list, i) => place(list, before[i]));
   toggled.forEach((x, i) => (x.hidden = hidden[i]));
-  const current = new Set(here.map((e) => e.id));
-  const heights = [...old].filter(([id]) => !current.has(id)).map(([, item]) => [item, item.offsetHeight] as const);
+  const heights = [...old].filter(([id, item]) => !current.has(id) && !unknown(item)).map(([, item]) => [item, item.offsetHeight] as const);
   for (const [item, height] of heights) {
     const card = item.querySelector('article')!;
     card.classList.add('gone');

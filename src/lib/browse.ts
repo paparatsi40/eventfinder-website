@@ -2,10 +2,9 @@
 // list in the HTML is complete as it is; once the page has loaded, the events
 // that changed since the last build are brought in.
 import { EVENT_TYPES, isEventType, type EventType } from './event-types.ts';
-import type { SiteEvent } from './events.ts';
 import { matches, type FeedEvent } from './feed.ts';
 import { card, updateCities, updateList } from './live-list.ts';
-import { loadUpcoming, mergeFeed } from './live.ts';
+import { loadUpcoming, mergeFeed, type Live } from './live.ts';
 import { el, node } from './ui.ts';
 
 /** A search does not wait longer than this for the live events. */
@@ -33,7 +32,7 @@ export function setUpBrowse(): void {
   let map: Promise<(events: FeedEvent[]) => void> | undefined;
   /** The events that the search or the map shows; null while neither is open. */
   let shown: FeedEvent[] | null = null;
-  let live: SiteEvent[] | null = null;
+  let live: Live | null = null;
   let loading: Promise<void> | undefined;
 
   const queryNow = () => input?.value.trim() ?? '';
@@ -54,7 +53,7 @@ export function setUpBrowse(): void {
 
   /** The tools that make sense with the live events. */
   function showTools() {
-    const here = live!.filter((e) => !city || e.citySlug === city);
+    const here = live!.events.filter((e) => !city || e.citySlug === city);
     for (const id of new Set(here.map((e) => e.eventType))) {
       addType(id);
     }
@@ -81,17 +80,17 @@ export function setUpBrowse(): void {
 
   /** Never fails: without an answer, the page stays as it was built. */
   function loadLive(): Promise<void> {
-    loading ??= loadUpcoming(Date.now()).then(
-      async (events) => {
-        live = events;
-        const waiting = updateList(events, true, showTools);
-        updateCities(events, true);
+    loading ??= loadUpcoming(Date.now(), city).then(
+      async (answer) => {
+        live = answer;
+        const waiting = updateList(answer, true, showTools);
+        updateCities(answer, true);
         showCities();
         if (waiting > 0) return offer(waiting);
         // A search was faster than the live events.
         const before = shown;
         if (!before) return;
-        const found = select(mergeFeed(await loadBuilt().catch(() => []), events));
+        const found = select(mergeFeed(await loadBuilt().catch(() => []), answer));
         if (shown !== before || JSON.stringify(found) === JSON.stringify(before)) return;
         const old = new Set(before.map((e) => JSON.stringify(e)));
         offer(found.filter((e) => !old.has(JSON.stringify(e))).length);

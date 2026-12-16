@@ -10,6 +10,7 @@ import { eventFields, newEventFields, REVIEWED_FIELDS, type EventInput } from '.
 import { parseEventData, type SiteEvent } from './events.ts';
 import { firebaseConfig } from './firebase-config.ts';
 import type { Coords, Location } from './geocode.ts';
+import { forgetLive } from './live.ts';
 
 // Set only for local tests; Vite drops the branch from the real build.
 const EMULATORS = import.meta.env.PUBLIC_USE_EMULATORS === '1';
@@ -66,6 +67,7 @@ export async function createEvent(
     ...contentOf(input, location, imageUrl),
     ...newEventFields(uid, Date.now(), curatedUrl),
   });
+  forgetLive();
   return added.id;
 }
 
@@ -76,18 +78,26 @@ export async function updateEvent(id: string, input: EventInput, location: Locat
   const same = (a: unknown, b: unknown) => (a instanceof GeoPoint && b instanceof GeoPoint ? a.isEqual(b) : a === b);
   // The rules demand it: a reviewed event that changes has to be reviewed again.
   const changed = REVIEWED_FIELDS.some((f) => !same(old[f], content[f]));
-  await updateDoc(target, { ...content, ...(old.reviewed === true && changed && { reviewed: false }) });
+  await update(id, { ...content, ...(old.reviewed === true && changed && { reviewed: false }) });
+}
+
+async function update(id: string, change: Record<string, unknown>) {
+  await updateDoc(doc(events, id), change);
+  forgetLive();
 }
 
 export const moderate = (id: string, change: { status?: SiteEvent['status']; reviewed?: boolean }) =>
-  updateDoc(doc(events, id), change);
+  update(id, change);
 /** Moves the pin of any event. Only for admins. */
 export const movePin = (id: string, { lat, lng }: Coords) =>
-  updateDoc(doc(events, id), {
+  update(id, {
     geoPoint: new GeoPoint(lat, lng), latitude: lat, longitude: lng, geoApproximate: false,
   });
-export const cancelEvent = (id: string) => updateDoc(doc(events, id), { status: 'cancelled' });
-export const deleteEvent = (id: string) => deleteDoc(doc(events, id));
+export const cancelEvent = (id: string) => update(id, { status: 'cancelled' });
+export async function deleteEvent(id: string) {
+  await deleteDoc(doc(events, id));
+  forgetLive();
+}
 
 /** Uploads a JPEG under a random name, which is all the Storage rules accept. */
 export async function uploadImage(image: Blob): Promise<string> {
