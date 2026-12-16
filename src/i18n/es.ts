@@ -159,6 +159,7 @@ export const es: Texts = {
     notSaved: 'No se pudo guardar el flyer. Inténtalo de nuevo.',
     noMemory: 'No se pudo guardar el flyer. Cierra otras pestañas e inténtalo de nuevo.',
     saved: 'Guardado como {name}.',
+    photoAgain: 'Este navegador no pudo conservar tu foto. Elige el archivo otra vez.',
   },
   names: {
     Bold: 'Audaz', Night: 'Noche', Photo: 'Foto', Fresh: 'Fresca', Sports: 'Deportes', School: 'Escuela', Faith: 'Fe', Opening: 'Apertura',
@@ -237,5 +238,8 @@ export const es: Texts = {
     background: 'Fondo', picture: 'Foto', fromEvent: 'La del evento', another: 'Otra', none: 'Ninguna', chooseFile: 'Elige un archivo',
     highlight: 'Destacado', phrase: 'Frase corta', flyerLanguage: 'Idioma del flyer', notTranslated: 'Tus propias palabras no se traducen.',
     download: 'Descargar PNG', share: 'Compartir',
+    draft: '¿Continuar con tu flyer?', draftText: 'Dejaste uno a medias en este navegador.', draftContinue: 'Continuar', draftNew: 'Empezar de nuevo',
+    zoom: 'Tamaño de la foto', autoFrame: 'Encuadre automático', frameHint: 'Arrastra la foto en el flyer para elegir qué parte se ve.',
+    frame: 'Foto en el flyer. Las flechas la mueven; las teclas más y menos cambian su tamaño.',
   },
 };

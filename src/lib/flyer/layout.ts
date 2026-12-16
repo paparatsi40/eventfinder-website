@@ -1,6 +1,7 @@
 // A small layout engine for the flyers, on a canvas. Everything is measured in
 // units of a page 540 wide, so that a flyer is the same at any size: the preview
 // and the file only differ in how many pixels a unit has.
+import { placed, type Framing, type Size } from './framing.ts';
 import { EF, COLORS } from '../brand.ts';
 
 export const WIDTH = 540;
@@ -66,6 +67,8 @@ export interface Pen {
   /** Pixels in a unit. */
   scale: number;
   drawn: Drawn[];
+  /** Where the picture went. */
+  photo?: { x: number; y: number } & Size;
 }
 
 // Always measured at one size, so that lines break at the same place at any scale.
@@ -351,19 +354,17 @@ export function signature(words: string, size: number, color: string): Block {
   };
 }
 
-/** A picture that fills its place, or that is seen whole in it. */
-export function picture(
-  ctx: CanvasRenderingContext2D, image: ImageBitmap, x: number, y: number, w: number, h: number, fit: 'cover' | 'contain',
-) {
-  const scale = Math[fit === 'cover' ? 'max' : 'min'](w / image.width, h / image.height);
-  const [iw, ih] = [image.width * scale, image.height * scale];
+/** A picture that fills its place. */
+export function picture(pen: Pen, image: ImageBitmap, x: number, y: number, width: number, height: number, framing: Framing) {
+  const { ctx } = pen;
+  pen.photo = { x, y, width, height };
+  const seen = placed(image, pen.photo, framing);
   ctx.save();
   ctx.beginPath();
-  ctx.rect(x, y, w, h);
+  ctx.rect(x, y, width, height);
   ctx.clip();
   ctx.imageSmoothingQuality = 'high';
-  // Of a tall picture, the upper part is usually what matters.
-  ctx.drawImage(image, x + (w - iw) / 2, y + (h - ih) * (fit === 'cover' ? 0.25 : 0.5), iw, ih);
+  ctx.drawImage(image, x + seen.left, y + seen.top, seen.width, seen.height);
   ctx.restore();
 }
 

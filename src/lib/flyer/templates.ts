@@ -5,6 +5,7 @@ import { TYPE_LOOKS } from '../brand.ts';
 import type { EventType } from '../event-types.ts';
 import { pattern, patternColor, type Background } from './backgrounds.ts';
 import type { Content } from './content.ts';
+import type { Framing } from './framing.ts';
 import {
   beside, box, centered, column, ends, icon, picture, qrCode, rounded, rule, signature, space, text, title, WIDTH,
   type Block, type Drawn, type Pen, type TextStyle,
@@ -44,6 +45,7 @@ interface Sheet {
   breakWords: boolean;
   cells: boolean[][] | null;
   image: ImageBitmap | null;
+  framing: Framing;
   type: EventType;
   background: Background;
   story: boolean;
@@ -62,7 +64,8 @@ export interface Template {
   name: string;
   /** Original size of the title. */
   title: number;
-  photo?: 'cover' | 'contain';
+  /** It has a place for a picture: the framing when nobody chose one. */
+  photo?: Framing;
   backgrounds: Background[];
   palettes: Palette[];
   /** Null when a word of the title is too wide at this size. */
@@ -221,7 +224,10 @@ const night: Template = {
 };
 
 const photo: Template = {
-  name: 'Photo', title: 50, photo: 'cover', backgrounds: ['plain', 'dots', 'grid'],
+  name: 'Photo', title: 50,
+  // Of a tall picture, the upper part is usually what matters.
+  photo: { x: 0.5, y: 0.25, zoom: 1 },
+   backgrounds: ['plain', 'dots', 'grid'],
   palettes: [
     palette('Blue', '#FFFFFF', '#101828', '#475467', '#1F4FD8', '#FFFFFF', '#C9D6F5'),
     palette('Green', '#FFFFFF', '#12261C', '#43564B', '#1B6B45', '#FFFFFF', '#CFE8DA'),
@@ -259,7 +265,7 @@ const photo: Template = {
       surface(pen, s);
       pen.ctx.fillStyle = p.panel;
       pen.ctx.fillRect(0, 0, WIDTH, high);
-      if (s.image) return picture(pen.ctx, s.image, 0, 0, WIDTH, high, 'cover');
+      if (s.image) return picture(pen, s.image, 0, 0, WIDTH, high, s.framing);
       const side = Math.min(170, high * 0.6);
       icon(pen.ctx, TYPE_LOOKS[s.type].icon, (WIDTH - side) / 2, (high - side) / 2 + edge(s) / 3, side, p.ink);
     });
@@ -460,7 +466,7 @@ const faith: Template = {
 };
 
 const opening: Template = {
-  name: 'Opening', title: 84, photo: 'contain', backgrounds: ['plain', 'dots', 'stripes'],
+  name: 'Opening', title: 84, photo: { x: 0.5, y: 0.5, zoom: 1 }, backgrounds: ['plain', 'dots', 'stripes'],
   palettes: [
     palette('Red', '#FFFFFF', '#111111', GRAY, '#D3183F', '#FFFFFF', '#F2F4F7'),
     palette('Blue', '#FFFFFF', '#111111', GRAY, '#1D4ED8', '#FFFFFF', '#F2F4F7'),
@@ -479,13 +485,14 @@ const opening: Template = {
     const tile: Block = {
       width: side,
       height: side,
-      draw({ ctx }, x, y) {
+      draw(pen, x, y) {
+        const { ctx } = pen;
         ctx.save();
         rounded(ctx, x, y, side, side, 12);
         ctx.fillStyle = p.panel;
         ctx.fill();
         ctx.clip();
-        if (s.image) picture(ctx, s.image, x, y, side, side, 'contain');
+        if (s.image) picture(pen, s.image, x, y, side, side, s.framing);
         else icon(ctx, TYPE_LOOKS[s.type].icon, x + side * 0.22, y + side * 0.22, side * 0.56, p.accent);
         ctx.restore();
       },
@@ -642,11 +649,15 @@ export interface Result {
   blocks: { x: number; y: number; width: number; height: number }[];
   titleSize: number;
   fits: boolean;
+  /** The place of the picture, if there is one, in a page WIDTH wide. */
+  photo?: Pen['photo'];
 }
 
 interface Extras {
   cells: boolean[][] | null;
   image: ImageBitmap | null;
+  /** What the person chose to see of the picture. */
+  framing?: Framing | null;
   type: EventType;
 }
 
@@ -661,6 +672,7 @@ export function render(canvas: HTMLCanvasElement, choice: Choice, c: Content, ex
   const sheet = {
     ...extras, c, p: template.palettes[choice.palette], height: (WIDTH * height) / width, story,
     square: choice.format === 'square', image: template.photo ? extras.image : null, background: choice.background,
+    framing: extras.framing ?? template.photo ?? { x: 0.5, y: 0.5, zoom: 1 },
   };
 
   const biggest = template.title * (story ? 1.2 : 1);
@@ -715,7 +727,7 @@ export function render(canvas: HTMLCanvasElement, choice: Choice, c: Content, ex
   best.layout.under(pen);
   for (const { block, x, y } of best.layout.blocks) block.draw(pen, x, y);
   return {
-    drawn: pen.drawn, titleSize: best.size, fits,
+    photo: pen.photo, drawn: pen.drawn, titleSize: best.size, fits,
     blocks: best.layout.blocks.map(({ block, x, y }) => ({ x, y, width: block.width, height: block.height })),
   };
 }

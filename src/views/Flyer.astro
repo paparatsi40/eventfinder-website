@@ -26,8 +26,19 @@ const to = (path: string) => localPath(path, lang);
       {tr('page.flyerIntro')}
     </p>
     <noscript><p class="notice">{tr('page.flyerNeedsJs')}</p></noscript>
+    <section class="panel" id="flyer-draft" hidden>
+      <h2>{tr('page.draft')}</h2>
+      <p>{tr('page.draftText')}</p>
+      <div class="actions">
+        <button class="btn" type="button" id="draft-continue">{tr('page.draftContinue')}</button>
+        <button class="btn outline" type="button" id="draft-new">{tr('page.draftNew')}</button>
+      </div>
+    </section>
     <div id="flyer-app" hidden>
-      <div class="flyer-stage"><canvas id="flyer-canvas" role="img" aria-label={tr('page.flyer')}></canvas></div>
+      <div class="flyer-stage">
+        <canvas id="flyer-canvas" role="img" aria-label={tr('page.flyer')}></canvas>
+        <div id="flyer-frame" role="application" tabindex="0" aria-label={tr('page.frame')} hidden></div>
+      </div>
       <form class="form" id="flyer-details" hidden>
         <label>{tr('page.eventName')} <input name="title" maxlength="100" placeholder={tr('page.eventNameExample')} autocomplete="off" /></label>
         <label>
@@ -87,6 +98,11 @@ const to = (path: string) => localPath(path, lang);
             <label class="option"><input type="radio" name="picture" value="none" checked /><span>{tr('page.none')}</span></label>
           </div>
           <label>{tr('page.chooseFile')} <input type="file" id="flyer-upload" accept="image/*" /></label>
+          <div id="flyer-framing" hidden>
+            <label>{tr('page.zoom')} <input type="range" id="flyer-zoom" name="zoom" min="1" max="4" step="0.05" value="1" autocomplete="off" /></label>
+            <button class="chip" type="button" id="flyer-auto">{tr('page.autoFrame')}</button>
+            <p class="hint">{tr('page.frameHint')}</p>
+          </div>
           <p class="hint" id="picture-message" role="status"></p>
         </fieldset>
         <fieldset>
@@ -120,8 +136,14 @@ const to = (path: string) => localPath(path, lang);
 <style is:global>
   #flyer-page:not(.ready) { min-height: 100vh; }
   #flyer-app { display: grid; gap: 1.5rem; }
-  .flyer-stage { display: grid; place-items: center; padding-block: .5rem; background: var(--paper); z-index: 2; }
+  .flyer-stage { position: relative; display: grid; place-items: center; padding-block: .5rem; background: var(--paper); z-index: 2; }
   #flyer-canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 42svh; border: var(--border); }
+  #flyer-frame { position: absolute; cursor: grab; touch-action: none; }
+  #flyer-frame:active { cursor: grabbing; }
+  #flyer-frame:focus-visible { outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--white); }
+  #flyer-framing { display: grid; justify-items: start; gap: .5rem; }
+  #flyer-framing label { width: 100%; }
+  #flyer-page #flyer-zoom { min-height: 2.75rem; padding: 0; border: 0; background: none; accent-color: var(--ink); }
   #flyer-page .form { margin: 0; align-content: start; }
   #flyer-page fieldset { display: grid; gap: .75rem; padding: .875rem 1rem 1rem; background: var(--white); }
   .options { display: flex; flex-wrap: wrap; gap: .5rem; min-width: 0; }

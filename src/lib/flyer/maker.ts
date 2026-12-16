@@ -1,4 +1,4 @@
-// Behavior of src/views/Flyer.astro. Nothing is sent or saved anywhere.
+// Behavior of src/views/Flyer.astro. Nothing is sent anywhere: the draft stays in this browser (draft.ts).
 import { encode } from 'uqr';
 import { pageLang, t, type Key } from '../../i18n/index.ts';
 import { isEventType } from '../event-types.ts';
@@ -8,9 +8,11 @@ import { findPicture } from '../pictures.ts';
 import { el, node } from '../ui.ts';
 import { BACKGROUND_NAMES, type Background } from './backgrounds.ts';
 import { contentOf, factsOf, flyerUrl, SUGGESTIONS, type Facts, type Language } from './content.ts';
+import { dropDraft, findPhoto, keepPhoto, readDraft, writeDraft, type Draft } from './draft.ts';
 import { download, fileOf } from './export.ts';
-import { loadFonts } from './layout.ts';
-import { FIRST, FORMATS, render, TEMPLATES, type Choice, type Format, type Template, type TemplateId } from './templates.ts';
+import { MAX_ZOOM, moved, zoomed, type Framing } from './framing.ts';
+import { loadFonts, WIDTH } from './layout.ts';
+import { FIRST, FORMATS, render, TEMPLATES, type Choice, type Format, type Result, type Template, type TemplateId } from './templates.ts';
 
 /** The preview of a page to print is smaller than its file; both have the same layout. */
 const PREVIEW = 1080;
@@ -24,6 +26,20 @@ const form = el<HTMLFormElement>('flyer');
 const details = el<HTMLFormElement>('flyer-details');
 const canvas = el<HTMLCanvasElement>('flyer-canvas');
 const say = (text: string) => (el('flyer-status').textContent = text);
+
+/** Puts saved values back. A value that is not there any more is left out. */
+function fillIn(where: HTMLFormElement, values: Record<string, string>) {
+  for (const [name, value] of Object.entries(values)) {
+    const field = where.elements.namedItem(name);
+    if (field instanceof RadioNodeList) {
+      for (const option of field) if (option instanceof HTMLInputElement && option.value === value) option.checked = true;
+    } else if (field instanceof HTMLSelectElement) {
+      if ([...field.options].some((o) => o.value === value)) field.value = value;
+    } else if (field instanceof HTMLInputElement && field.type !== 'file') field.value = value;
+  }
+}
+const textsIn = (where: HTMLFormElement): Record<string, string> =>
+  Object.fromEntries([...new FormData(where)].filter((x): x is [string, string] => typeof x[1] === 'string'));
 
 export const qrOf = (url: string): boolean[][] => encode(url, { ecc: 'M', border: 0 }).data;
 
@@ -47,6 +63,19 @@ function typedFacts(): Facts {
   };
 }
 
+/** Asks whether to go on with the draft. */
+function askToContinue(): Promise<boolean> {
+  el('flyer-draft').hidden = false;
+  return new Promise((resolve) => {
+    const answer = (yes: boolean) => () => {
+      el('flyer-draft').hidden = true;
+      resolve(yes);
+    };
+    el('draft-continue').addEventListener('click', answer(true));
+    el('draft-new').addEventListener('click', answer(false));
+  });
+}
+
 async function start(): Promise<void> {
   const id = new URLSearchParams(location.search).get('id');
   let event: SiteEvent | null = null;
@@ -68,12 +97,22 @@ async function start(): Promise<void> {
   }
   if (event) el('flyer-intro').textContent = t('flyer.forEvent', { title: event.title });
   details.hidden = event !== null;
+  let draft: Draft | null = readDraft(id);
+  if (draft) {
+    say('');
+    if (!(await askToContinue())) {
+      draft = null;
+      await dropDraft(id);
+    }
+  }
 
   /** The code opens the page of the event in the language of the flyer. */
   const codes = event && { en: qrOf(flyerUrl(event.id, 'en')), es: qrOf(flyerUrl(event.id, 'es')) };
   const ownPicture = event?.imageUrl ?? null;
   let eventImage: ImageBitmap | null = null;
   let uploaded: ImageBitmap | null = null;
+  const framing: Record<'event' | 'upload', Framing | null> = { event: null, upload: null, ...draft?.framing };
+  if (draft) fillIn(details, draft.details);
   let latest: Facts = event ? factsOf(event) : typedFacts();
 
   // ---------- the choices
@@ -124,7 +163,7 @@ async function start(): Promise<void> {
         const button = node('button', words, { type: 'button', className: 'chip' });
         button.addEventListener('click', () => {
           badge.value = badge.value === words ? '' : words;
-          draw();
+          changed();
         });
         return button;
       }),
@@ -139,14 +178,42 @@ async function start(): Promise<void> {
   const choiceNow = (): Choice => ({
     template: templateNow(), palette: Number(chosen('palette')), background: chosen('background') as Background, format: formatNow(),
   });
-  const extras = () => ({ cells: codes && codes[languageNow()], image: imageNow(), type: latest.type });
+  /** The framing goes with the picture: another one starts with the automatic one. */
+  const pictureNow = () => (chosen('picture') === 'upload' ? 'upload' : 'event');
+  const extras = () => ({
+    cells: codes && codes[languageNow()], image: imageNow(), framing: framing[pictureNow()], type: latest.type,
+  });
+
+  // ---------- the draft
+  /** Grows with each change. The browser asks before leaving while the last one is not in a file. */
+  let version = 0;
+  let inFile = 0;
+  let saving: ReturnType<typeof setTimeout>;
+  const saveDraft = () => {
+    clearTimeout(saving);
+    writeDraft(id, { details: event ? {} : textsIn(details), choices: textsIn(form), framing, photo: uploaded !== null });
+  };
+  function changed() {
+    version++;
+    draw();
+    clearTimeout(saving);
+    saving = setTimeout(saveDraft, 250);
+  }
+  addEventListener('pagehide', () => {
+    if (version > 0) saveDraft();
+  });
+  addEventListener('beforeunload', (e) => {
+    if (version !== inFile) e.preventDefault();
+  });
 
   // ---------- drawing
   let frame = 0;
   let later: ReturnType<typeof setTimeout>;
+  let photo: Result['photo'];
   function drawNow() {
     const content = contentNow();
-    render(canvas, choiceNow(), content, extras(), Math.min(PREVIEW, FORMATS[formatNow()].width));
+    ({ photo } = render(canvas, choiceNow(), content, extras(), Math.min(PREVIEW, FORMATS[formatNow()].width)));
+    showFrame();
     canvas.setAttribute('aria-label', t('flyer.label', {
       facts: [content.title, content.shortDate, content.time, content.venue, content.address, content.badge].filter(Boolean).join(', '),
     }));
@@ -171,11 +238,12 @@ async function start(): Promise<void> {
     if (name === 'template') showColors();
     if (name === 'language') showSuggestions();
     if (name === 'format') showFormat();
-    draw();
+    if (name === 'zoom') zoomTo(Number((e.target as HTMLInputElement).value));
+    changed();
   });
   details.addEventListener('input', () => {
     latest = typedFacts();
-    draw();
+    changed();
   });
   const upload = el<HTMLInputElement>('flyer-upload');
   const select = (picture: string) => (form.querySelector<HTMLInputElement>(`[name=picture][value=${picture}]`)!.checked = true);
@@ -185,11 +253,79 @@ async function start(): Promise<void> {
     el('picture-message').textContent = '';
     try {
       uploaded = await createImageBitmap(file);
+      framing.upload = null;
       select('upload');
-      draw();
+      changed();
+      void keepPhoto(id, file);
     } catch {
       el('picture-message').textContent = t('flyer.badImage');
     }
+  });
+
+  // ---------- the part of the picture that is seen
+  const frameBox = el('flyer-frame');
+  const zoomInput = el<HTMLInputElement>('flyer-zoom');
+  /** Over the place of the picture on the canvas, to move it with a finger, the mouse or the keys. */
+  function showFrame() {
+    el('flyer-framing').hidden = frameBox.hidden = !photo;
+    if (!photo) return;
+    const unit = canvas.clientWidth / WIDTH;
+    const [left, top] = [canvas.offsetLeft + canvas.clientLeft, canvas.offsetTop + canvas.clientTop];
+    Object.assign(frameBox.style, {
+      left: `${left + photo.x * unit}px`, top: `${top + photo.y * unit}px`, width: `${photo.width * unit}px`, height: `${photo.height * unit}px`,
+    });
+    const own = framing[pictureNow()];
+    zoomInput.value = String(own?.zoom ?? 1);
+    zoomInput.setAttribute('aria-valuetext', `${Math.round((own?.zoom ?? 1) * 100)} %`);
+    el<HTMLButtonElement>('flyer-auto').disabled = !own;
+  }
+  new ResizeObserver(showFrame).observe(canvas);
+  const framingNow = (): Framing => framing[pictureNow()] ?? templateOf(templateNow()).photo!;
+  const zoomTo = (zoom: number) => {
+    const image = imageNow();
+    if (image && photo) framing[pictureNow()] = zoomed(image, photo, framingNow(), zoom);
+  };
+  const moveBy = (right: number, down: number) => {
+    const image = imageNow();
+    if (image && photo) framing[pictureNow()] = moved(image, photo, framingNow(), right, down);
+  };
+  el('flyer-auto').addEventListener('click', () => {
+    framing[pictureNow()] = null;
+    changed();
+  });
+  const fingers = new Map<number, { x: number; y: number }>();
+  /** Between two fingers, or the only one; "apart" is the distance between them. */
+  const hand = () => {
+    const [a, b = a] = [...fingers.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, apart: Math.hypot(a.x - b.x, a.y - b.y) };
+  };
+  frameBox.addEventListener('pointerdown', (e) => {
+    if (fingers.size > 1 || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    frameBox.setPointerCapture(e.pointerId);
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  });
+  frameBox.addEventListener('pointermove', (e) => {
+    if (!fingers.has(e.pointerId)) return;
+    const before = hand();
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const now = hand();
+    if (before.apart > 0 && now.apart > 0) zoomTo(framingNow().zoom * (now.apart / before.apart));
+    const unit = canvas.clientWidth / WIDTH;
+    moveBy((now.x - before.x) / unit, (now.y - before.y) / unit);
+    changed();
+  });
+  for (const end of ['pointerup', 'pointercancel'] as const) frameBox.addEventListener(end, (e) => fingers.delete(e.pointerId));
+  frameBox.addEventListener('keydown', (e) => {
+    const step = e.shiftKey ? 40 : 10;
+    const keys: Record<string, () => void> = {
+      // The picture goes where the arrow points, as with the hand.
+      ArrowLeft: () => moveBy(-step, 0), ArrowRight: () => moveBy(step, 0), ArrowUp: () => moveBy(0, -step), ArrowDown: () => moveBy(0, step),
+      '+': () => zoomTo(framingNow().zoom + 0.1), '=': () => zoomTo(framingNow().zoom + 0.1), '-': () => zoomTo(framingNow().zoom - 0.1),
+    };
+    if (!keys[e.key] || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    keys[e.key]();
+    changed();
   });
 
   // ---------- the file
@@ -214,11 +350,15 @@ async function start(): Promise<void> {
     full.width = full.height = 0; // Phones are short of memory for canvases.
     return file;
   }
+  let delivered = true;
   async function run(action: (file: File) => Promise<void> | void) {
+    const at = version;
     buttons.forEach((b) => (b.disabled = true));
     say(t('flyer.preparing'));
+    delivered = true;
     try {
       await action(await makeFile());
+      if (delivered) inFile = at;
     } catch (error) {
       console.error(error);
       say(error instanceof Error && error.name === 'Error' ? error.message : t('flyer.notSaved'));
@@ -238,7 +378,10 @@ async function start(): Promise<void> {
         await navigator.share({ files: [file], title: contentNow().title });
         say('');
       } catch (error) {
-        if ((error as Error).name === 'AbortError') return void say(''); // The person changed their mind.
+        if ((error as Error).name === 'AbortError') {
+          delivered = false; // The person changed their mind.
+          return void say('');
+        }
         save(file);
       }
     }),
@@ -246,10 +389,19 @@ async function start(): Promise<void> {
 
   // ---------- ready
   form.querySelector<HTMLInputElement>(`[name=language][value=${pageLang()}]`)!.checked = true;
+  zoomInput.max = String(MAX_ZOOM);
+  const { picture: wanted = ownPicture ? 'event' : 'none', ...choices } = draft?.choices ?? {};
+  if (draft) fillIn(form, choices);
   showColors();
+  if (draft) fillIn(form, choices); // The colors and backgrounds of that template.
   showSuggestions();
   showFormat();
   el('event-picture').hidden = !ownPicture;
+  if (draft?.photo) {
+    uploaded = await findPhoto(id);
+    if (uploaded && wanted === 'upload') select('upload');
+    if (!uploaded) el('picture-message').textContent = t('flyer.photoAgain');
+  }
   say('');
   el('flyer-app').hidden = false;
   el('flyer-page').classList.add('ready');
@@ -258,7 +410,8 @@ async function start(): Promise<void> {
   if (ownPicture) {
     eventImage = await findPicture(ownPicture);
     if (eventImage) {
-      if (!uploaded) select('event');
+      // Not over something that the person chose meanwhile.
+      if (version === 0 && (wanted === 'event' || (wanted === 'upload' && !uploaded))) select('event');
     } else {
       el('event-picture').hidden = true;
       el('picture-message').textContent = t('flyer.noPicture');

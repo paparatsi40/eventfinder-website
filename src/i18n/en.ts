@@ -161,6 +161,7 @@ export const en = {
     notSaved: 'The flyer could not be saved. Try again.',
     noMemory: 'The flyer could not be saved. Close other tabs and try again.',
     saved: 'Saved as {name}.',
+    photoAgain: 'This browser could not keep your photo. Choose the file again.',
   },
   /** Names of templates, colors, backgrounds and sizes; the key is the name in the code. */
   names: {
@@ -242,5 +243,8 @@ export const en = {
     background: 'Background', picture: 'Picture', fromEvent: 'From the event', another: 'Another one', none: 'None', chooseFile: 'Choose a file',
     highlight: 'Highlight', phrase: 'Short phrase', flyerLanguage: 'Language of the flyer', notTranslated: 'Your own words are not translated.',
     download: 'Download PNG', share: 'Share',
+    draft: 'Continue your flyer?', draftText: 'You left one half done in this browser.', draftContinue: 'Continue', draftNew: 'Start over',
+    zoom: 'Zoom of the picture', autoFrame: 'Automatic framing', frameHint: 'Drag the picture on the flyer to choose what is seen.',
+    frame: 'Picture on the flyer. The arrow keys move it, and plus and minus change its size.',
   },
 };

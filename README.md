@@ -39,7 +39,8 @@ Spain, the United Kingdom, Ireland and Cuba is ready; their regions are in `src/
   It comes from [GeoNames](https://www.geonames.org/) (CC BY 4.0); `scripts/make-cities.mjs` makes it again.
 
 The flyer maker is in `src/lib/flyer`: `layout.ts` draws text and boxes on a canvas, `templates.ts` has the
-ten templates, and `export.ts` makes the files. It runs in the browser and saves nothing. `src/pages/pictures`
+ten templates, and `export.ts` makes the files. It runs in the browser and sends nothing; `draft.ts`
+keeps the flyer half done in that browser for 30 days, and `framing.ts` says which part of a picture is seen. `src/pages/pictures`
 copies the pictures of upcoming events, because Firebase Storage does not let a canvas read them.
 
 `.github/workflows/deploy.yml` checks every push, and deploys `main`: on every push, by hand, and about every hour. GitHub skips most scheduled runs, so each deploy also starts `next-rebuild.yml`, which waits on the 60-minute timer of the environment `rebuild-timer` and starts the next one.
