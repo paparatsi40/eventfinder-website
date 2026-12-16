@@ -8,26 +8,34 @@ interface Props {
   events: SiteEvent[];
   /** Limits search and map to one city. */
   city?: string;
+  title?: string;
 }
-const { events, city } = Astro.props;
+const { events, city, title } = Astro.props;
 const present = new Set(events.map((e) => e.eventType));
 const types = (Object.keys(EVENT_TYPES) as EventType[]).filter((t) => present.has(t));
 ---
 
-<noscript><style>#search, .tools { display: none; }</style></noscript>
+<noscript><style is:inline>#search, .tools { display: none; }</style></noscript>
+{/* Before the list is drawn: a link with a search never shows it, so nothing moves when the results come. */}
+<script is:inline>
+  if (/[?&](q|type)=[^&]/.test(location.search)) document.documentElement.classList.add('searching');
+</script>
 <div id="browse" data-city={city}>
-  <div class="tools">
-    <div class="toggle" id="views" role="group" aria-label="View" hidden={!events.some((e) => e.coords)}>
-      <button type="button" value="list" aria-pressed="true">List</button>
-      <button type="button" value="map" aria-pressed="false">Map</button>
+  <div class="browse-head">
+    {title && <h2>{title}</h2>}
+    <div class="tools">
+      <div class="toggle" id="views" role="group" aria-label="View" hidden={!events.some((e) => e.coords)}>
+        <button type="button" value="list" aria-pressed="true">List</button>
+        <button type="button" value="map" aria-pressed="false">Map</button>
+      </div>
+      <label hidden={types.length === 0}>
+        Type
+        <select id="type" autocomplete="off">
+          <option value="">All types</option>
+          {types.map((t) => <option value={t}>{EVENT_TYPES[t].name}</option>)}
+        </select>
+      </label>
     </div>
-    <label hidden={types.length === 0}>
-      Type
-      <select id="type" autocomplete="off">
-        <option value="">All types</option>
-        {types.map((t) => <option value={t}>{EVENT_TYPES[t].name}</option>)}
-      </select>
-    </label>
   </div>
   <p id="browse-status" role="status"></p>
   <section class="panel" id="no-results" hidden>

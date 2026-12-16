@@ -10,6 +10,8 @@ const read = (f) => readFileSync(join(dist, f), 'utf8');
 const pilot = ['el-centro', 'imperial', 'calexico', 'brawley', 'holtville', 'seeley'];
 const required = [
   'index.html', '404.html', 'CNAME', 'robots.txt', 'sitemap.xml', 'og.png',
+  'favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'site.webmanifest',
+  'fonts/anton.woff2', 'fonts/inter.woff2', 'fonts/anton-LICENSE.txt', 'fonts/inter-LICENSE.txt',
   // GitHub Pages serves name.html at both /name and /name.html.
   'privacy.html', 'terms.html', 'delete-account.html',
   'e/index.html', 'post-your-event/index.html', 'my-events/index.html', 'admin/index.html', 'events-template.csv', 'events.json',
@@ -54,6 +56,9 @@ for (const f of readdirSync(join(dist, '_astro')))
   if (f.endsWith('.js') && read(`_astro/${f}`).includes('demo-eventfinder')) problems.push(`${f}: built for the emulators`);
 
 if (redirects.length !== pilot.length) problems.push(`expected ${pilot.length} redirects, found ${redirects.length}`);
+for (const f of files) {
+  if (/fonts\.(googleapis|gstatic)\.com/.test(read(f))) problems.push(`${toPath(f)}: asks Google for fonts`);
+}
 // The map library must not be part of any page's first load.
 for (const f of files) {
   const loaded = [...read(f).matchAll(/(?:href|src)="\/(_astro\/[^"]+)"/g)].map((m) => read(m[1]));

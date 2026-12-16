@@ -1,0 +1,20 @@
+---
+import type { City } from '../lib/cities.ts';
+
+interface Props {
+  cities: City[];
+}
+---
+
+<ul class="cities">
+  {
+    Astro.props.cities.map((c) => (
+      <li data-city={c.slug}>
+        <a href={`/${c.slug}/`}>
+          {c.name}, {c.state}
+          <span>{c.events.length === 1 ? '1 event' : `${c.events.length} events`}</span>
+        </a>
+      </li>
+    ))
+  }
+</ul>

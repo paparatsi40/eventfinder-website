@@ -5,6 +5,7 @@ import 'leaflet.markercluster'; // Extends the global L that Leaflet sets.
 // As URLs: a plain import would add these styles to the first load of the pages.
 import leafletCss from 'leaflet/dist/leaflet.css?url';
 import clusterCss from 'leaflet.markercluster/dist/MarkerCluster.css?url';
+import { COLORS } from './brand.ts';
 import type { FeedEvent } from './feed.ts';
 import type { Coords, Location } from './geocode.ts';
 import { node } from './ui.ts';
@@ -46,7 +47,7 @@ export async function showPlace(element: HTMLElement, at: Coords, approximate: b
   // Without dragging on touch screens, where the map would trap the scroll.
   const map = base(element, { scrollWheelZoom: false, dragging: !L.Browser.mobile });
   map.setView([at.lat, at.lng], approximate ? 11 : 15);
-  if (approximate) L.circle([at.lat, at.lng], { radius: 3000, color: '#4c3a9e' }).addTo(map);
+  if (approximate) L.circle([at.lat, at.lng], { radius: 3000, color: COLORS.ink }).addTo(map);
   else L.marker([at.lat, at.lng], { icon: pin(false), interactive: false, keyboard: false }).addTo(map);
 }
 

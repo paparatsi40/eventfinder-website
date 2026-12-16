@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import { BRAND_CSS, COLORS, FONTS, MARK } from '../lib/brand.ts';
 import { jsonForScript } from '../lib/events.ts';
 import { PLAY_URL, SITE_NAME, SITE_URL, SUPPORT_EMAIL } from '../lib/site.ts';
 
@@ -34,18 +35,23 @@ const ogImage = image ?? `${SITE_URL}/og.png`;
     {canonical && <meta property="og:url" content={canonical} />}
     <meta property="og:image" content={ogImage} />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#5a6fd8" />
+    <meta name="theme-color" content={COLORS.white} />
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    {Object.values(FONTS).map(({ file }) => <link rel="preload" href={file} as="font" type="font/woff2" crossorigin />)}
+    <style is:inline set:html={BRAND_CSS} />
     {jsonLd && <script is:inline type="application/ld+json" set:html={jsonForScript(jsonLd)} />}
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <header class="site-header">
       <div class="wrap">
-        <a class="brand" href="/"><span aria-hidden="true">🎉</span> {SITE_NAME}</a>
+        <a class="brand" href="/"><svg viewBox="0 0 192 192" aria-hidden="true" set:html={MARK} />{SITE_NAME}</a>
         <div class="actions">
-          <a class="btn ghost" href="/post-your-event/">Post your event</a>
-          <a class="btn light" href={PLAY_URL}>Get the app</a>
+          <a class="btn" href="/post-your-event/">Post your event</a>
+          <a class="btn outline" href={PLAY_URL}>Get the app</a>
         </div>
       </div>
     </header>

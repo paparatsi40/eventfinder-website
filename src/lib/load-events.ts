@@ -1,5 +1,6 @@
 // Build-time loader. Reads the public events collection over REST, without keys.
 import { readFile } from 'node:fs/promises';
+import sharp from 'sharp';
 import { byStart, FIRESTORE_EVENTS, isVisible, parseEvent, type FirestoreDocument, type SiteEvent } from './events.ts';
 
 interface Page {
@@ -47,6 +48,19 @@ async function load(): Promise<SiteEvent[]> {
 
 let cache: Promise<SiteEvent[]> | undefined;
 export const loadEvents = (): Promise<SiteEvent[]> => (cache ??= load());
+
+/** The shape of a picture, so that its place is reserved. Null when it cannot be read. */
+export async function loadPicture(url: string): Promise<{ ratio: number } | null> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+    if (!res.ok) throw new Error(`answered ${res.status}`);
+    const { autoOrient } = await sharp(await res.arrayBuffer()).metadata();
+    return { ratio: autoOrient.width / autoOrient.height };
+  } catch (error) {
+    console.warn(`[events] picture not read: ${url}`, error);
+    return null;
+  }
+}
 
 /** One clock for the whole build, so every page agrees on what is past. */
 export const BUILD_TIME = process.env.BUILD_TIME ? Date.parse(process.env.BUILD_TIME) : Date.now();

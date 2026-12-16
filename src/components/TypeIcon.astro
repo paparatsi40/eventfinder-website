@@ -1,0 +1,10 @@
+---
+import { TYPE_LOOKS } from '../lib/brand.ts';
+import type { EventType } from '../lib/event-types.ts';
+
+interface Props {
+  type: EventType;
+}
+---
+
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={TYPE_LOOKS[Astro.props.type].icon} /></svg>

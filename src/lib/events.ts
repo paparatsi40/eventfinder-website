@@ -205,6 +205,20 @@ export function formatDate(e: SiteEvent): string {
   }).format(ms);
 }
 
+/** "Sat, Jan 16 · 7 AM": enough for a card. The year is there only when it is not obvious. */
+export function formatShort(e: SiteEvent, now: number): string {
+  const ms = startsAt(e);
+  if (ms === null) return formatDate(e);
+  const timeZone = e.startAt !== null ? e.timezone : 'UTC';
+  const date = new Intl.DateTimeFormat('en-US', {
+    weekday: 'short', month: 'short', day: 'numeric', timeZone, ...(Math.abs(ms - now) > 300 * 24 * HOUR && { year: 'numeric' }),
+  }).format(ms);
+  const time = e.startAt === null
+    ? formatTime(e)
+    : new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone }).format(ms).replace(':00', '');
+  return [date, time].filter(Boolean).join(' · ');
+}
+
 export function formatTime(e: SiteEvent): string {
   if (e.startAt === null) return /^\d{1,2}:\d{2}$/.test(e.legacyTime) ? e.legacyTime : '';
   const opts: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit', timeZone: e.timezone };
@@ -229,6 +243,10 @@ export function formatPlace(e: SiteEvent): string {
   const region = [[e.city, e.state].filter(Boolean).join(', '), postalCode].filter(Boolean).join(' ');
   return [e.venueName, street, region].filter(Boolean).join(' · ') || e.legacyLocation;
 }
+
+/** The venue and the city, without the address. */
+export const formatWhere = (e: SiteEvent): string =>
+  [e.venueName, [e.city, e.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || formatPlace(e);
 
 /** What to ask a map app for: the address, which people recognize, or the coordinates. */
 export function mapTarget(e: SiteEvent): string | null {

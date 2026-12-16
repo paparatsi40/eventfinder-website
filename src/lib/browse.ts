@@ -1,7 +1,7 @@
 // Search box, filters and list/map switch of src/components/Browse.astro. The
 // list in the HTML is complete as it is; once the page has loaded, the events
 // that changed since the last build are brought in.
-import { EVENT_TYPES, isEventType } from './event-types.ts';
+import { EVENT_TYPES, isEventType, type EventType } from './event-types.ts';
 import type { SiteEvent } from './events.ts';
 import { matches, type FeedEvent } from './feed.ts';
 import { card, updateCities, updateList } from './live-list.ts';
@@ -47,11 +47,16 @@ export function setUpBrowse(): void {
     );
   };
 
+  const addType = (id: EventType) => {
+    if (![...types.options].some((o) => o.value === id)) types.add(new Option(EVENT_TYPES[id].name, id));
+    types.closest('label')!.hidden = false;
+  };
+
   /** The tools that make sense with the live events. */
   function showTools() {
     const here = live!.filter((e) => !city || e.citySlug === city);
     for (const id of new Set(here.map((e) => e.eventType))) {
-      if (![...types.options].some((o) => o.value === id)) types.add(new Option(EVENT_TYPES[id].name, id));
+      addType(id);
     }
     el('views').hidden &&= !here.some((e) => e.coords);
     types.closest('label')!.hidden = types.options.length < 2;
@@ -126,6 +131,7 @@ export function setUpBrowse(): void {
     if (turn !== latest) return; // A newer search took over.
     const failed = status.startsWith('We could');
     const empty = !plain && !failed && found.length === 0;
+    document.documentElement.classList.toggle('searching', !plain && !failed);
     shown = plain || failed ? null : found;
     if (filter && found.length > 0) status = `Events found for ${filter}: ${found.length}. ${status}`;
     el('browse-status').textContent = status;
@@ -159,9 +165,7 @@ export function setUpBrowse(): void {
   });
   const type = params.get('type') ?? '';
   // A type that only a new event has is not among the options yet.
-  if (isEventType(type) && ![...types.options].some((o) => o.value === type)) {
-    types.add(new Option(EVENT_TYPES[type].name, type));
-  }
+  if (isEventType(type)) addType(type);
   types.value = isEventType(type) ? type : '';
 
   if (form && input) {
@@ -178,10 +182,24 @@ export function setUpBrowse(): void {
       event.preventDefault();
       clearTimeout(timer);
       search();
+      root.scrollIntoView();
     });
     input.value = params.get('q') ?? '';
   }
+  for (const link of document.querySelectorAll<HTMLElement>('a[data-type]')) {
+    link.addEventListener('click', (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey) return; // In another tab.
+      event.preventDefault();
+      const type = link.dataset.type as EventType;
+      addType(type);
+      types.value = type;
+      remember('type', type);
+      root.scrollIntoView();
+      void update();
+    });
+  }
   if (queryNow() || typeNow()) void update();
+  else document.documentElement.classList.remove('searching');
 
   // After everything the page needs, and when the browser has nothing better to do.
   const whenIdle = () => {

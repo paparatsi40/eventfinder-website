@@ -1,8 +1,7 @@
 name: Build and deploy
 
 on:
-  push:
-    branches: [main]
+  push: # Other branches are built and checked, but only main is deployed.
   workflow_dispatch:
   schedule:
     # Every hour, so new events appear and finished ones drop out.
@@ -12,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -37,6 +36,7 @@ jobs:
   # GitHub disables scheduled workflows after 60 days without commits in a public
   # repository. Enabling the workflow again restarts that count.
   keep-alive:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -47,6 +47,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10

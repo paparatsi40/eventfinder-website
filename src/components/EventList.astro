@@ -1,6 +1,8 @@
 ---
 import { EVENT_TYPES } from '../lib/event-types.ts';
-import { eventPath, formatDate, formatPlace, formatTime, type SiteEvent } from '../lib/events.ts';
+import type { SiteEvent } from '../lib/events.ts';
+import { toFeed } from '../lib/feed.ts';
+import { BUILD_TIME } from '../lib/load-events.ts';
 
 interface Props {
   events: SiteEvent[];
@@ -9,26 +11,34 @@ interface Props {
   limit?: number;
 }
 const { events, group, limit } = Astro.props;
+// The same card as card() in src/lib/live-list.ts.
 ---
 
 <ul class="events" data-group={group} data-limit={limit}>
   {
-    events.slice(0, limit).map((e) => (
-      <li data-id={e.id}>
-        <article class="event-card">
-          {e.imageUrl ? (
-            <img src={e.imageUrl} alt="" width="640" height="360" loading="lazy" referrerpolicy="no-referrer" />
-          ) : (
-            <div class="noimg" />
-          )}
-          <div class="body">
-            <h3><a href={eventPath(e)}>{e.title}</a></h3>
-            <p class="when">{[formatDate(e), formatTime(e)].filter(Boolean).join(' · ')}</p>
-            <p>{formatPlace(e)}</p>
-            <p>{EVENT_TYPES[e.eventType].name}</p>
-          </div>
-        </article>
-      </li>
-    ))
+    events.slice(0, limit).map((event) => {
+      const e = toFeed(event, BUILD_TIME);
+      const type = EVENT_TYPES[e.type].name;
+      return (
+        <li data-id={e.id}>
+          <article class="event-card">
+            {e.image ? (
+              <img src={e.image} alt="" width="640" height="360" loading="lazy" referrerpolicy="no-referrer" />
+            ) : (
+              <div class={`noimg type-${e.type}`} aria-hidden="true">{type}</div>
+            )}
+            <div class="body">
+              <p class="when">{e.short}</p>
+              <h3><a href={e.path}>{e.title}</a></h3>
+              <p>{e.where}</p>
+              <p class="tags">
+                {e.price && <span class="tag solid">{e.price}</span>}
+                <span class="tag">{type}</span>
+              </p>
+            </div>
+          </article>
+        </li>
+      );
+    })
   }
 </ul>

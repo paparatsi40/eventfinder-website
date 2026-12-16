@@ -1,6 +1,7 @@
 ---
 // A page for each city with upcoming events, and the old URLs of the pilot cities.
 import Browse from '../../components/Browse.astro';
+import CityList from '../../components/CityList.astro';
 import EventList from '../../components/EventList.astro';
 import Base from '../../layouts/Base.astro';
 import { upcomingCities, type City } from '../../lib/cities.ts';
@@ -80,9 +81,7 @@ const later = city?.events.filter((e) => !weekend.includes(e)) ?? [];
         {props.others.length > 0 && (
           <section>
             <h2>Other cities</h2>
-            <ul class="cities">
-              {props.others.map((c) => <li><a href={`/${c.slug}/`}>{c.name}, {c.state}</a></li>)}
-            </ul>
+            <CityList cities={props.others} />
           </section>
         )}
       </div>

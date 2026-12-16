@@ -7,15 +7,19 @@ import { el, node } from './ui.ts';
 
 /** The same card as src/components/EventList.astro. */
 export function card(e: FeedEvent): HTMLLIElement {
+  const type = EVENT_TYPES[e.type].name;
   const body = node('div', '', { className: 'body' });
   const title = node('h3');
   title.append(node('a', e.title, { href: e.path }));
-  body.append(title, node('p', e.when, { className: 'when' }), node('p', e.place), node('p', EVENT_TYPES[e.type].name));
+  const tags = node('p', '', { className: 'tags' });
+  if (e.price) tags.append(node('span', e.price, { className: 'tag solid' }), ' ');
+  tags.append(node('span', type, { className: 'tag' }));
+  body.append(node('p', e.short, { className: 'when' }), title, node('p', e.where), tags);
   const article = node('article', '', { className: 'event-card' });
   article.append(
     e.image
       ? node('img', '', { referrerPolicy: 'no-referrer', loading: 'lazy', alt: '', width: 640, height: 360, src: e.image })
-      : node('div', '', { className: 'noimg' }),
+      : node('div', type, { className: `noimg type-${e.type}`, ariaHidden: 'true' }),
     body,
   );
   const item = node('li');
@@ -28,7 +32,7 @@ export function card(e: FeedEvent): HTMLLIElement {
 const look = (item: HTMLElement): string =>
   [item.querySelector('img')?.src, ...[...item.querySelectorAll('h3, p')].map((x) => x.textContent)]
     .join('|')
-    .replace(/\s+/g, ' ');
+    .replace(/\s+/g, '');
 
 const itemsOf = (list: HTMLElement) => [...list.children] as HTMLElement[];
 
@@ -46,7 +50,7 @@ const onScreen = (r: DOMRect) => r.height > 0 && r.bottom > 0 && r.top < innerHe
 /** Notes where everything is; the result tells whether anything moved on, into or out of the screen. */
 function watchScreen(): () => boolean {
   const watched = document.querySelectorAll<HTMLElement>(
-    '.tools > *, #cities h2, #cities li, #results li, #no-results, #map, #static-list h2, #static-list li, #browse ~ *, .site-footer',
+    '.tools > *, #browse h2, #browse li, #no-results, #map, #browse ~ *, #cities li, .band, .site-footer',
   );
   const before = [...watched].flatMap((item) => {
     const r = item.getBoundingClientRect();
