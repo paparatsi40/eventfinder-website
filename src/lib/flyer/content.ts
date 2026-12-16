@@ -93,6 +93,8 @@ export function factsOf(e: SiteEvent): Facts {
   };
 }
 
+/** Fixed spaces: "7 AM" stays on one line. */
+const whole = (text: string) => text.replaceAll(' ', '\u00a0');
 const capital = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
 const plain = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').trim().toLowerCase();
 
@@ -107,10 +109,11 @@ export function contentOf(facts: Facts, language: Language, phrase: string, now:
   const { start, end } = facts;
   const part = (ms: number, options: Intl.DateTimeFormatOptions) => format(ms, options).replaceAll('.', '');
   const year = start !== null && Math.abs(start - now) > 300 * DAY ? `, ${format(start, { year: 'numeric' })}` : '';
-  const short = (ms: number) =>
+  const short = (ms: number) => whole(
     language === 'es'
       ? capital(`${part(ms, { weekday: 'short' })} ${part(ms, { day: 'numeric' })} ${part(ms, { month: 'short' })}`)
-      : format(ms, { weekday: 'short', month: 'short', day: 'numeric' });
+      : format(ms, { weekday: 'short', month: 'short', day: 'numeric' }),
+  );
   const long = (ms: number) =>
     language === 'es'
       ? capital(`${part(ms, { weekday: 'long' })} ${part(ms, { day: 'numeric' })} de ${part(ms, { month: 'long' })}`)
@@ -138,12 +141,12 @@ export function contentOf(facts: Facts, language: Language, phrase: string, now:
     weekday: start === null ? '' : part(start, { weekday: 'short' }),
     month: start === null ? '' : part(start, { month: 'short' }),
     day: start === null ? '' : part(start, { day: 'numeric' }),
-    startTime,
-    time: finish ? `${oneHalf ? startTime.slice(0, -3) : startTime} – ${finish}` : startTime,
+    startTime: whole(startTime),
+    time: whole(finish ? `${oneHalf ? startTime.slice(0, -3) : startTime} – ${finish}` : startTime),
     venue: facts.venue,
-    address: [facts.street, facts.city].filter(Boolean).join(', '),
+    address: [facts.street, facts.city.length <= 20 ? whole(facts.city) : facts.city].filter(Boolean).join(', '),
     details: facts.details,
-    badge: free && facts.price === 0 ? phrase.trim() : [price, phrase.trim()].filter(Boolean).join(' · '),
+    badge: free && facts.price === 0 ? phrase.trim() : [price, phrase.trim()].filter(Boolean).join('\u00a0· '),
     scan: words.scan, made: words.made, when: words.when, where: words.where,
   };
 }

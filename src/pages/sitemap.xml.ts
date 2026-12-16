@@ -12,6 +12,7 @@ export const GET: APIRoute = async () => {
     ...upcomingCities(events, BUILD_TIME).filter((c) => c.indexable).map((c) => `/${c.slug}/`),
     ...events.filter((e) => isIndexable(e, BUILD_TIME)).map(eventPath),
     '/post-your-event/',
+    '/flyer-maker/',
     '/privacy',
     '/terms',
     '/delete-account',

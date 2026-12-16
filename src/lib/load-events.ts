@@ -49,17 +49,37 @@ async function load(): Promise<SiteEvent[]> {
 let cache: Promise<SiteEvent[]> | undefined;
 export const loadEvents = (): Promise<SiteEvent[]> => (cache ??= load());
 
-/** The shape of a picture, so that its place is reserved. Null when it cannot be read. */
-export async function loadPicture(url: string): Promise<{ ratio: number } | null> {
+export interface Picture {
+  /** Width by height, so that the pages keep its place. */
+  ratio: number;
+  /** A copy, not too large. */
+  jpeg: Buffer;
+}
+
+async function readPicture(url: string): Promise<Picture | null> {
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
-    if (!res.ok) throw new Error(`answered ${res.status}`);
-    const { autoOrient } = await sharp(await res.arrayBuffer()).metadata();
-    return { ratio: autoOrient.width / autoOrient.height };
+    if (!res.ok) throw new Error(`The picture answered ${res.status}`);
+    const { data, info } = await sharp(await res.arrayBuffer())
+      .autoOrient()
+      .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' })
+      .jpeg({ quality: 82 })
+      .toBuffer({ resolveWithObject: true });
+    return { ratio: info.width / info.height, jpeg: data };
   } catch (error) {
     console.warn(`[events] picture not read: ${url}`, error);
     return null;
   }
+}
+
+const pictures = new Map<string, Promise<Picture | null>>();
+
+/** Null when it cannot be read: the build goes on without it. */
+export function loadPicture(url: string): Promise<Picture | null> {
+  const found = pictures.get(url) ?? readPicture(url);
+  pictures.set(url, found);
+  return found;
 }
 
 /** One clock for the whole build, so every page agrees on what is past. */

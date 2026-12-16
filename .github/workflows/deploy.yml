@@ -4,8 +4,9 @@ on:
   push: # Other branches are built and checked, but only main is deployed.
   workflow_dispatch:
   schedule:
-    # Every hour, so new events appear and finished ones drop out.
-    - cron: '17 * * * *'
+    # Every hour, so new events appear and finished ones drop out. GitHub skips
+    # some of these runs when it is busy: the second one makes up for that.
+    - cron: '11,41 * * * *'
 
 permissions:
   contents: read

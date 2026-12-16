@@ -14,7 +14,7 @@ const required = [
   'fonts/anton.woff2', 'fonts/inter.woff2', 'fonts/anton-LICENSE.txt', 'fonts/inter-LICENSE.txt',
   // GitHub Pages serves name.html at both /name and /name.html.
   'privacy.html', 'terms.html', 'delete-account.html',
-  'e/index.html', 'post-your-event/index.html', 'my-events/index.html', 'admin/index.html', 'events-template.csv', 'events.json',
+  'e/index.html', 'post-your-event/index.html', 'my-events/index.html', 'admin/index.html', 'flyer-maker/index.html', 'events-template.csv', 'events.json',
   ...pilot.map((c) => `${c}/index.html`),
 ];
 for (const f of required) if (!existsSync(join(dist, f))) problems.push(`missing ${f}`);
@@ -59,6 +59,9 @@ if (redirects.length !== pilot.length) problems.push(`expected ${pilot.length} r
 for (const f of files) {
   if (/fonts\.(googleapis|gstatic)\.com/.test(read(f))) problems.push(`${toPath(f)}: asks Google for fonts`);
 }
+if (!indexable.includes('/flyer-maker/')) problems.push('/flyer-maker/: must be indexable');
+const fontNames = readdirSync(join(dist, 'fonts')).filter((f) => f.endsWith('.woff2')).map((f) => f.replace('.woff2', ''));
+for (const f of fontNames) if (!existsSync(join(dist, `fonts/${f}-LICENSE.txt`))) problems.push(`font ${f} without its license`);
 // The map library must not be part of any page's first load.
 for (const f of files) {
   const loaded = [...read(f).matchAll(/(?:href|src)="\/(_astro\/[^"]+)"/g)].map((m) => read(m[1]));

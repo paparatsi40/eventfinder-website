@@ -11,6 +11,7 @@ import { parseEventData, type SiteEvent } from './events.ts';
 import { firebaseConfig } from './firebase-config.ts';
 import type { Coords, Location } from './geocode.ts';
 import { forgetLive } from './live.ts';
+import { keepPicture } from './pictures.ts';
 
 // Set only for local tests; Vite drops the branch from the real build.
 const EMULATORS = import.meta.env.PUBLIC_USE_EMULATORS === '1';
@@ -106,5 +107,7 @@ export async function uploadImage(image: Blob): Promise<string> {
   if (EMULATORS) connectStorageEmulator(storage, '127.0.0.1', 9199);
   const target = ref(storage, `event_images/${crypto.randomUUID()}.jpg`);
   await uploadBytes(target, image, { contentType: 'image/jpeg' });
-  return getDownloadURL(target);
+  const url = await getDownloadURL(target);
+  await keepPicture(url, image);
+  return url;
 }

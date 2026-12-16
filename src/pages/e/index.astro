@@ -8,7 +8,10 @@ import { PLAY_URL } from '../../lib/site.ts';
     <p class="crumbs"><a href="/">All events</a></p>
     <p id="status" role="status">Loading event…</p>
     <noscript><p>This page needs JavaScript to load the event.</p></noscript>
-    <p class="notice" id="saved" hidden></p>
+    <div class="notice" id="saved" hidden>
+      <p id="saved-text"></p>
+      <a class="btn" id="flyer-link" href="/flyer-maker/">Create a flyer</a>
+    </div>
     <article id="event" hidden>
       <p class="notice" id="notice" hidden></p>
       <h1 id="title"></h1>
@@ -28,15 +31,11 @@ import { PLAY_URL } from '../../lib/site.ts';
 <script>
   import { EVENT_TYPES } from '../../lib/event-types.ts';
   import {
-    FIRESTORE_EVENTS, formatDate, formatPlace, formatPrice, formatTime, isPast, isValidId, isVisible,
-    mapTarget, parseEvent, type SiteEvent,
+    formatDate, formatPlace, formatPrice, formatTime, isPast, isValidId, isVisible,
+    mapTarget, type SiteEvent,
   } from '../../lib/events.ts';
+  import { loadEvent } from '../../lib/live.ts';
   import { directionsUrl, showMapWhenSeen } from '../../lib/place-view.ts';
-
-  // Set only for local tests; Vite drops it from the real build.
-  const SOURCE = import.meta.env.PUBLIC_USE_EMULATORS === '1'
-    ? 'http://127.0.0.1:8080/v1/projects/demo-eventfinder/databases/(default)/documents/events'
-    : FIRESTORE_EVENTS;
 
   const SAVED: Record<string, string> = {
     new: 'Your event is published. Its permanent page will appear on EventFinder in less than an hour.',
@@ -99,14 +98,13 @@ import { PLAY_URL } from '../../lib/site.ts';
     const id = new URLSearchParams(location.search).get('id') ?? '';
     if (!isValidId(id)) return void (el('status').textContent = notFound);
     try {
-      const res = await fetch(`${SOURCE}/${id}`);
-      if (!res.ok && res.status !== 404) throw new Error(String(res.status));
-      const event = res.ok ? parseEvent(await res.json()) : null;
+      const event = await loadEvent(id);
       if (!event || !isVisible(event)) return void (el('status').textContent = notFound);
       render(event);
       const saved = SAVED[new URLSearchParams(location.search).get('saved') ?? ''];
       if (saved) {
-        el('saved').textContent = saved;
+        el('saved-text').textContent = saved;
+        el<HTMLAnchorElement>('flyer-link').href = `/flyer-maker/?id=${id}`;
         el('saved').hidden = false;
       }
     } catch {

@@ -59,6 +59,7 @@ import Base from '../../layouts/Base.astro';
       if (e.status !== 'hidden') links.append(node('a', 'View', { href: `/e/?id=${e.id}` }));
       links.append(node('a', 'Edit', { href: `/post-your-event/?edit=${e.id}` }));
       if (stateOf(e) === 'Published') {
+        links.append(node('a', 'Create a flyer', { href: `/flyer-maker/?id=${e.id}` }));
         links.append(
           action('Cancel event', `Cancel "${e.title}"? This cannot be undone.`, 'Event cancelled.', () => cancelEvent(e.id)),
         );

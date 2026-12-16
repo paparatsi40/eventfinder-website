@@ -106,6 +106,13 @@ export async function loadUpcoming(now: number, city?: string): Promise<Live> {
   return { events, until: found.until };
 }
 
+/** One event as it is now. Null when it does not exist. */
+export async function loadEvent(id: string): Promise<SiteEvent | null> {
+  const res = await fetch(`${DOCUMENTS}/events/${id}`);
+  if (!res.ok && res.status !== 404) throw new Error(`Firestore answered ${res.status}`);
+  return res.ok ? parseEvent((await res.json()) as FirestoreDocument) : null;
+}
+
 /** The page that loads an event live: the fixed one is missing or out of date. */
 export const livePath = (id: string): string => `/e/?id=${id}`;
 

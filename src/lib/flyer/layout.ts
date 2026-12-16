@@ -55,6 +55,8 @@ export interface Drawn {
 
 export interface Block {
   width: number;
+  /** Width of the first line of a text. */
+  first?: number;
   height: number;
   draw(pen: Pen, x: number, y: number): void;
 }
@@ -69,36 +71,49 @@ export interface Pen {
 // Always measured at one size, so that lines break at the same place at any scale.
 const MEASURE_AT = 100;
 let ruler: CanvasRenderingContext2D | undefined;
+/** Finding the size of a title asks for the same widths again and again. */
+const measured = new Map<string, TextMetrics>();
 
 const fontOf = (s: TextStyle, size: number) =>
   `${'style' in FONT_FILES[s.font] ? 'italic ' : ''}${s.weight ?? FONT_FILES[s.font].weight} ${size}px flyer-${s.font}, sans-serif`;
 
 function measure(text: string, style: TextStyle): TextMetrics {
   ruler ??= document.createElement('canvas').getContext('2d')!;
-  ruler.font = fontOf(style, MEASURE_AT);
-  return ruler.measureText(text);
+  const font = fontOf(style, MEASURE_AT);
+  const key = `${font}|${text}`;
+  let known = measured.get(key);
+  if (!known) {
+    ruler.font = font;
+    known = ruler.measureText(text);
+    if (measured.size > 20_000) measured.clear();
+    measured.set(key, known);
+  }
+  return known;
 }
 
 const widthOf = (text: string, s: TextStyle): number =>
   (measure(text, s).width / MEASURE_AT + (s.spacing ?? 0) * Math.max(0, [...text].length - 1)) * s.size;
 
+/** Lines break at spaces, but not at the fixed ones. A separator is not left at the end of a line. */
+const closed = (line: string) => line.replace(/[ \u00a0]·$/, '');
+
 /** Null when a word does not fit, unless it may be broken. */
 function wrap(text: string, style: TextStyle, width: number, breakWords: boolean): string[] | null {
   const lines: string[] = [];
   let line = '';
-  for (let word of text.split(/\s+/).filter(Boolean)) {
+  for (let word of text.split(/[^\S\u00a0]+/).filter(Boolean)) {
     while (widthOf(word, style) > width) {
       if (!breakWords) return null;
       let n = [...word].length - 1;
       while (n > 1 && widthOf([...word].slice(0, n).join(''), style) > width) n--;
-      if (line) lines.push(line);
+      if (line) lines.push(closed(line));
       line = '';
       lines.push([...word].slice(0, n).join(''));
       word = [...word].slice(n).join('');
     }
     const longer = line ? `${line} ${word}` : word;
     if (line && widthOf(longer, style) > width) {
-      lines.push(line);
+      lines.push(closed(line));
       line = word;
     } else line = longer;
   }
@@ -115,6 +130,7 @@ function lines(rows: string[], style: TextStyle, width: number): Block {
   const baseline = step / 2 + ((up - down) / 2 / MEASURE_AT) * style.size;
   return {
     width: Math.max(0, ...rows.map((r) => widthOf(r, style))),
+    first: rows.length > 0 ? widthOf(rows[0], style) : 0,
     height: rows.length * step,
     draw({ ctx, drawn }, x, y) {
       ctx.font = fontOf(style, style.size);
@@ -126,8 +142,11 @@ function lines(rows: string[], style: TextStyle, width: number): Block {
         const base = y + i * step + baseline;
         if (style.spacing) {
           // Letter by letter: not every browser has ctx.letterSpacing.
+          // The place of each one counts its distance to the one before (kerning).
           const letters = [...row];
-          letters.forEach((letter, n) => ctx.fillText(letter, left + widthOf(letters.slice(0, n).join(''), style) + (n > 0 ? style.spacing! * style.size : 0), base));
+          letters.forEach((letter, n) =>
+            ctx.fillText(letter, left + widthOf(letters.slice(0, n + 1).join(''), style) - widthOf(letter, style), base),
+          );
         } else ctx.fillText(row, left, base);
         const ink = measure(row, style);
         drawn.push({
@@ -277,19 +296,21 @@ export const rule = (width: number, height: number, color: string): Block => ({
 
 export const space = (height: number): Block => ({ width: 0, height, draw() {} });
 
-/** A QR code on white. Its squares have whole pixels, so that cameras read it well. */
+/** A QR code on white. In the files its squares have whole pixels, so that cameras read it well. */
 export function qrCode(cells: boolean[][] | null, size: number, color: string, radius = 0): Block | null {
   if (!cells) return null;
   return {
     width: size,
     height: size,
-    draw({ ctx, scale }, x, y) {
+    draw({ ctx }, x, y) {
       ctx.fillStyle = '#ffffff';
       rounded(ctx, x, y, size, size, radius);
       ctx.fill();
-      const cell = Math.floor((size * scale) / (cells.length + 6));
+      const { a: scale, e, f } = ctx.getTransform();
+      const exact = (size * scale) / (cells.length + 6);
+      const cell = exact < 3 ? exact : Math.floor(exact);
       const side = cell * cells.length;
-      const [left, top] = [x, y].map((v) => Math.round(v * scale + (size * scale - side) / 2));
+      const [left, top] = [e + x * scale, f + y * scale].map((v) => Math.round(v + (size * scale - side) / 2));
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = color;
