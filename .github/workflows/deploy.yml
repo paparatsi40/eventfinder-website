@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   schedule:
     # Every hour, so new events appear and finished ones drop out. GitHub skips
-    # some of these runs when it is busy: the second one makes up for that.
+    # most of these runs: next-rebuild.yml makes up for that.
     - cron: '11,41 * * * *'
 
 permissions:
@@ -61,3 +61,19 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  # Also after a failed build, so that one failure does not end the chain. A push
+  # or a scheduled run starts it again if it ever ends.
+  next:
+    if: always() && github.ref == 'refs/heads/main'
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - run: |
+          gh workflow run next-rebuild.yml --repo "$GITHUB_REPOSITORY" --ref main ||
+            echo "::warning::The next rebuild was not started"
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,41 @@
+name: Next rebuild
+
+# GitHub skips most scheduled runs, so each "Build and deploy" on main starts this
+# workflow, which waits an hour and starts the next one. The wait is the timer of
+# the environment "rebuild-timer" (Settings, Environments): it uses no runner.
+# To stop the chain, disable this workflow in the Actions tab.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+# One wait at a time: a newer build starts the hour again.
+concurrency:
+  group: next-rebuild
+  cancel-in-progress: true
+
+jobs:
+  rebuild:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: rebuild-timer
+      deployment: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # Without its timer the chain would rebuild the site without a pause.
+      - name: Check that the environment has its timer
+        run: |
+          minutes=$(gh api "repos/$GITHUB_REPOSITORY/environments/rebuild-timer" \
+            --jq '[.protection_rules[]? | select(.type == "wait_timer") | .wait_timer] | add // 0')
+          echo "Wait timer: $minutes minutes"
+          if [ "$minutes" -lt 30 ]; then
+            echo "::error::rebuild-timer needs a wait timer of at least 30 minutes"
+            exit 1
+          fi
+      - name: Start the next build
+        run: gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main

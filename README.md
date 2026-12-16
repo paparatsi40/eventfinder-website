@@ -18,7 +18,7 @@ The flyer maker is in `src/lib/flyer`: `layout.ts` draws text and boxes on a can
 ten templates, and `export.ts` makes the files. It runs in the browser and saves nothing. `src/pages/pictures`
 copies the pictures of upcoming events, because Firebase Storage does not let a canvas read them.
 
-`.github/workflows/deploy.yml` checks every push, and deploys `main`: on every push, by hand, and twice an hour.
+`.github/workflows/deploy.yml` checks every push, and deploys `main`: on every push, by hand, and about every hour. GitHub skips most scheduled runs, so each deploy also starts `next-rebuild.yml`, which waits on the 60-minute timer of the environment `rebuild-timer` and starts the next one.
 
 `index.html`, `privacy.html`, `CNAME` and `.nojekyll` in the root are the previous site. They keep it
 online while GitHub Pages publishes from the branch, and can be deleted once
