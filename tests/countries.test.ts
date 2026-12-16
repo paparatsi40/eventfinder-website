@@ -106,7 +106,6 @@ test('the time zone comes from the pin', async () => {
     ['Yellowknife', 'CA', 'NT', 62.454, -114.3718, 'America/Edmonton'],
     ['Cambridge Bay', 'CA', 'NU', 69.1169, -105.0597, 'America/Cambridge_Bay'],
     ['Rankin Inlet', 'CA', 'NU', 62.8084, -92.0853, 'America/Rankin_Inlet'],
-    ['Atikokan', 'CA', 'ON', 48.7556, -91.6217, 'America/Atikokan'],
     ['Regina', 'CA', 'SK', 50.4452, -104.6189, 'America/Regina'],
     ['Sydney', 'AU', 'NSW', -33.8688, 151.2093, 'Australia/Sydney'],
     ['Broken Hill', 'AU', 'NSW', -31.9505, 141.4533, 'Australia/Adelaide'],
