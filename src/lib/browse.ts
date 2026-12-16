@@ -1,9 +1,10 @@
 // Search box, filters and list/map switch of src/components/Browse.astro. The
 // list in the HTML is complete as it is; once the page has loaded, the events
 // that changed since the last build are brought in.
-import { countryName } from './countries.ts';
+import { localPath, pageLang, t } from '../i18n/index.ts';
+import { countryIn } from './countries.ts';
 import { findElsewhere } from './elsewhere.ts';
-import { EVENT_TYPES, isEventType, type EventType } from './event-types.ts';
+import { isEventType, type EventType } from './event-types.ts';
 import { matches, type FeedEvent } from './feed.ts';
 import { card, updateCities, updateList } from './live-list.ts';
 import { loadUpcoming, mergeFeed, type Live } from './live.ts';
@@ -15,7 +16,7 @@ const PATIENCE_MS = 1500;
 let built: Promise<FeedEvent[]> | undefined;
 
 function loadBuilt(): Promise<FeedEvent[]> {
-  built ??= fetch('/events.json').then((res) => {
+  built ??= fetch(localPath('/events.json')).then((res) => {
     if (!res.ok) throw new Error(`events.json answered ${res.status}`);
     return res.json() as Promise<FeedEvent[]>;
   });
@@ -49,7 +50,7 @@ export function setUpBrowse(): void {
   };
 
   const addType = (id: EventType) => {
-    if (![...types.options].some((o) => o.value === id)) types.add(new Option(EVENT_TYPES[id].name, id));
+    if (![...types.options].some((o) => o.value === id)) types.add(new Option(t(`type.${id}`), id));
     types.closest('label')!.hidden = false;
   };
 
@@ -69,7 +70,7 @@ export function setUpBrowse(): void {
   }
 
   function offer(count: number) {
-    const text = count > 0 ? `New or updated events: ${count}. Show` : 'Some events are no longer listed. Update';
+    const text = count > 0 ? t('site.newEvents', { n: count }) : t('site.goneEvents');
     const button = node('button', text, { type: 'button', className: 'btn' });
     button.addEventListener('click', () => {
       el('news').replaceChildren();
@@ -105,10 +106,11 @@ export function setUpBrowse(): void {
   async function update() {
     const turn = ++latest;
     const [query, type] = [queryNow(), typeNow()];
-    const filter = [query && `“${query}”`, type && EVENT_TYPES[type].name].filter(Boolean).join(', ');
+    const filter = [query && `“${query}”`, type && t(`type.${type}`)].filter(Boolean).join(', ');
     const plain = !filter && view === 'list';
     let found: FeedEvent[] = [];
     let status = '';
+    let failed = false;
     if (!plain) {
       try {
         if (!live) await Promise.race([loadLive(), new Promise((done) => setTimeout(done, PATIENCE_MS))]);
@@ -122,29 +124,29 @@ export function setUpBrowse(): void {
           if (turn !== latest) return;
           draw(found);
           const unplaced = found.filter((e) => e.lat === null).length;
-          if (unplaced > 0) status = `Not on the map, only in the list: ${unplaced}.`;
+          if (unplaced > 0) status = t('site.unplaced', { n: unplaced });
         }
       } catch (error) {
         console.error(error);
-        status = 'We could not load the events. Check your connection and try again.';
+        failed = true;
+        status = t('site.offline');
       }
     }
-    const failed = status.startsWith('We could');
     const empty = !plain && !failed && found.length === 0;
     const elsewhere = empty && query && !city ? await findElsewhere(query) : null;
     if (turn !== latest) return; // A newer search took over.
     document.documentElement.classList.toggle('searching', !plain && !failed);
     shown = plain || failed ? null : found;
-    if (filter && found.length > 0) status = `Events found for ${filter}: ${found.length}. ${status}`;
+    if (filter && found.length > 0) status = `${t('site.foundFor', { filter, n: found.length })} ${status}`;
     el('browse-status').textContent = status;
     el('no-results').hidden = !empty;
-    const land = elsewhere && countryName(elsewhere.country, 'en');
+    const land = elsewhere ? countryIn(elsewhere.country, pageLang()) : '';
     el('no-results-title').textContent =
-      elsewhere && !elsewhere.also ? `EventFinder is not available in ${land} yet`
-      : filter ? `No upcoming events found for ${filter}` : 'No upcoming events';
+      elsewhere && !elsewhere.also ? t('site.notHere', { country: land })
+      : filter ? t('site.noneFor', { filter }) : t('site.noPlans');
     el('not-here').textContent = !elsewhere ? '' : elsewhere.also
-      ? `If you mean the one in ${land}: EventFinder is not available there yet.`
-      : `We have no events for “${query}” because it is in a country where EventFinder does not work yet. These are the countries where it does: ${el('not-here').dataset.countries}.`;
+      ? t('site.notThere', { country: land })
+      : t('site.notHereWhy', { query, countries: el('not-here').dataset.countries! });
     el('not-here').hidden = !elsewhere;
     el('invite').hidden = elsewhere !== null && !elsewhere.also;
     el('static-list').hidden = !plain && !failed;

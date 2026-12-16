@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.ts';
+
 const MAX_SIDE = 1600;
 const MAX_BYTES = 5 * 1024 * 1024; // Same limit as storage.rules.
 
@@ -7,7 +9,7 @@ export async function compressImage(file: File): Promise<Blob> {
   try {
     bitmap = await createImageBitmap(file);
   } catch {
-    throw new Error('This image cannot be read. Use a JPG, PNG or WebP file.');
+    throw new Error(t('account.badImage'));
   }
   const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
@@ -19,6 +21,6 @@ export async function compressImage(file: File): Promise<Blob> {
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.82));
-  if (!blob || blob.size > MAX_BYTES) throw new Error('This image is too large.');
+  if (!blob || blob.size > MAX_BYTES) throw new Error(t('account.bigImage'));
   return blob;
 }

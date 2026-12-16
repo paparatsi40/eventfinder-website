@@ -1,5 +1,15 @@
+---
+import { localPath, textsOf, type Lang } from '../i18n/index.ts';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const tr = textsOf(lang);
+---
+
 <section class="panel">
-  <h2>No upcoming events listed yet</h2>
-  <p>Know about something happening near you? Help your neighbors find it.</p>
-  <a class="btn" href="/post-your-event/">Post your event</a>
+  <h2>{tr('page.noneListed')}</h2>
+  <p>{tr('page.noneListedText')}</p>
+  <a class="btn" href={localPath('/post-your-event/', lang)}>{tr('page.post')}</a>
 </section>

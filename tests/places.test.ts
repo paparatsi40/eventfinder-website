@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import '../src/i18n/all.ts';
 import { upcomingCities } from '../src/lib/cities.ts';
 import { eventJsonLd, formatPlace, mapTarget, parseEventData, type SiteEvent } from '../src/lib/events.ts';
 import { matches, toFeed } from '../src/lib/feed.ts';

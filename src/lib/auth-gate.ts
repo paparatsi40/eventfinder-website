@@ -3,6 +3,7 @@ import {
   createUserWithEmailAndPassword, GoogleAuthProvider, onAuthStateChanged, sendPasswordResetEmail,
   signInWithEmailAndPassword, signInWithPopup, signOut, type User,
 } from 'firebase/auth';
+import { pageLang, t } from '../i18n/index.ts';
 import { auth } from './backend.ts';
 import { el, messageFor } from './ui.ts';
 
@@ -27,6 +28,7 @@ export function withUser(run: (user: User) => void | Promise<void>): void {
     }
   };
 
+  auth.languageCode = pageLang(); // For the Google window and the email to change the password.
   el('auth-google').addEventListener('click', () => attempt(() => signInWithPopup(auth, new GoogleAuthProvider())));
   el('auth-form').addEventListener('submit', (event) => {
     event.preventDefault();
@@ -36,7 +38,7 @@ export function withUser(run: (user: User) => void | Promise<void>): void {
     void attempt(async () => {
       if (action === 'reset') {
         await sendPasswordResetEmail(auth, email);
-        say('If there is an account with this email, you will receive a link to change the password.');
+        say(t('account.resetSent'));
       } else if (action === 'up') {
         await createUserWithEmailAndPassword(auth, email, password);
       } else {
@@ -55,7 +57,7 @@ export function withUser(run: (user: User) => void | Promise<void>): void {
     el('auth-app').hidden = user === null;
     if (!user || current) return;
     current = user.uid;
-    el('auth-who').textContent = user.email ?? user.displayName ?? 'your account';
+    el('auth-who').textContent = user.email ?? user.displayName ?? t('account.yourAccount');
     void run(user);
   });
 }

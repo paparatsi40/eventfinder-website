@@ -1,6 +1,7 @@
 // Event model shared by the build and by the browser page /e/.
 // No DOM and no Node APIs here.
-import { countryName, countryOf, COUNTRIES, isActive, isCountry } from './countries.ts';
+import { localPath, pageLang, t } from '../i18n/index.ts';
+import { countryName, countryOf, COUNTRIES, isActive, isCountry, localeOf } from './countries.ts';
 import { isEventType, typeFromCategory, type EventType } from './event-types.ts';
 import { citySlugOf, DEFAULT_TIMEZONE, slugBase, splitAddress, stateCode, STATES } from './places.ts';
 
@@ -211,69 +212,79 @@ export const isIndexable = (e: SiteEvent, now: number): boolean =>
 export const byStart = (a: SiteEvent, b: SiteEvent): number =>
   (startsAt(a) ?? Infinity) - (startsAt(b) ?? Infinity);
 
-export function formatDate(e: SiteEvent): string {
+/** "Sat, Jan 16, 2027" or "sáb, 16 ene 2027". */
+function dayText(e: SiteEvent, ms: number, lang: string, options: Intl.DateTimeFormatOptions): string {
+  const format = new Intl.DateTimeFormat(localeOf(e.country, lang), {
+    month: 'short', day: 'numeric', timeZone: e.startAt !== null ? e.timezone : 'UTC', ...options,
+  });
+  if (lang !== 'es') return format.format(ms);
+  // Each country writes the short date its own way, and browsers do not agree on it.
+  const p = Object.fromEntries(format.formatToParts(ms).map((x) => [x.type, x.value.replace('.', '')]));
+  return [p.weekday && `${p.weekday},`, p.day, p.month, p.year].filter(Boolean).join(' ');
+}
+
+export function formatDate(e: SiteEvent, lang = pageLang()): string {
   const ms = startsAt(e);
-  if (ms === null) return 'Date to be announced';
-  return new Intl.DateTimeFormat('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: e.startAt !== null ? e.timezone : 'UTC',
-  }).format(ms);
+  return ms === null ? t('site.noDate', {}, lang) : dayText(e, ms, lang, { weekday: 'short', year: 'numeric' });
 }
 
 /** "Sat, Jan 16 · 7 AM": enough for a card. The year is there only when it is not obvious. */
-export function formatShort(e: SiteEvent, now: number): string {
+export function formatShort(e: SiteEvent, now: number, lang = pageLang()): string {
   const ms = startsAt(e);
-  if (ms === null) return formatDate(e);
-  const timeZone = e.startAt !== null ? e.timezone : 'UTC';
-  const date = new Intl.DateTimeFormat('en-US', {
-    weekday: 'short', month: 'short', day: 'numeric', timeZone, ...(Math.abs(ms - now) > 300 * 24 * HOUR && { year: 'numeric' }),
-  }).format(ms);
-  const time = e.startAt === null
-    ? formatTime(e)
-    : new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone }).format(ms).replace(':00', '');
+  if (ms === null) return formatDate(e, lang);
+  const date = dayText(e, ms, lang, { weekday: 'short', ...(Math.abs(ms - now) > 300 * 24 * HOUR && { year: 'numeric' }) });
+  // "7 PM", but never "19" where the day has 24 hours.
+  const time = e.startAt === null ? formatTime(e, lang) : clockText(e, ms, lang).replace(/:00(?=\s?[ap]\.?\s?m)/i, '');
   return [date, time].filter(Boolean).join(' · ');
 }
 
-export function formatTime(e: SiteEvent): string {
-  if (e.startAt === null) return /^\d{1,2}:\d{2}$/.test(e.legacyTime) ? e.legacyTime : '';
-  const opts: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit', timeZone: e.timezone };
-  const last = new Intl.DateTimeFormat('en-US', { ...opts, timeZoneName: 'short' });
-  if (e.endAt === null) return last.format(e.startAt);
-  const day = new Intl.DateTimeFormat('en-US', { dateStyle: 'short', timeZone: e.timezone });
-  const end =
-    day.format(e.startAt) === day.format(e.endAt)
-      ? last
-      : new Intl.DateTimeFormat('en-US', { ...opts, month: 'short', day: 'numeric', timeZoneName: 'short' });
-  return `${new Intl.DateTimeFormat('en-US', opts).format(e.startAt)} – ${end.format(e.endAt)}`;
+const clockText = (e: SiteEvent, ms: number, lang: string): string =>
+  new Intl.DateTimeFormat(localeOf(e.country, lang), { hour: 'numeric', minute: '2-digit', timeZone: e.timezone }).format(ms);
+
+/** "PST". Some countries only have "GMT-8" for it; then, as the US says it. */
+function zoneText(e: SiteEvent, ms: number, lang: string): string {
+  const [own, us] = [localeOf(e.country, lang), `${lang}-US`].map(
+    (locale) =>
+      new Intl.DateTimeFormat(locale, { timeZone: e.timezone, timeZoneName: 'short' })
+        .formatToParts(ms).find((p) => p.type === 'timeZoneName')?.value ?? '',
+  );
+  return own.startsWith('GMT') ? us : own;
 }
 
-export function formatPrice(e: SiteEvent): string {
+export function formatTime(e: SiteEvent, lang = pageLang()): string {
+  if (e.startAt === null) return /^\d{1,2}:\d{2}$/.test(e.legacyTime) ? e.legacyTime : '';
+  const start = clockText(e, e.startAt, lang);
+  if (e.endAt === null) return `${start} ${zoneText(e, e.startAt, lang)}`;
+  const [first, last] = [e.startAt, e.endAt].map((ms) => dayText(e, ms, lang, {}));
+  const end = clockText(e, e.endAt, lang);
+  return `${start} – ${first === last ? '' : `${last}, `}${end} ${zoneText(e, e.endAt, lang)}`;
+}
+
+export function formatPrice(e: SiteEvent, lang = pageLang()): string {
   if (e.priceText) return e.priceText;
   if (e.price === null) return '';
-  if (e.price === 0) return 'Free';
+  if (e.price === 0) return t('site.free', {}, lang);
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(e.price);
 }
 
 /** "El Centro, CA", and outside the US "Mexicali, BC, Mexico". */
-export const formatCity = (e: Pick<SiteEvent, 'city' | 'state' | 'country'>, withCountry = e.country !== 'US'): string =>
-  [e.city, e.state, withCountry && e.city ? countryName(e.country, 'en') : ''].filter(Boolean).join(', ');
+export const formatCity = (
+  e: Pick<SiteEvent, 'city' | 'state' | 'country'>, lang = pageLang(), withCountry = e.country !== 'US',
+): string => [e.city, e.state, withCountry && e.city ? countryName(e.country, lang) : ''].filter(Boolean).join(', ');
 
 export const streetOf = (e: SiteEvent): string => splitAddress(e.address, e.city, e.state, e.country).street;
 
-export function formatPlace(e: SiteEvent): string {
-  const region = [formatCity(e, false), e.postalCode].filter(Boolean).join(' ');
-  const country = e.country !== 'US' ? countryName(e.country, 'en') : '';
+export function formatPlace(e: SiteEvent, lang = pageLang()): string {
+  const region = [formatCity(e, lang, false), e.postalCode].filter(Boolean).join(' ');
+  const country = e.country !== 'US' ? countryName(e.country, lang) : '';
   return (
     [e.venueName, streetOf(e), [region, region && country].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || e.legacyLocation
   );
 }
 
 /** The venue and the city, without the address. */
-export const formatWhere = (e: SiteEvent): string =>
-  [e.venueName, formatCity(e)].filter(Boolean).join(' · ') || formatPlace(e);
+export const formatWhere = (e: SiteEvent, lang = pageLang()): string =>
+  [e.venueName, formatCity(e, lang)].filter(Boolean).join(' · ') || formatPlace(e, lang);
 
 /** What to ask a map app for: the address, which people recognize, or the coordinates. */
 export function mapTarget(e: SiteEvent): string | null {
@@ -338,6 +349,28 @@ export function eventJsonLd(e: SiteEvent, pageUrl: string): Record<string, unkno
     }),
   };
 }
+
+/** A short mark that changes with the content. */
+function hash(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
+}
+
+/**
+ * To tell what changed since the build. They compare the data and not the texts: the dates
+ * of Node and those of each browser are not always written the same.
+ */
+export const revisionOf = (e: SiteEvent): string => hash(JSON.stringify(e));
+/** Only what a card shows. */
+export const lookOf = (e: SiteEvent): string =>
+  hash(JSON.stringify([
+    e.title, e.startAt, e.timezone, e.legacyDate, e.startAt === null && e.legacyTime, formatWhere(e, 'en'), e.price, e.priceText,
+    e.eventType, e.imageUrl,
+  ]));
+
+/** The page that loads an event live: the fixed one is missing or out of date. */
+export const livePath = (id: string, lang = pageLang()): string => localPath(`/e/?id=${id}`, lang);
 
 /** JSON that is safe inside a <script> element, whatever the user typed. */
 export const jsonForScript = (data: unknown): string =>

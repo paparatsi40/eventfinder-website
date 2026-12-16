@@ -1,26 +1,27 @@
 ---
-import { EVENT_TYPES } from '../lib/event-types.ts';
-import type { SiteEvent } from '../lib/events.ts';
+import { t, type Lang } from '../i18n/index.ts';
+import { lookOf, type SiteEvent } from '../lib/events.ts';
 import { toFeed } from '../lib/feed.ts';
 import { BUILD_TIME } from '../lib/load-events.ts';
 
 interface Props {
   events: SiteEvent[];
+  lang: Lang;
   /** For src/lib/live-list.ts: which events belong here, and how many at most. */
   group?: 'weekend' | 'later';
   limit?: number;
 }
-const { events, group, limit } = Astro.props;
+const { events, lang, group, limit } = Astro.props;
 // The same card as card() in src/lib/live-list.ts.
 ---
 
 <ul class="events" data-group={group} data-limit={limit}>
   {
     events.slice(0, limit).map((event) => {
-      const e = toFeed(event, BUILD_TIME);
-      const type = EVENT_TYPES[e.type].name;
+      const e = toFeed(event, BUILD_TIME, lang);
+      const type = t(`type.${e.type}`, {}, lang);
       return (
-        <li data-id={e.id} data-day={e.day}>
+        <li data-id={e.id} data-day={e.day} data-look={lookOf(event)}>
           <article class="event-card">
             {e.image ? (
               <img src={e.image} alt="" width="640" height="360" loading="lazy" referrerpolicy="no-referrer" />

@@ -1,19 +1,21 @@
 ---
 // Event list (the slot, plain HTML) with search and map on top; see src/lib/browse.ts.
-import { ACTIVE_COUNTRIES, countryName } from '../lib/countries.ts';
+import { localPath, textsOf, type Lang } from '../i18n/index.ts';
+import { activeCountryNames } from '../lib/countries.ts';
 import { EVENT_TYPES, type EventType } from '../lib/event-types.ts';
 import type { SiteEvent } from '../lib/events.ts';
 import PostPrompt from './PostPrompt.astro';
 
 interface Props {
   events: SiteEvent[];
+  lang: Lang;
   /** Limits search and map to one city. */
   city?: string;
   title?: string;
 }
-const { events, city, title } = Astro.props;
+const { events, lang, city, title } = Astro.props;
+const tr = textsOf(lang);
 const present = new Set(events.map((e) => e.eventType));
-const countries = ACTIVE_COUNTRIES.map((c) => countryName(c, 'en')).sort().join(', ');
 const types = (Object.keys(EVENT_TYPES) as EventType[]).filter((t) => present.has(t));
 ---
 
@@ -26,15 +28,15 @@ const types = (Object.keys(EVENT_TYPES) as EventType[]).filter((t) => present.ha
   <div class="browse-head">
     {title && <h2>{title}</h2>}
     <div class="tools">
-      <div class="toggle" id="views" role="group" aria-label="View" hidden={!events.some((e) => e.coords)}>
-        <button type="button" value="list" aria-pressed="true">List</button>
-        <button type="button" value="map" aria-pressed="false">Map</button>
+      <div class="toggle" id="views" role="group" aria-label={tr('page.view')} hidden={!events.some((e) => e.coords)}>
+        <button type="button" value="list" aria-pressed="true">{tr('page.list')}</button>
+        <button type="button" value="map" aria-pressed="false">{tr('page.map')}</button>
       </div>
       <label hidden={types.length === 0}>
-        Type
+        {tr('site.type')}
         <select id="type" autocomplete="off">
-          <option value="">All types</option>
-          {types.map((t) => <option value={t}>{EVENT_TYPES[t].name}</option>)}
+          <option value="">{tr('page.allTypes')}</option>
+          {types.map((t) => <option value={t}>{tr(`type.${t}`)}</option>)}
         </select>
       </label>
     </div>
@@ -42,17 +44,17 @@ const types = (Object.keys(EVENT_TYPES) as EventType[]).filter((t) => present.ha
   <p id="browse-status" role="status"></p>
   <section class="panel" id="no-results" hidden>
     <h2 id="no-results-title"></h2>
-    <p id="not-here" data-countries={countries} hidden></p>
+    <p id="not-here" data-countries={activeCountryNames(lang)} hidden></p>
     <div id="invite">
-      <p>Do you know of one? Post it so that others can find it.</p>
-      <a class="btn" href="/post-your-event/">Post your event</a>
+      <p>{tr('page.knowOne')}</p>
+      <a class="btn" href={localPath('/post-your-event/', lang)}>{tr('page.post')}</a>
     </div>
   </section>
   <ul class="events" id="results" hidden></ul>
   <div id="map-view" hidden><div class="map" id="map"></div></div>
   <div id="static-list">
     <slot />
-    <div id="no-events" hidden={events.length > 0}><PostPrompt /></div>
+    <div id="no-events" hidden={events.length > 0}><PostPrompt lang={lang} /></div>
   </div>
   <div id="news" role="status"></div>
 </div>

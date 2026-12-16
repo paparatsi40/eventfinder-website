@@ -3,7 +3,7 @@
 // A query gives all the events of a page instead of only the ones changed since
 // the build: the app does not save when an event changed, and a deleted event
 // leaves no trace. It filters by "date", which both the app and the website always write.
-import { byStart, FIRESTORE_EVENTS, isUpcoming, parseEvent, type FirestoreDocument, type SiteEvent } from './events.ts';
+import { byStart, FIRESTORE_EVENTS, isUpcoming, livePath, parseEvent, type FirestoreDocument, type SiteEvent } from './events.ts';
 import { toFeed, type FeedEvent } from './feed.ts';
 
 // Set only for local tests; Vite drops it from the real build.
@@ -113,12 +113,6 @@ export async function loadEvent(id: string): Promise<SiteEvent | null> {
   return res.ok ? parseEvent((await res.json()) as FirestoreDocument) : null;
 }
 
-/** The page that loads an event live: the fixed one is missing or out of date. */
-export const livePath = (id: string): string => `/e/?id=${id}`;
-
-/** Browsers may put other kinds of space inside times. */
-const content = ({ path, ...rest }: FeedEvent) => JSON.stringify(rest).replace(/\s+/g, ' ');
-
 /**
  * The live events, and the built ones of days that the live answer did not reach.
  * The ones that did not change since the build keep the link to their fixed page.
@@ -128,7 +122,7 @@ export function mergeFeed(built: FeedEvent[], { events, until }: Live): FeedEven
   const live = events.map((event) => {
     const now = toFeed(event);
     const before = known.get(event.id);
-    return before && content(before) === content(now) ? before : { ...now, path: livePath(event.id) };
+    return before?.rev === now.rev ? before : { ...now, path: livePath(event.id) };
   });
   const ids = new Set(live.map((e) => e.id));
   return [...live, ...built.filter((e) => until !== null && e.day >= until && !ids.has(e.id))];

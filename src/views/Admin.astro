@@ -1,0 +1,397 @@
+---
+import AuthGate from '../components/AuthGate.astro';
+import { textsOf, type Lang } from '../i18n/index.ts';
+import Base from '../layouts/Base.astro';
+import { EVENT_TYPES } from '../lib/event-types.ts';
+import { ACTIVE_COUNTRIES, countryName } from '../lib/countries.ts';
+import { TIMEZONES } from '../lib/places.ts';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const tr = textsOf(lang);
+---
+
+<Base
+  lang={lang}
+  title={tr('page.adminTitle')}
+  description={tr('page.adminDescription')}
+  livePath="/admin/"
+  texts={['type', 'site', 'account', 'form', 'admin']}
+  noindex
+>
+  <div class="wrap">
+    <h1 class="page-top">{tr('page.admin')}</h1>
+    <AuthGate lang={lang} reason={tr('page.adminReason')}>
+      <p id="message" role="status">{tr('page.loading')}</p>
+      <div id="admin" hidden>
+        <section>
+          <h2>{tr('page.eventsHeading')}</h2>
+          <label>
+            {tr('page.show')}
+            <select id="filter">
+              <option value="pending">{tr('page.toReview')}</option>
+              <option value="all">{tr('page.all')}</option>
+              <option value="hidden">{tr('page.hidden')}</option>
+            </select>
+          </label>
+          <ul class="manage" id="list"></ul>
+          <p class="hint">
+            {tr('page.adminHint')}
+          </p>
+        </section>
+        <section class="panel">
+          <h2>{tr('page.importHeading')}</h2>
+          <p>
+            <a href="/events-template.csv" download>{tr('page.template')}</a>. {tr('page.importHint')}
+          </p>
+          <p class="hint">{tr('page.importTypes', { types: Object.keys(EVENT_TYPES).join(', ') })}</p>
+          <p class="hint">
+            {tr('page.importCountry', { countries: ACTIVE_COUNTRIES.map((c) => `${c} (${countryName(c, lang)})`).join(', ') })}
+          </p>
+          <p class="hint">
+            {tr('page.importZone', { zones: Object.values(TIMEZONES).join(', ') })}
+          </p>
+          <p class="hint">
+            {tr('page.importPosition')}
+          </p>
+          <div class="form"><label>{tr('page.csvFile')} <input type="file" id="csv" accept=".csv,text/csv" /></label></div>
+          <p id="csv-message" role="status"></p>
+          <ul class="manage" id="csv-rows"></ul>
+          <button class="btn" type="button" id="csv-import" hidden></button>
+        </section>
+      </div>
+    </AuthGate>
+  </div>
+</Base>
+
+<script>
+  import { pageLang, t } from '../i18n/index.ts';
+  import { withUser } from '../lib/auth-gate.ts';
+  import {
+    createEvent, deleteEvent, isAdmin, listAllEvents, moderate, movePin, type OwnedEvent,
+  } from '../lib/backend.ts';
+  import { duplicateKey, readImport, type ImportRow } from '../lib/csv-import.ts';
+  import { COUNTRIES, countryName, isCountry } from '../lib/countries.ts';
+  import { moveTo, withZone, type EventInput } from '../lib/event-input.ts';
+  import { formatDate, formatPlace, formatTime, isPast, livePath, startsAt } from '../lib/events.ts';
+  import { lookUp, type Coords, type Location } from '../lib/geocode.ts';
+  import { zoneAt, zoneLabel } from '../lib/timezones.ts';
+  import { el, messageFor, node } from '../lib/ui.ts';
+
+  let events: OwnedEvent[] = [];
+  const say = (text: string) => (el('message').textContent = text);
+  const filter = el<HTMLSelectElement>('filter');
+
+  const needsReview = (e: OwnedEvent) =>
+    !e.curated && !e.reviewed && e.status === 'published' && !isPast(e, Date.now());
+
+  function isShown(e: OwnedEvent): boolean {
+    if (filter.value === 'all') return true;
+    return filter.value === 'hidden' ? e.status === 'hidden' : needsReview(e);
+  }
+
+  function render() {
+    const shown = events.filter(isShown);
+    el('list').replaceChildren(...(shown.length > 0 ? shown.map(item) : [node('li', t('admin.nothing'))]));
+  }
+
+  async function reload() {
+    events = await listAllEvents();
+    events.sort((a, b) => (startsAt(b) ?? 0) - (startsAt(a) ?? 0));
+    render();
+  }
+
+  function action(text: string, run: () => Promise<unknown>, question?: string) {
+    const button = node('button', text, { type: 'button', className: 'link' });
+    button.addEventListener('click', async () => {
+      if (question && !confirm(question)) return;
+      button.disabled = true;
+      try {
+        await run();
+        await reload();
+        say(t('admin.saved'));
+      } catch (error) {
+        say(messageFor(error));
+        button.disabled = false;
+      }
+    });
+    return button;
+  }
+
+  /** Opens a map under the event to correct its pin. */
+  function pinButton(e: OwnedEvent) {
+    const button = node('button', t('admin.correctPin'), { type: 'button', className: 'link' });
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      const box = node('div', '', { className: 'pin-editor' });
+      const hint = node('p', '', { className: 'hint' });
+      hint.setAttribute('role', 'status');
+      const map = node('div', '', { className: 'map small' });
+      const links = node('div', '', { className: 'links' });
+      box.append(hint, map, links);
+      button.closest('li')!.append(box);
+      let chosen: Coords | null = null;
+      const save = action(t('admin.savePin'), () => movePin(e.id, chosen!));
+      save.disabled = true;
+      const choose = (coords: Coords, text: string) => {
+        chosen = coords;
+        save.disabled = false;
+        hint.textContent = text;
+      };
+      const close = node('button', t('admin.close'), { type: 'button', className: 'link' });
+      close.addEventListener('click', () => {
+        box.remove();
+        button.disabled = false;
+      });
+      try {
+        const { pickPlace } = await import('../lib/map.ts');
+        const show = await pickPlace(map, (coords) => choose(coords, t('admin.newPosition', { at: `${coords.lat}, ${coords.lng}` })));
+        const country = isCountry(e.country) ? e.country : 'US';
+        show({ coords: e.coords, approximate: e.approximate }, country);
+        hint.textContent = !e.coords
+          ? t('admin.noPin')
+          : t(e.approximate ? 'admin.centerPin' : 'admin.currentPin', { at: `${e.coords.lat}, ${e.coords.lng}` });
+        const find = node('button', t('admin.find'), { type: 'button', className: 'link' });
+        find.addEventListener('click', async () => {
+          find.disabled = true;
+          hint.textContent = t('form.looking');
+          const found = await lookUp(e);
+          const at = found.kind === 'elsewhere' ? found.there : found.location;
+          if (at.coords && !at.approximate) {
+            show(at, country);
+            const where = `${at.coords.lat}, ${at.coords.lng}`;
+            choose(at.coords, found.kind === 'elsewhere'
+              ? t('admin.foundIn', { city: `${found.city}, ${found.state}`, at: where }) : t('admin.found', { at: where }));
+          } else hint.textContent = t('admin.notFound');
+          find.disabled = false;
+        });
+        links.append(save, ...(e.address && e.city && e.state ? [find] : []), close);
+      } catch (error) {
+        hint.textContent = messageFor(error);
+        links.append(close);
+      }
+    });
+    return button;
+  }
+
+  function item(e: OwnedEvent) {
+    const links = node('div', '', { className: 'links' });
+    if (e.status !== 'hidden') links.append(node('a', t('account.view'), { href: livePath(e.id), target: '_blank' }));
+    links.append(
+      action(t(e.reviewed ? 'admin.unreview' : 'admin.review'), () => moderate(e.id, { reviewed: !e.reviewed })),
+      e.status === 'hidden'
+        ? action(t('admin.show'), () => moderate(e.id, { status: 'published' }))
+        : action(t('admin.hide'), () => moderate(e.id, { status: 'hidden' })),
+      pinButton(e),
+      action(t('account.delete'), () => deleteEvent(e.id), t('account.sureDelete', { title: e.title })),
+    );
+    const facts = [
+      countryName(e.country, pageLang()), t(`type.${e.eventType}`), t(`admin.${e.status}`), isPast(e, Date.now()) ? t('admin.ended') : '',
+      t(e.curated ? 'admin.curated' : 'admin.user'), t(e.reviewed ? 'admin.reviewed' : 'admin.notReviewed'),
+      !e.coords ? t('admin.withoutPin') : e.approximate ? t('admin.approximatePin') : '', t('admin.organizer', { id: e.organizerId }),
+    ];
+    const li = node('li');
+    li.append(
+      node('strong', e.title),
+      node('p', [formatDate(e), formatTime(e), formatPlace(e)].filter(Boolean).join(' · ')),
+      node('p', e.description, { className: 'description' }),
+      node('p', facts.filter(Boolean).join(' · '), { className: 'tag' }),
+      links,
+    );
+    return li;
+  }
+
+  // ---------------------------------------------------------------- CSV import
+
+  interface Ready {
+    row: ImportRow;
+    value: EventInput;
+    location: Location;
+  }
+
+  /** Excel on Windows may save CSV files as Windows-1252 instead of UTF-8. */
+  async function readText(file: File): Promise<string> {
+    const bytes = await file.arrayBuffer();
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch {
+      return new TextDecoder('windows-1252').decode(bytes);
+    }
+  }
+
+  function rowItem(r: ImportRow) {
+    const state = t(r.errors.length > 0 ? 'admin.error' : r.duplicate ? 'admin.skipped' : 'admin.valid');
+    const li = node('li');
+    li.append(
+      node('strong', t('admin.row', { line: r.line, title: r.title || t('admin.noTitle') })),
+      node('p', state, { className: 'tag' }),
+      ...r.errors.map((e) => node('p', e, { className: 'error' })),
+    );
+    return li;
+  }
+
+  function describe({ row, value, location }: Ready): string {
+    const where = t(row.coords ? 'admin.fromFile'
+      : !location.coords ? 'admin.noLocation' : location.approximate ? 'admin.cityCenter' : 'admin.addressFound');
+    const zone = value.country === 'US' ? '' : `, ${zoneLabel(value.timezone, pageLang())}`;
+    return t('admin.ready', { city: `${value.city}, ${value.state}, ${value.country}`, where: where + zone });
+  }
+
+  /** Finds the address of a row. When the map disagrees, waits until the admin chooses. */
+  async function resolvePlace(row: ImportRow, li: HTMLElement): Promise<Ready> {
+    const value = row.value!;
+    const tag = li.querySelector('.tag')!;
+    /** Waits until the admin presses one of the buttons. */
+    const choose = <T,>(choices: [string, T][]) =>
+      new Promise<T>((resolve) => {
+        const links = node('div', '', { className: 'links' });
+        for (const [text, answer] of choices) {
+          const button = node('button', text, { type: 'button', className: 'link' });
+          button.addEventListener('click', () => {
+            links.remove();
+            resolve(answer);
+          });
+          links.append(button);
+        }
+        li.append(links);
+      });
+    /** The position gives the time zone of the rows that have none. */
+    const finish = async (ready: Ready): Promise<Ready> => {
+      let { value } = ready;
+      const { country, state } = value;
+      let zone = value.timezone || (await zoneAt(country, state, ready.location.coords));
+      while (!value.timezone) {
+        if (!zone) {
+          tag.textContent = t('admin.zones', { city: `${value.city}, ${state}` });
+          zone = await choose(COUNTRIES[country].zones.map((z): [string, string] => [zoneLabel(z, pageLang()), z]));
+        }
+        const timed = withZone(value, zone);
+        if (timed) value = timed;
+        zone = null; // That time does not exist there, on the day when the clocks change.
+      }
+      const done = { ...ready, value };
+      tag.textContent = describe(done);
+      return done;
+    };
+    if (row.coords) return finish({ row, value, location: { coords: row.coords, approximate: false } });
+    tag.textContent = t('form.looking');
+    const found = await lookUp(value);
+    if (found.kind === 'ok') return finish({ row, value, location: found.location });
+
+    const written = `${value.city}, ${value.state}`;
+    const choices: [string, Ready][] = [];
+    if (found.kind === 'elsewhere') {
+      const other = `${found.city}, ${found.state}`;
+      tag.textContent = t('admin.elsewhere', { other, city: written });
+      choices.push([t('form.use', { city: other }), { row, value: moveTo(value, found.city, found.state), location: found.there }]);
+      choices.push([t('form.keep', { city: written }), { row, value, location: found.here }]);
+    } else {
+      tag.textContent = t('admin.unknownCity', { city: written });
+      choices.push([t('form.keep', { city: written }), { row, value, location: found.location }]);
+    }
+    return finish(await choose(choices));
+  }
+
+  function setUpImport(uid: string) {
+    const input = el<HTMLInputElement>('csv');
+    const start = el<HTMLButtonElement>('csv-import');
+    const tell = (text: string) => (el('csv-message').textContent = text);
+    let ready: Ready[] = [];
+    let turn = 0;
+
+    input.addEventListener('change', async () => {
+      const mine = ++turn; // Another file may be chosen while this one is checked.
+      start.hidden = true;
+      ready = [];
+      el('csv-rows').replaceChildren();
+      tell('');
+      const file = input.files?.[0];
+      if (!file) return;
+      let rows: ImportRow[];
+      let existing: OwnedEvent[];
+      try {
+        // Read again, so that events added meanwhile count as duplicates.
+        existing = await listAllEvents();
+        rows = readImport(await readText(file), existing, Date.now());
+      } catch (error) {
+        if (mine === turn) tell(messageFor(error));
+        return;
+      }
+      if (mine !== turn) return;
+      const items = rows.map(rowItem);
+      el('csv-rows').replaceChildren(...items);
+      const bad = rows.filter((r) => r.errors.length > 0).length;
+      if (bad > 0) {
+        tell(t('admin.badRows', { bad, all: rows.length }));
+        return;
+      }
+      const pending = rows.filter((r) => !r.duplicate).length;
+      if (pending === 0) {
+        tell(t('admin.allExist'));
+        return;
+      }
+      let checked = 0;
+      const progress = () => tell(t('admin.checked', { n: checked, all: pending }));
+      progress();
+      const resolved = await Promise.all(
+        rows.flatMap((row, i) =>
+          row.duplicate ? [] : [resolvePlace(row, items[i]).then((r) => {
+            checked++;
+            if (mine === turn) progress();
+            return r;
+          })],
+        ),
+      );
+      if (mine !== turn) return;
+      // The time zone is known only now.
+      const there = new Set(existing.map((e) => duplicateKey(e.title, e.startAt, e.citySlug)));
+      ready = resolved.filter(({ value }) => !there.has(duplicateKey(value.title, value.startAt, value.citySlug)));
+      if (ready.length === 0) return tell(t('admin.allExist'));
+      tell(t('admin.eventsReady', { n: ready.length }));
+      start.textContent = t('admin.import', { n: ready.length });
+      start.hidden = false;
+    });
+
+    start.addEventListener('click', async () => {
+      start.hidden = true;
+      input.disabled = true;
+      let done = 0;
+      try {
+        // Taking the city the map found can turn two rows into the same event.
+        const written = new Set<string>();
+        for (const { row, value, location } of ready) {
+          tell(t('admin.importing', { n: done + 1, all: ready.length }));
+          const key = duplicateKey(value.title, value.startAt, value.citySlug);
+          if (!written.has(key)) await createEvent(uid, value, location, row.imageUrl, row.externalUrl);
+          written.add(key);
+          done++;
+        }
+        tell(t('admin.imported', { n: written.size }));
+      } catch (error) {
+        tell(t('admin.stopped', { n: done, all: ready.length, error: messageFor(error) }));
+      }
+      input.disabled = false;
+      input.value = '';
+      el('csv-rows').replaceChildren();
+      await reload().catch((error) => say(messageFor(error)));
+    });
+  }
+
+  withUser(async (user) => {
+    try {
+      if (!(await isAdmin(user.uid))) {
+        say(t('admin.notAdmin'));
+        return;
+      }
+      await reload();
+      filter.addEventListener('change', render);
+      setUpImport(user.uid);
+      el('admin').hidden = false;
+      say('');
+    } catch (error) {
+      say(messageFor(error));
+    }
+  });
+</script>

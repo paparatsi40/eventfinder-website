@@ -16,6 +16,8 @@ const required = [
   'privacy.html', 'terms.html', 'delete-account.html',
   'e/index.html', 'post-your-event/index.html', 'my-events/index.html', 'admin/index.html', 'flyer-maker/index.html', 'events-template.csv', 'events.json', 'elsewhere.json',
   ...pilot.map((c) => `${c}/index.html`),
+  'es/index.html', 'es/404.html', 'es/privacy.html', 'es/terms.html', 'es/delete-account.html', 'es/events.json',
+  ...['e', 'post-your-event', 'my-events', 'admin', 'flyer-maker'].map((p) => `es/${p}/index.html`),
 ];
 for (const f of required) if (!existsSync(join(dist, f))) problems.push(`missing ${f}`);
 // A folder with the same name would turn /privacy into a redirect to /privacy/.
@@ -50,7 +52,7 @@ for (const f of files) {
   }
 }
 
-for (const p of ['/404', '/e/', '/my-events/', '/admin/'])
+for (const p of ['/404', '/e/', '/my-events/', '/admin/'].flatMap((x) => [x, `/es${x}`]))
   if (!hidden.includes(p)) problems.push(`${p}: must be noindex`);
 for (const f of readdirSync(join(dist, '_astro')))
   if (f.endsWith('.js') && read(`_astro/${f}`).includes('demo-eventfinder')) problems.push(`${f}: built for the emulators`);
@@ -58,6 +60,24 @@ for (const f of readdirSync(join(dist, '_astro')))
 if (redirects.length !== pilot.length) problems.push(`expected ${pilot.length} redirects, found ${redirects.length}`);
 for (const f of files) {
   if (/fonts\.(googleapis|gstatic)\.com/.test(read(f))) problems.push(`${toPath(f)}: asks Google for fonts`);
+}
+// Every page has its pair: the same rules for search engines, and each one names both.
+const pairOf = (p) => (p === '/es/' || p.startsWith('/es/') ? p.slice(3) : `/es${p}`);
+for (const [list, name] of [[indexable, 'indexable'], [hidden, 'noindex']])
+  for (const p of list) if (!list.includes(pairOf(p))) problems.push(`${p}: ${pairOf(p)} is not ${name} too`);
+for (const f of files) {
+  const [html, path] = [read(f), toPath(f)];
+  if (html.includes('http-equiv="refresh"')) continue;
+  const spanish = path.startsWith('/es/');
+  if (!html.includes(`<html lang="${spanish ? 'es' : 'en'}"`)) problems.push(`${path}: wrong lang`);
+  const english = spanish ? path.slice(3) : path;
+  const wanted = /rel="canonical"/.test(html) ? `en ${SITE}${english}|es ${SITE}/es${english}|x-default ${SITE}${english}` : '';
+  const alternates = [...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)"/g)].map((m) => `${m[1]} ${m[2]}`).join('|');
+  if (alternates !== wanted) problems.push(`${path}: hreflang is ${alternates}`);
+  // Links of a Spanish page stay in Spanish, except the ones that change the language.
+  if (spanish) for (const [tag, href] of html.matchAll(/<a\b[^>]*href="(\/[^"]*)"[^>]*>/g)) {
+    if (!href.startsWith('/es/') && !tag.includes('data-language') && !tag.includes('download')) problems.push(`${path}: links to ${href}`);
+  }
 }
 if (!indexable.includes('/flyer-maker/')) problems.push('/flyer-maker/: must be indexable');
 const fontNames = readdirSync(join(dist, 'fonts')).filter((f) => f.endsWith('.woff2')).map((f) => f.replace('.woff2', ''));
@@ -70,7 +90,7 @@ for (const f of files) {
   }
 }
 try {
-  if (!Array.isArray(JSON.parse(read('events.json')))) problems.push('events.json is not a list');
+  for (const f of ['events.json', 'es/events.json']) if (!Array.isArray(JSON.parse(read(f)))) problems.push(`${f} is not a list`);
 } catch { problems.push('events.json is not valid'); }
 
 const listed = [...read('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1].replace(SITE, ''));

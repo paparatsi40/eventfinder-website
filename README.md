@@ -14,6 +14,16 @@ The look (colors, fonts, spaces, one color per type of event) is in `src/lib/bra
 it, run `node scripts/make-icons.mjs` to redraw the icons. Fonts are served from `public/fonts`, under
 the SIL Open Font License.
 
+## Languages
+
+English is at the root and Spanish under `/es/`, with the same pages.
+
+- `src/i18n/en.ts` and `src/i18n/es.ts` have all the texts. A test fails if a text is missing in one of them.
+- `src/views` has each page once, with its language; `src/pages` and `src/pages/es` only choose it.
+- A page sends to the browser only the sections of its own dictionary that its scripts use (`texts` in `Base.astro`).
+- The legal pages are separate files in each language. The English ones prevail: change them first.
+- A flyer can be in either language on any page, so its words are in `src/lib/flyer/content.ts`.
+
 ## Countries
 
 `ACTIVE_COUNTRIES` in `src/lib/countries.ts` is the only list to change to open or close a country. The data of

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import '../src/i18n/all.ts';
 import { CSV_HEADERS, parseCsv, readImport } from '../src/lib/csv-import.ts';
 import { EVENT_TYPES } from '../src/lib/event-types.ts';
 import {
-  eventFields, moveTo, newEventFields, readPrice, toRaw, validateEvent, withZone, zonedToUtc, type RawEvent,
+  eventFields, moveTo, newEventFields, toRaw, validateEvent, withZone, zonedToUtc, type RawEvent,
 } from '../src/lib/event-input.ts';
 import { isIndexable, parseEventData } from '../src/lib/events.ts';
 

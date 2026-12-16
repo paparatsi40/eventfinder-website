@@ -215,3 +215,14 @@ main:has(#browse) { flex: 1 0 auto; min-height: 100vh; }
 #no-results h2:has(+ #not-here:not([hidden])) { text-wrap: balance; }
 
 #zone-change { margin-left: var(--space-2); }
+
+.language { margin-left: auto; padding-block: .625rem; font-size: .9375rem; font-weight: 700; }
+.offer { background: var(--soft); border-bottom: var(--border); font-size: .9375rem; }
+.offer .wrap { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding-block: .375rem; }
+.offer p { margin: 0; }
+.site-footer .languages { display: flex; align-items: center; gap: var(--space-3); color: var(--ink); }
+@media (max-width: 24rem) {
+  .site-header .btn { padding-inline: .875rem; } /* Both in one row, also in Spanish. */
+  .form .row:has([name='state']) { grid-template-columns: 1fr; } /* For the long names of some regions. */
+}
+#filter { margin-left: .5rem; }

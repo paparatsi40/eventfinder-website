@@ -1,11 +1,16 @@
-// /events.json: every upcoming event, for the search box and the map.
-import { EVENT_TYPES, type EventType } from './event-types.ts';
-import { endsAt, eventPath, formatCity, formatDate, formatPlace, formatPrice, formatShort, formatTime, formatWhere, type SiteEvent } from './events.ts';
+// /events.json and /es/events.json: every upcoming event, for the search box and the map.
+import { localPath, pageLang, t } from '../i18n/index.ts';
+import type { EventType } from './event-types.ts';
+import {
+  endsAt, eventPath, formatCity, formatDate, formatPlace, formatPrice, formatShort, formatTime, formatWhere, revisionOf, type SiteEvent,
+} from './events.ts';
 import { COUNTRIES, countryName, isCountry } from './countries.ts';
 import { slugBase, STATES } from './places.ts';
 
 export interface FeedEvent {
   id: string;
+  /** Changes with the event: revisionOf. */
+  rev: string;
   path: string;
   title: string;
   /** The whole date and time, for the map. */
@@ -42,18 +47,19 @@ const placeNames = (e: SiteEvent): string =>
     ? (STATES[e.state]?.name ?? '')
     : [isCountry(e.country) ? COUNTRIES[e.country].codes?.[e.state] : '', ...['en', 'es'].map((l) => countryName(e.country, l))].join(' ');
 
-export const toFeed = (e: SiteEvent, now = Date.now()): FeedEvent => ({
+export const toFeed = (e: SiteEvent, now = Date.now(), lang = pageLang()): FeedEvent => ({
   id: e.id,
-  path: eventPath(e),
+  rev: revisionOf(e),
+  path: localPath(eventPath(e), lang),
   title: e.title,
-  when: [formatDate(e), formatTime(e)].filter(Boolean).join(' · '),
-  short: formatShort(e, now),
-  where: formatWhere(e),
-  price: formatPrice(e),
+  when: [formatDate(e, lang), formatTime(e, lang)].filter(Boolean).join(' · '),
+  short: formatShort(e, now, lang),
+  where: formatWhere(e, lang),
+  price: formatPrice(e, lang),
   type: e.eventType,
   image: e.imageUrl,
   citySlug: e.citySlug,
-  city: formatCity(e, false),
+  city: formatCity(e, lang, false),
   country: e.country,
   day: e.legacyDate ?? 0,
   end: endsAt(e) ?? 0,
@@ -62,7 +68,7 @@ export const toFeed = (e: SiteEvent, now = Date.now()): FeedEvent => ({
   approximate: e.approximate,
   text: normalize(
     [
-      e.title, EVENT_TYPES[e.eventType].name, formatPlace(e), e.legacyLocation, placeNames(e),
+      e.title, t(`type.${e.eventType}`, {}, lang), formatPlace(e, lang), e.legacyLocation, placeNames(e),
       e.description.slice(0, MAX_DESCRIPTION),
     ].join(' '),
   ),

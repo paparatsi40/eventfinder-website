@@ -1,4 +1,5 @@
-// From the canvas to a file. Everything happens in the browser.
+// From the canvas to a file. Everything happens in the browser.import { t } from '../../i18n/index.ts';
+
 
 /** Letter, in points. */
 const PAGE = { width: 612, height: 792 };
@@ -50,7 +51,7 @@ export function pdfOf(jpeg: Uint8Array, width: number, height: number, title: st
 const blobOf = (canvas: HTMLCanvasElement, type: string, quality?: number) =>
   new Promise<Blob>((resolve, reject) =>
     canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error('The flyer could not be saved. Close other tabs and try again.'))),
+      (blob) => (blob ? resolve(blob) : reject(new Error(t('flyer.noMemory')))),
       type,
       quality,
     ),

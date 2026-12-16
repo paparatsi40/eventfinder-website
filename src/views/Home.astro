@@ -1,0 +1,93 @@
+---
+import Browse from '../components/Browse.astro';
+import CityList from '../components/CityList.astro';
+import EventList from '../components/EventList.astro';
+import TypeIcon from '../components/TypeIcon.astro';
+import { localPath, textsOf, type Key, type Lang } from '../i18n/index.ts';
+import Base from '../layouts/Base.astro';
+import { TYPE_LOOKS } from '../lib/brand.ts';
+import { upcomingCities } from '../lib/cities.ts';
+import type { EventType } from '../lib/event-types.ts';
+import { isUpcoming } from '../lib/events.ts';
+import { BUILD_TIME, loadEvents } from '../lib/load-events.ts';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const tr = textsOf(lang);
+const to = (path: string) => localPath(path, lang);
+
+const upcoming = (await loadEvents()).filter((e) => isUpcoming(e, BUILD_TIME));
+const cities = upcomingCities(upcoming, BUILD_TIME);
+// The other types are in the list above the events.
+const tiles: [EventType, Key][] = [
+  ['yard-sale', 'page.tileSales'], ['farmers-market', 'page.tileMarkets'], ['music', 'page.tileMusic'],
+  ['community', 'page.tileCommunity'], ['sports', 'page.tileSports'], ['church', 'page.tileFaith'],
+];
+---
+
+<Base
+  lang={lang}
+  title={tr('page.homeTitle')}
+  description={tr('page.homeDescription')}
+  path="/"
+  texts={['type', 'site']}
+>
+  <div class="hero home">
+    <div class="wrap">
+      <div>
+        <h1>{tr('page.homeHeading')}</h1>
+        <p>{tr('page.homeIntro')}</p>
+        <form class="search" id="search" role="search">
+          <input type="search" name="q" aria-label={tr('page.searchLabel')} placeholder={tr('page.searchLabel')} autocomplete="off" />
+          <button class="btn">{tr('page.search')}</button>
+        </form>
+      </div>
+      <div class="posters" aria-hidden="true">
+        <div class="type-music">{tr('page.poster1')}<br />{tr('page.poster1b')}<small>{tr('page.poster1c')}</small></div>
+        <div class="type-arts">{tr('page.poster2')}<small>{tr('page.poster2b')}</small></div>
+        <div>{tr('page.poster3')}<small>{tr('page.poster3b')}</small><b>{tr('page.poster3c')}</b></div>
+      </div>
+    </div>
+  </div>
+  <div class="wrap">
+    <section id="types">
+      <h2>{tr('page.byType')}</h2>
+      <div class="types">
+        {tiles.map(([type, name]) => (
+          <a
+            class={`type-${type}`}
+            href={to(`/?type=${type}#browse`)}
+            data-type={type}
+            style={TYPE_LOOKS[type].photo && `background-image: url(${TYPE_LOOKS[type].photo})`}
+          >
+            <TypeIcon type={type} />
+            {tr(name)}
+          </a>
+        ))}
+      </div>
+    </section>
+    <Browse events={upcoming} lang={lang} title={tr('page.comingUp')}>
+      <section hidden={upcoming.length === 0}>
+        <EventList events={upcoming} lang={lang} limit={24} />
+      </section>
+    </Browse>
+    <section id="cities" hidden={cities.length === 0}>
+      <h2>{tr('page.byCity')}</h2>
+      <CityList cities={cities} lang={lang} />
+    </section>
+  </div>
+  <div class="band">
+    <div class="wrap">
+      <div>
+        <h2>{tr('page.hosting')}</h2>
+        <p>{tr('page.hostingText')}</p>
+      </div>
+      <div class="actions">
+        <a class="btn yellow" href={to('/post-your-event/')}>{tr('page.post')}</a>
+        <a class="btn outline" href={to('/flyer-maker/')}>{tr('page.makeFlyer')}</a>
+      </div>
+    </div>
+  </div>
+</Base>

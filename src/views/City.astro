@@ -1,0 +1,58 @@
+---
+// A city with upcoming events.
+import Browse from '../components/Browse.astro';
+import CityList from '../components/CityList.astro';
+import EventList from '../components/EventList.astro';
+import { localPath, textsOf, type Lang } from '../i18n/index.ts';
+import Base from '../layouts/Base.astro';
+import type { City } from '../lib/cities.ts';
+import { formatCity, isThisWeekend } from '../lib/events.ts';
+import { BUILD_TIME } from '../lib/load-events.ts';
+
+interface Props {
+  lang: Lang;
+  city: City;
+  others: City[];
+}
+const { lang, city, others } = Astro.props;
+const tr = textsOf(lang);
+const to = (path: string) => localPath(path, lang);
+
+const name = { city: formatCity({ ...city, city: city.name }, lang) };
+const weekend = city.events.filter((e) => isThisWeekend(e, BUILD_TIME, e.timezone));
+const later = city.events.filter((e) => !weekend.includes(e));
+---
+
+<Base
+  lang={lang}
+  title={tr('page.cityTitle', name)}
+  description={tr('page.cityDescription', name)}
+  path={`/${city.slug}/`}
+  texts={['type', 'site']}
+  noindex={!city.indexable}
+>
+  <div class="hero">
+    <div class="wrap">
+      <p class="crumbs"><a href={to('/')}>{tr('page.allCities')}</a></p>
+      <h1>{tr('page.cityHeading', name)}</h1>
+    </div>
+  </div>
+  <div class="wrap">
+    <Browse events={city.events} city={city.slug} lang={lang}>
+      <section hidden={weekend.length === 0}>
+        <h2>{tr('page.weekend')}</h2>
+        <EventList events={weekend} group="weekend" lang={lang} />
+      </section>
+      <section hidden={later.length === 0}>
+        <h2>{tr('page.comingUp')}</h2>
+        <EventList events={later} group="later" lang={lang} />
+      </section>
+    </Browse>
+    {others.length > 0 && (
+      <section>
+        <h2>{tr('page.otherCities')}</h2>
+        <CityList cities={others} lang={lang} />
+      </section>
+    )}
+  </div>
+</Base>

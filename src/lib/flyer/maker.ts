@@ -1,5 +1,6 @@
-// Behavior of src/pages/flyer-maker/index.astro. Nothing is sent or saved anywhere.
+// Behavior of src/views/Flyer.astro. Nothing is sent or saved anywhere.
 import { encode } from 'uqr';
+import { pageLang, t, type Key } from '../../i18n/index.ts';
 import { isEventType } from '../event-types.ts';
 import { isValidId, isVisible, slugify, type SiteEvent } from '../events.ts';
 import { loadEvent } from '../live.ts';
@@ -14,6 +15,9 @@ import { FIRST, FORMATS, render, TEMPLATES, type Choice, type Format, type Templ
 /** The preview of a page to print is smaller than its file; both have the same layout. */
 const PREVIEW = 1080;
 const SMALL = 216;
+
+/** Templates, colors and the rest have their names in English in the code. */
+const nameOf = (name: string) => t(`names.${name}` as Key);
 
 const templateOf = (id: TemplateId): Template => TEMPLATES[id];
 const form = el<HTMLFormElement>('flyer');
@@ -30,14 +34,16 @@ function typedFacts(): Facts {
   const at = (time: string) => Date.parse(`${date}T${time || '00:00'}Z`);
   const start = date ? at(from) : null;
   const end = start !== null && from && to ? at(to) + (to <= from ? 86_400_000 : 0) : null;
-  const price = get('price').replace(/[$\s]/g, '');
+  const written = get('price');
+  const price = written.replace(/[$\s]/g, '');
+  const number = /^\d+([.,]\d{1,2})?$/.test(price) ? Number(price.replace(',', '.')) : null;
   const type = get('type');
   return {
     title: get('title'), type: isEventType(type) ? type : 'other',
     start: Number.isFinite(start) ? start : null, end: Number.isFinite(end) ? end : null, timed: from !== '', timezone: 'UTC',
     venue: get('venue'), street: get('street'), city: get('city'), details: get('details'),
-    price: /^(free|gratis|0)$/i.test(price) ? 0 : /^\d+([.,]\d{1,2})?$/.test(price) ? Number(price.replace(',', '.')) : null,
-    url: null,
+    price: /^(free|gratis|0)$/i.test(price) ? 0 : number,
+    priceText: number === null && !/^(free|gratis)?$/i.test(price) ? written : '',
   };
 }
 
@@ -45,25 +51,26 @@ async function start(): Promise<void> {
   const id = new URLSearchParams(location.search).get('id');
   let event: SiteEvent | null = null;
   if (id !== null) {
-    say('Loading the event…');
+    say(t('flyer.loadingEvent'));
     try {
       event = isValidId(id) ? await loadEvent(id) : null;
     } catch {
-      return void say('We could not load this event. Check your connection and try again.');
+      return void say(t('site.notLoaded'));
     }
-    if (!event || !isVisible(event)) return void say('We could not find this event. It may have been removed.');
-    if (event.status === 'cancelled') return void say('This event has been cancelled, so it cannot have a flyer.');
+    if (!event || !isVisible(event)) return void say(t('site.notFound'));
+    if (event.status === 'cancelled') return void say(t('flyer.cancelled'));
   }
-  say('Loading the templates…');
+  say(t('flyer.loadingTemplates'));
   try {
     await loadFonts();
   } catch {
-    return void say('The fonts of the templates did not load. Check your connection and reload the page.');
+    return void say(t('flyer.noFonts'));
   }
-  if (event) el('flyer-intro').textContent = `For “${event.title}”. Pick a template and download it.`;
+  if (event) el('flyer-intro').textContent = t('flyer.forEvent', { title: event.title });
   details.hidden = event !== null;
 
-  const cells = event ? qrOf(flyerUrl(event.id)) : null;
+  /** The code opens the page of the event in the language of the flyer. */
+  const codes = event && { en: qrOf(flyerUrl(event.id, 'en')), es: qrOf(flyerUrl(event.id, 'es')) };
   const ownPicture = event?.imageUrl ?? null;
   let eventImage: ImageBitmap | null = null;
   let uploaded: ImageBitmap | null = null;
@@ -80,11 +87,11 @@ async function start(): Promise<void> {
   const first = FIRST[latest.type];
   const ids = Object.keys(TEMPLATES) as TemplateId[];
   el('flyer-templates').append(
-    ...[first, ...ids.filter((t) => t !== first)].map((t) => {
+    ...[first, ...ids.filter((id) => id !== first)].map((id) => {
       const small = node('canvas', '', { width: SMALL, height: (SMALL * 5) / 4 });
       small.setAttribute('aria-hidden', 'true');
-      thumbs.set(t, small);
-      return option('template', t, t === first, small, node('span', templateOf(t).name));
+      thumbs.set(id, small);
+      return option('template', id, id === first, small, node('span', nameOf(templateOf(id).name)));
     }),
   );
   const templateNow = () => chosen('template') as TemplateId;
@@ -101,11 +108,11 @@ async function start(): Promise<void> {
           part.style.background = color;
           return part;
         }));
-        return option('palette', String(i), i === 0, sample, node('span', p.name));
+        return option('palette', String(i), i === 0, sample, node('span', nameOf(p.name)));
       }),
     );
     el('flyer-backgrounds').replaceChildren(
-      ...template.backgrounds.map((b, i) => option('background', b, i === 0, node('span', BACKGROUND_NAMES[b]))),
+      ...template.backgrounds.map((b, i) => option('background', b, i === 0, node('span', nameOf(BACKGROUND_NAMES[b])))),
     );
     el('flyer-picture').hidden = !template.photo;
   }
@@ -132,7 +139,7 @@ async function start(): Promise<void> {
   const choiceNow = (): Choice => ({
     template: templateNow(), palette: Number(chosen('palette')), background: chosen('background') as Background, format: formatNow(),
   });
-  const extras = () => ({ cells, image: imageNow(), type: latest.type });
+  const extras = () => ({ cells: codes && codes[languageNow()], image: imageNow(), type: latest.type });
 
   // ---------- drawing
   let frame = 0;
@@ -140,7 +147,9 @@ async function start(): Promise<void> {
   function drawNow() {
     const content = contentNow();
     render(canvas, choiceNow(), content, extras(), Math.min(PREVIEW, FORMATS[formatNow()].width));
-    canvas.setAttribute('aria-label', `Flyer: ${[content.title, content.shortDate, content.time, content.venue, content.address, content.badge].filter(Boolean).join(', ')}`);
+    canvas.setAttribute('aria-label', t('flyer.label', {
+      facts: [content.title, content.shortDate, content.time, content.venue, content.address, content.badge].filter(Boolean).join(', '),
+    }));
   }
   function draw() {
     cancelAnimationFrame(frame);
@@ -179,7 +188,7 @@ async function start(): Promise<void> {
       select('upload');
       draw();
     } catch {
-      el('picture-message').textContent = 'This image cannot be read. Use a JPG, PNG or WebP file.';
+      el('picture-message').textContent = t('flyer.badImage');
     }
   });
 
@@ -193,7 +202,7 @@ async function start(): Promise<void> {
     }
   })();
   function showFormat() {
-    el('flyer-download').textContent = formatNow() === 'letter' ? 'Download PDF' : 'Download PNG';
+    el('flyer-download').textContent = t(formatNow() === 'letter' ? 'flyer.pdf' : 'flyer.png');
     el('flyer-share').hidden = !shares;
   }
   async function makeFile(): Promise<File> {
@@ -207,19 +216,19 @@ async function start(): Promise<void> {
   }
   async function run(action: (file: File) => Promise<void> | void) {
     buttons.forEach((b) => (b.disabled = true));
-    say('Preparing the file…');
+    say(t('flyer.preparing'));
     try {
       await action(await makeFile());
     } catch (error) {
       console.error(error);
-      say(error instanceof Error && error.name === 'Error' ? error.message : 'The flyer could not be saved. Try again.');
+      say(error instanceof Error && error.name === 'Error' ? error.message : t('flyer.notSaved'));
     } finally {
       buttons.forEach((b) => (b.disabled = false));
     }
   }
   const save = (file: File) => {
     download(file);
-    say(`Saved as ${file.name}.`);
+    say(t('flyer.saved', { name: file.name }));
   };
   el('flyer-download').addEventListener('click', () => void run(save));
   el('flyer-share').addEventListener('click', () =>
@@ -236,6 +245,7 @@ async function start(): Promise<void> {
   );
 
   // ---------- ready
+  form.querySelector<HTMLInputElement>(`[name=language][value=${pageLang()}]`)!.checked = true;
   showColors();
   showSuggestions();
   showFormat();
@@ -251,7 +261,7 @@ async function start(): Promise<void> {
       if (!uploaded) select('event');
     } else {
       el('event-picture').hidden = true;
-      el('picture-message').textContent = 'We could not use the picture of the event here yet. Choose the file to add it.';
+      el('picture-message').textContent = t('flyer.noPicture');
     }
     draw();
   }

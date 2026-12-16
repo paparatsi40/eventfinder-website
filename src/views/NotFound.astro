@@ -1,0 +1,35 @@
+---
+import { localPath, textsOf, type Lang } from '../i18n/index.ts';
+import Base from '../layouts/Base.astro';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const tr = textsOf(lang);
+const to = (path: string) => localPath(path, lang);
+---
+
+<Base lang={lang} title={tr('page.missingTitle')} description={tr('page.missingDescription')} noindex>
+  <div class="wrap event">
+    <h1>{tr('page.missing')}</h1>
+    <p>{tr('page.missingText')}</p>
+    <a class="btn" href={to('/')}>{tr('page.browse')}</a>
+  </div>
+</Base>
+
+{/* GitHub Pages answers every missing address with /404.html, in English. */}
+<script>
+  import { localPath, type Lang } from '../i18n/index.ts';
+
+  const lang: Lang = location.pathname.startsWith('/es/') ? 'es' : 'en';
+  const path = location.pathname.replace(/^\/es\//, '/');
+  // An event link whose page is not built yet, or whose title changed: the id
+  // at the end is enough to load it live.
+  const id = path.match(/^\/event\/(?:.*-)?([A-Za-z0-9]{20})\/?$/)?.[1];
+  // A city page exists only while the city has upcoming events.
+  const city = path.match(/^\/([a-z0-9-]+-[a-z]{2}|[a-z]{2,}\/[a-z0-9-]+-[a-z0-9-]+)\/?$/)?.[1];
+  if (id) location.replace(localPath(`/e/?id=${id}`, lang));
+  else if (city) location.replace(localPath(`/?q=${encodeURIComponent(city.replace(/^.*\//, '').replaceAll('-', ' '))}`, lang));
+  else if (lang === 'es' && document.documentElement.lang !== 'es') location.replace('/es/404.html');
+</script>

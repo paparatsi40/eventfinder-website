@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import '../src/i18n/all.ts';
 import { parseEvent } from '../src/lib/events.ts';
 import { toFeed } from '../src/lib/feed.ts';
 import { forgetLive, loadUpcoming, MAX_READ, mergeFeed } from '../src/lib/live.ts';

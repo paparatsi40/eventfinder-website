@@ -1,35 +1,62 @@
 ---
 import '../styles/global.css';
+import { DICTIONARIES, sectionsOf } from '../i18n/all.ts';
+import { LANGS, localPath, textsOf, type Lang, type Section } from '../i18n/index.ts';
 import { BRAND_CSS, COLORS, FONTS, MARK } from '../lib/brand.ts';
 import { jsonForScript } from '../lib/events.ts';
 import { PLAY_URL, SITE_NAME, SITE_URL, SUPPORT_EMAIL } from '../lib/site.ts';
 
 interface Props {
+  lang: Lang;
   title: string;
   description: string;
-  /** Path of the canonical URL. Left out on pages that have none (404, /e/). */
+  /** Path of the canonical URL, without the language. Left out on pages that have none. */
   path?: string;
+  /** The path of a page without a canonical URL, to change its language. */
+  livePath?: string;
+  /** Sections of the dictionary that the scripts of the page use. */
+  texts?: Section[];
   noindex?: boolean;
   image?: string | null;
   jsonLd?: Record<string, unknown> | null;
 }
 
-const { title, description, path, noindex = false, image, jsonLd } = Astro.props;
-const canonical = path ? new URL(path, SITE_URL).href : null;
+const { lang, title, description, path, livePath, texts = [], noindex = false, image, jsonLd } = Astro.props;
+const tr = textsOf(lang);
+const to = (p: string) => localPath(p, lang);
+const urlOf = (l: Lang) => new URL(localPath(path!, l), SITE_URL).href;
+const canonical = path ? urlOf(lang) : null;
 const ogImage = image ?? `${SITE_URL}/og.png`;
+
+const NAMES = { en: 'English', es: 'Español' };
+const other: Lang = lang === 'en' ? 'es' : 'en';
+const pair = path ?? livePath;
+const otherHref = localPath(pair ?? '/', other);
+const notice = DICTIONARIES[other].offer;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {/* Only for people who chose the other language here before. Nobody is sent away for the language of their browser. */}
+    {pair && (
+      <script is:inline define:vars={{ other, otherHref }}>
+        try {
+          if (localStorage.getItem('lang') === other) location.replace(otherHref + location.search + location.hash);
+        } catch {}
+      </script>
+    )}
     <title>{title}</title>
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex" />}
     {canonical && <link rel="canonical" href={canonical} />}
+    {canonical && LANGS.map((l) => <link rel="alternate" hreflang={l} href={urlOf(l)} />)}
+    {canonical && <link rel="alternate" hreflang="x-default" href={urlOf('en')} />}
     <meta property="og:site_name" content={SITE_NAME} />
     <meta property="og:type" content="website" />
+    <meta property="og:locale" content={lang === 'es' ? 'es_LA' : 'en_US'} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     {canonical && <meta property="og:url" content={canonical} />}
@@ -45,29 +72,76 @@ const ogImage = image ?? `${SITE_URL}/og.png`;
     {jsonLd && <script is:inline type="application/ld+json" set:html={jsonForScript(jsonLd)} />}
   </head>
   <body>
-    <a class="skip" href="#main">Skip to content</a>
+    <a class="skip" href="#main">{tr('page.skip')}</a>
+    {lang === 'en' && pair && (
+      <>
+      <aside class="offer" id="offer" lang={other} hidden>
+        <div class="wrap">
+          <p>{notice.text} <a href={otherHref} hreflang={other} data-language={other}>{notice.link}</a></p>
+          <button class="link" type="button">{notice.close}</button>
+        </div>
+      </aside>
+      <script is:inline>
+        // Here, before the rest is drawn, so that nothing moves.
+        (() => {
+          const offer = document.getElementById('offer');
+          try {
+            if (!navigator.language.toLowerCase().startsWith('es') || localStorage.getItem('lang') || localStorage.getItem('offer-closed')) return;
+          } catch {
+            return; // It could not be closed for good.
+          }
+          offer.hidden = false;
+          offer.querySelector('button').addEventListener('click', () => {
+            offer.hidden = true;
+            localStorage.setItem('offer-closed', '1');
+          });
+        })();
+      </script>
+      </>
+    )}
     <header class="site-header">
       <div class="wrap">
-        <a class="brand" href="/"><svg viewBox="0 0 192 192" aria-hidden="true" set:html={MARK} />{SITE_NAME}</a>
+        <a class="brand" href={to('/')}><svg viewBox="0 0 192 192" aria-hidden="true" set:html={MARK} />{SITE_NAME}</a>
+        <a class="language" href={otherHref} hreflang={other} lang={other} data-language={other}>{NAMES[other]}</a>
         <div class="actions">
-          <a class="btn" href="/post-your-event/">Post your event</a>
-          <a class="btn outline" href={PLAY_URL}>Get the app</a>
+          <a class="btn" href={to('/post-your-event/')}>{tr('page.post')}</a>
+          <a class="btn outline" href={PLAY_URL}>{tr('page.app')}</a>
         </div>
       </div>
     </header>
     <main id="main"><slot /></main>
     <footer class="site-footer">
       <div class="wrap">
-        <nav aria-label="Footer">
-          <a href="/my-events/">My events</a>
-          <a href="/flyer-maker/">Flyer maker</a>
-          <a href="/privacy">Privacy Policy</a>
-          <a href="/terms">Terms of Service</a>
-          <a href="/delete-account">Delete account</a>
-          <a href={`mailto:${SUPPORT_EMAIL}`}>Contact</a>
+        <nav aria-label={tr('page.footer')}>
+          <a href={to('/my-events/')}>{tr('page.myEvents')}</a>
+          <a href={to('/flyer-maker/')}>{tr('page.flyerMaker')}</a>
+          <a href={to('/privacy')}>{tr('page.privacy')}</a>
+          <a href={to('/terms')}>{tr('page.terms')}</a>
+          <a href={to('/delete-account')}>{tr('page.deleteAccount')}</a>
+          <a href={`mailto:${SUPPORT_EMAIL}`}>{tr('page.contact')}</a>
         </nav>
-        <p>© {new Date().getUTCFullYear()} EventFinder. All rights reserved. Location data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. City names from <a href="https://www.geonames.org/">GeoNames</a>.</p>
+        <p class="languages">
+          <span>{tr('page.language')}:</span>
+          {LANGS.map((l) =>
+            l === lang
+              ? <strong lang={l} aria-current="true">{NAMES[l]}</strong>
+              : <a href={otherHref} hreflang={l} lang={l} data-language={l}>{NAMES[l]}</a>,
+          )}
+        </p>
+        <p>© {new Date().getUTCFullYear()} EventFinder. {tr('page.rights')} <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> {tr('page.contributors')} <a href="https://www.geonames.org/">GeoNames</a>.</p>
       </div>
     </footer>
+    <script is:inline>
+      // The choice is kept in this browser, and the same search or event opens in the other language.
+      for (const link of document.querySelectorAll('[data-language]')) {
+        link.addEventListener('click', () => {
+          try {
+            localStorage.setItem('lang', link.dataset.language);
+          } catch {}
+          link.href = link.pathname + location.search + location.hash;
+        });
+      }
+    </script>
+    {texts.length > 0 && <script is:inline type="application/json" id="texts" set:html={jsonForScript(sectionsOf(lang, texts))} />}
   </body>
 </html>

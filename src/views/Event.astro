@@ -1,0 +1,104 @@
+---
+import { localPath, textsOf, type Lang } from '../i18n/index.ts';
+import Base from '../layouts/Base.astro';
+import { upcomingCities } from '../lib/cities.ts';
+import {
+  eventJsonLd, eventPath, formatDate, formatPlace, formatPrice, formatTime,
+  isIndexable, isPast, mapTarget, type SiteEvent,
+} from '../lib/events.ts';
+import { BUILD_TIME, loadEvents, loadPicture } from '../lib/load-events.ts';
+import { PLAY_URL, SITE_URL } from '../lib/site.ts';
+
+interface Props {
+  lang: Lang;
+  event: SiteEvent;
+}
+const { lang, event: e } = Astro.props;
+const tr = textsOf(lang);
+const to = (path: string) => localPath(path, lang);
+const path = eventPath(e);
+const past = isPast(e, BUILD_TIME);
+const city = upcomingCities(await loadEvents(), BUILD_TIME).find((c) => c.slug === e.citySlug);
+const time = formatTime(e, lang);
+const picture = e.imageUrl ? await loadPicture(e.imageUrl) : null;
+const place = formatPlace(e, lang);
+const price = formatPrice(e, lang);
+const target = mapTarget(e);
+const summary = [formatDate(e, lang), time, place].filter(Boolean).join(' · ');
+const text = e.description.replace(/\s+/g, ' ');
+const description = text ? `${summary}. ${text}`.slice(0, 160) : summary;
+---
+
+<Base
+  lang={lang}
+  title={`${e.title} - EventFinder`}
+  description={description}
+  path={path}
+  texts={e.coords ? ['site'] : []}
+  noindex={!isIndexable(e, BUILD_TIME)}
+  image={e.imageUrl}
+  jsonLd={eventJsonLd(e, SITE_URL + to(path))}
+>
+  <article class="wrap event">
+    <p class="crumbs">{city ? <a href={to(`/${city.slug}/`)}>{tr('page.cityHeading', { city: city.name })}</a> : <a href={to('/')}>{tr('page.allEvents')}</a>}</p>
+    {e.status === 'cancelled' && <p class="notice">{tr('site.cancelled')}</p>}
+    {e.status !== 'cancelled' && past && <p class="notice">{tr('site.ended')}</p>}
+    <h1>{e.title}</h1>
+    {e.imageUrl && (
+      <img
+        class="photo"
+        src={e.imageUrl}
+        alt=""
+        referrerpolicy="no-referrer"
+        style={picture && `--ratio: ${picture.ratio.toFixed(4)}`}
+      />
+    )}
+    <dl class="facts">
+      <dt>{tr('site.date')}</dt><dd>{formatDate(e, lang)}</dd>
+      {time && <><dt>{tr('site.time')}</dt><dd>{time}</dd></>}
+      {place && <><dt>{tr('site.where')}</dt><dd>{place}</dd></>}
+      <dt>{tr('site.type')}</dt><dd>{tr(`type.${e.eventType}`)}</dd>
+      {price && <><dt>{tr('site.price')}</dt><dd>{price}</dd></>}
+    </dl>
+    {e.description && <p class="description">{e.description}</p>}
+    <div class="actions">
+      <a class="btn" href={PLAY_URL}>{tr('page.app')}</a>
+      {target && (
+        <a
+          class="btn outline"
+          id="directions"
+          data-target={target}
+          href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target)}`}
+          rel="noopener"
+        >{tr('site.directions')}</a>
+      )}
+      {e.externalUrl && <a class="btn outline" href={e.externalUrl} rel="nofollow ugc noopener">{tr('site.website')}</a>}
+    </div>
+    {e.coords && (
+      <section>
+        <h2>{tr('page.location')}</h2>
+        {e.approximate && <p class="hint">{tr('page.approximate')}</p>}
+        <div
+          class="map small"
+          id="place-map"
+          data-lat={e.coords.lat}
+          data-lng={e.coords.lng}
+          data-approximate={e.approximate ? '' : undefined}
+        ></div>
+      </section>
+    )}
+  </article>
+</Base>
+
+<script>
+  import { directionsUrl, showMapWhenSeen } from '../lib/place-view.ts';
+
+  const link = document.querySelector<HTMLAnchorElement>('#directions');
+  if (link) link.href = directionsUrl(link.dataset.target!);
+
+  const map = document.getElementById('place-map');
+  if (map) {
+    const at = { lat: Number(map.dataset.lat), lng: Number(map.dataset.lng) };
+    showMapWhenSeen(map, at, map.dataset.approximate !== undefined);
+  }
+</script>

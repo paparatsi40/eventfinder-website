@@ -1,0 +1,14 @@
+---
+// Only the English version of the legal pages is binding.
+interface Props {
+  path: string;
+}
+const { path } = Astro.props;
+---
+
+<div class="highlight">
+  <p>
+    Esta es una traducción para facilitar la lectura. Si hay alguna diferencia entre las dos versiones, prevalece la{' '}
+    <a href={path} hreflang="en" data-language="en">versión en inglés</a>.
+  </p>
+</div>

@@ -1,0 +1,294 @@
+---
+import TranslationNote from '../../components/TranslationNote.astro';
+import Base from '../../layouts/Base.astro';
+import { activeCountryNames } from '../../lib/countries.ts';
+---
+
+<Base lang="es" title="Términos del servicio - EventFinder" description="Los términos que rigen tu uso de EventFinder." path="/terms">
+  <div class="wrap legal">
+    <h1>Términos del servicio</h1>
+      <TranslationNote path="/terms" />
+      <p class="last-updated"><strong>Última actualización:</strong> 16 de diciembre de 2026</p>
+
+      <p>¡Te damos la bienvenida a EventFinder! Estos Términos del servicio ("Términos") rigen tu acceso y uso de la
+          aplicación móvil EventFinder ("App"), incluidas todas las funciones, los servicios y el contenido
+          disponibles a través de la App.</p>
+
+      <div class="important">
+          <strong>Importante:</strong> Al descargar, instalar o usar EventFinder, aceptas quedar obligado por estos
+          Términos. Si no estás de acuerdo con estos Términos, no uses la App.
+      </div>
+
+      <h2>1. Aceptación de los Términos</h2>
+      <p>Al crear una cuenta y usar EventFinder, confirmas que:</p>
+      <ul>
+          <li>Tienes 13 años de edad como mínimo</li>
+          <li>Tienes capacidad legal para aceptar estos Términos</li>
+          <li>Darás información exacta y completa</li>
+          <li>Cumplirás todas las leyes y normas aplicables</li>
+      </ul>
+
+      <h2>2. Registro de la cuenta</h2>
+      <h3>2.1 Creación de la cuenta</h3>
+      <ul>
+          <li>Debes crear una cuenta para acceder a ciertas funciones</li>
+          <li>Puedes registrarte con correo y contraseña o con el acceso de Google</li>
+          <li>Eres responsable de mantener la confidencialidad de los datos de acceso a tu cuenta</li>
+          <li>Debes avisarnos de inmediato de cualquier acceso no autorizado</li>
+      </ul>
+
+      <h3>2.2 Responsabilidades de la cuenta</h3>
+      <ul>
+          <li>Eres el único responsable de toda la actividad realizada con tu cuenta</li>
+          <li>Debes dar información exacta, vigente y completa</li>
+          <li>Debes actualizar tu información para que siga siendo exacta y vigente</li>
+          <li>Nos reservamos el derecho de suspender o cancelar las cuentas que incumplan estos Términos</li>
+      </ul>
+
+      <h2>3. Contenido y eventos de los usuarios</h2>
+      <h3>3.1 Creación y administración de eventos</h3>
+      <p>Cuando creas un evento en EventFinder, aceptas que:</p>
+      <ul>
+          <li>Eres dueño de todo el contenido relacionado con el evento o tienes derecho a publicarlo</li>
+          <li>La información de tu evento es exacta y no es engañosa</li>
+          <li>Tu evento cumple todas las leyes y normas aplicables</li>
+          <li>Eres responsable de la organización y la realización del evento</li>
+          <li>EventFinder no es responsable de ningún problema que surja de tu evento</li>
+      </ul>
+
+      <h3>3.2 Contenido prohibido</h3>
+      <p>No puedes publicar ni transmitir contenido que:</p>
+      <ul>
+          <li>Sea ilegal, dañino, amenazante, abusivo o constituya acoso</li>
+          <li>Infrinja derechos de propiedad intelectual</li>
+          <li>Contenga virus, software malicioso o código dañino</li>
+          <li>Sea fraudulento, falso o engañoso</li>
+          <li>Promueva actividades ilegales o violencia</li>
+          <li>Incluya contenido para adultos o sea sexualmente explícito</li>
+          <li>Viole los derechos de privacidad de otras personas</li>
+          <li>Constituya spam o publicidad no autorizada</li>
+      </ul>
+
+      <h3>3.3 Licencia del contenido</h3>
+      <p>Al publicar contenido en EventFinder, nos otorgas una licencia mundial, no exclusiva y libre de regalías
+          para usar, reproducir, modificar, publicar y distribuir tu contenido con el fin de operar y promover la App.</p>
+
+      <h2>4. Chat y comunicación</h2>
+      <h3>4.1 Funciones de chat</h3>
+      <ul>
+          <li>EventFinder ofrece chat en tiempo real para los asistentes a los eventos</li>
+          <li>Eres responsable de todos los mensajes que envías</li>
+          <li>Nos reservamos el derecho de supervisar y moderar el contenido de los chats</li>
+          <li>El comportamiento abusivo o inapropiado puede causar la suspensión de la cuenta</li>
+      </ul>
+
+      <h3>4.2 Normas de comunicación</h3>
+      <ul>
+          <li>Trata a los demás usuarios con respeto y cortesía</li>
+          <li>No compartas información personal en público</li>
+          <li>No participes en acoso, intimidación ni discursos de odio</li>
+          <li>Informa a nuestro equipo de soporte sobre los comportamientos inapropiados</li>
+      </ul>
+
+      <h2>5. Pagos y transacciones</h2>
+      <h3>5.1 Entradas y cargos de los eventos</h3>
+      <ul>
+          <li>Algunos eventos pueden exigir un pago para asistir</li>
+          <li>Todos los pagos se procesan de forma segura a través de Stripe</li>
+          <li>Los organizadores fijan los precios de las entradas y las políticas de reembolso</li>
+          <li>EventFinder puede cobrar cargos por servicio en los eventos de pago</li>
+      </ul>
+
+      <h3>5.2 Promoción de eventos destacados</h3>
+      <ul>
+          <li>Los organizadores pueden comprar funciones de promoción</li>
+          <li>Los precios se muestran con claridad antes de la compra</li>
+          <li>Los períodos de promoción empiezan de inmediato cuando se confirma el pago</li>
+          <li>Las compras de promoción, por lo general, no son reembolsables</li>
+      </ul>
+
+      <h3>5.3 Reembolsos y cancelaciones</h3>
+      <ul>
+          <li>Cada organizador fija su política de reembolso</li>
+          <li>Los cargos por servicio de EventFinder normalmente no son reembolsables</li>
+          <li>Si se cancela un evento, comunícate directamente con el organizador</li>
+          <li>Las disputas deben resolverse primero con el organizador del evento</li>
+      </ul>
+
+      <h2>6. Sistema de publicidad</h2>
+      <h3>6.1 Tarjetas publicitarias y banners</h3>
+      <ul>
+          <li>Los negocios pueden crear tarjetas publicitarias y banners promocionales</li>
+          <li>Todo el contenido publicitario debe cumplir nuestras Normas de publicidad</li>
+          <li>Nos reservamos el derecho de rechazar o retirar los anuncios que incumplan nuestras políticas</li>
+          <li>No se garantiza el rendimiento de los anuncios</li>
+      </ul>
+
+      <h3>6.2 Restricciones publicitarias</h3>
+      <p>Los anuncios no pueden contener:</p>
+      <ul>
+          <li>Afirmaciones falsas, engañosas o que induzcan a error</li>
+          <li>Productos o servicios prohibidos (armas, drogas, etc.)</li>
+          <li>Contenido para adultos o explícito</li>
+          <li>Enlaces maliciosos o software malicioso</li>
+          <li>Infracciones de los derechos de terceros</li>
+      </ul>
+
+      <h3>6.3 Administración de campañas</h3>
+      <ul>
+          <li>Los anunciantes pueden seguir el rendimiento de sus campañas en el panel</li>
+          <li>Los anunciantes fijan los presupuestos y las opciones de segmentación de sus campañas</li>
+          <li>Nos reservamos el derecho de pausar las campañas que incumplan nuestras políticas</li>
+      </ul>
+
+      <h2>7. Servicios de ubicación</h2>
+      <p>EventFinder usa servicios de ubicación para ofrecer funciones basadas en el lugar donde estás:</p>
+      <ul>
+          <li>Puedes activar o desactivar los servicios de ubicación en los ajustes de tu dispositivo</li>
+          <li>Los datos de ubicación se usan para mostrar eventos cercanos</li>
+          <li>Los datos de ubicación se usan para publicidad segmentada (con tu consentimiento)</li>
+          <li>No compartimos tu ubicación precisa con terceros sin tu consentimiento</li>
+      </ul>
+
+      <h2>8. Notificaciones push</h2>
+      <ul>
+          <li>Podemos enviar notificaciones push sobre eventos, novedades y promociones</li>
+          <li>Puedes desactivar las notificaciones en los ajustes de tu dispositivo</li>
+          <li>Aun así, es posible que se envíen notificaciones críticas sobre la cuenta</li>
+      </ul>
+
+      <h2>9. Propiedad intelectual</h2>
+      <h3>9.1 Nuestros derechos</h3>
+      <ul>
+          <li>EventFinder, su logotipo y todas las marcas relacionadas son marcas nuestras</li>
+          <li>El diseño, el código y la funcionalidad de la App están protegidos por derechos de autor</li>
+          <li>No puedes copiar, modificar ni aplicar ingeniería inversa a la App</li>
+      </ul>
+
+      <h3>9.2 Derechos sobre el contenido de los usuarios</h3>
+      <ul>
+          <li>Conservas la propiedad del contenido que publicas</li>
+          <li>Eres responsable de asegurarte de tener derechos sobre todo el contenido que publicas</li>
+          <li>Nos otorgas una licencia para usar tu contenido, como se describe en la sección 3.3</li>
+      </ul>
+
+      <h2>10. Privacidad y protección de datos</h2>
+      <p>Tu uso de EventFinder también se rige por nuestra <a href="/es/privacy">Política de privacidad</a>,
+          que explica cómo recopilamos, usamos y protegemos tu información personal.</p>
+
+      <h2>11. Exención de garantías y límites de responsabilidad</h2>
+      <h3>11.1 Disponibilidad de la App</h3>
+      <ul>
+          <li>Ofrecemos la App "tal cual", sin garantías de ningún tipo</li>
+          <li>No garantizamos un servicio sin interrupciones ni errores</li>
+          <li>Podemos modificar, suspender o dejar de ofrecer funciones en cualquier momento</li>
+      </ul>
+
+      <h3>11.2 Eventos y contenido de terceros</h3>
+      <ul>
+          <li>EventFinder es una plataforma para que los usuarios compartan y descubran eventos</li>
+          <li>No somos responsables de la exactitud de la información de los eventos</li>
+          <li>No somos responsables de los eventos organizados por terceros</li>
+          <li>Los usuarios interactúan entre sí bajo su propio riesgo</li>
+      </ul>
+
+      <h3>11.3 Límite de responsabilidad</h3>
+      <p>En la máxima medida que permita la ley:</p>
+      <ul>
+          <li>No somos responsables de daños indirectos, incidentales o consecuentes</li>
+          <li>Nuestra responsabilidad total no superará el importe que nos hayas pagado en los últimos 12 meses</li>
+          <li>No somos responsables de los eventos organizados por los usuarios</li>
+          <li>No somos responsables del contenido generado por los usuarios</li>
+      </ul>
+
+      <h2>12. Indemnización</h2>
+      <p>Aceptas indemnizar y mantener indemnes a EventFinder y a sus afiliados frente a cualquier reclamación,
+          daño o gasto que surja de:</p>
+      <ul>
+          <li>Tu uso de la App</li>
+          <li>Tu incumplimiento de estos Términos</li>
+          <li>Tu violación de los derechos de terceros</li>
+          <li>Los eventos que organizas</li>
+          <li>El contenido que publicas</li>
+      </ul>
+
+      <h2>13. Cancelación de la cuenta</h2>
+      <h3>13.1 Cancelación por tu parte</h3>
+      <ul>
+          <li>Puedes eliminar tu cuenta en cualquier momento en los ajustes de la App</li>
+          <li>La eliminación es permanente y no se puede deshacer</li>
+          <li>Algunos datos pueden conservarse si la ley lo exige</li>
+      </ul>
+
+      <h3>13.2 Cancelación por nuestra parte</h3>
+      <p>Podemos suspender o cancelar tu cuenta si:</p>
+      <ul>
+          <li>Incumples estos Términos</li>
+          <li>Participas en actividades fraudulentas o ilegales</li>
+          <li>Tu cuenta ha estado inactiva durante un período prolongado</li>
+          <li>La ley nos obliga a hacerlo</li>
+      </ul>
+
+      <h2>14. Resolución de disputas</h2>
+      <h3>14.1 Resolución informal</h3>
+      <p>Si tienes una disputa, comunícate primero con nosotros para intentar resolverla de manera informal.</p>
+
+      <h3>14.2 Ley aplicable</h3>
+      <p>Estos Términos se rigen por las leyes del Estado de California, sin tener en cuenta los principios sobre
+          conflicto de leyes, con jurisdicción en el condado de Imperial, California.</p>
+
+      <h3>14.3 Arbitraje</h3>
+      <p>Toda disputa que no pueda resolverse de manera informal se resolverá mediante arbitraje vinculante
+          administrado por la American Arbitration Association según sus Reglas de Arbitraje para Consumidores.
+          El arbitraje se llevará a cabo en el condado de Imperial, California.</p>
+
+      <h2>15. Cambios en los Términos</h2>
+      <ul>
+          <li>Podemos modificar estos Términos en cualquier momento</li>
+          <li>Te avisaremos de los cambios importantes a través de la App o por correo electrónico</li>
+          <li>Seguir usando el servicio después de los cambios significa que los aceptas</li>
+          <li>Te conviene revisar estos Términos de forma periódica</li>
+      </ul>
+
+      <h2>16. Disposiciones generales</h2>
+      <h3>16.1 Acuerdo completo</h3>
+      <p>Estos Términos, junto con nuestra Política de privacidad, constituyen el acuerdo completo entre tú y
+          EventFinder.</p>
+
+      <h3>16.2 Divisibilidad</h3>
+      <p>Si alguna disposición de estos Términos se considera inaplicable, las demás disposiciones seguirán
+          vigentes.</p>
+
+      <h3>16.3 Ausencia de renuncia</h3>
+      <p>Que no hagamos cumplir una disposición no significa que renunciemos a ella.</p>
+
+      <h3>16.4 Cesión</h3>
+      <p>No puedes ceder estos Términos sin nuestro consentimiento. Nosotros podemos ceder estos Términos a
+          cualquier afiliado o sucesor.</p>
+
+      <h2>17. Requisitos de edad</h2>
+      <ul>
+          <li>Debes tener 13 años como mínimo para usar EventFinder</li>
+          <li>Los usuarios menores de 18 años deben tener el consentimiento de sus padres</li>
+          <li>Algunos eventos pueden tener restricciones de edad fijadas por los organizadores</li>
+      </ul>
+
+      <h2>18. Uso internacional</h2>
+      <ul>
+          <li>EventFinder se opera desde Estados Unidos</li>
+          <li>EventFinder acepta y muestra eventos en estos países: {activeCountryNames('es')}</li>
+          <li>No afirmamos que la App sea apropiada en otros lugares</li>
+          <li>Si accedes a la App desde otros lugares, lo haces bajo tu propio riesgo</li>
+          <li>Eres responsable de cumplir las leyes locales</li>
+      </ul>
+
+      <div class="contact">
+          <h2>19. Información de contacto</h2>
+          <p>Si tienes preguntas sobre estos Términos del servicio, escríbenos:</p>
+          <p>
+              <strong>Correo electrónico:</strong> support@geteventfinder.com<br>
+              <strong>Sitio web:</strong> <a href="https://geteventfinder.com/es/">geteventfinder.com</a>
+          </p>
+      </div>
+  </div>
+</Base>

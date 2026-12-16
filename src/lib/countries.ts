@@ -119,9 +119,26 @@ export const countryOf = (value: unknown): string => (typeof value === 'string' 
 
 const names = new Map<string, Intl.DisplayNames>();
 
+/** Countries that English names with "the". */
+const WITH_THE = ['US', 'GB', 'NL', 'DO', 'PH', 'AE', 'BS', 'GM', 'MV', 'CD', 'CF', 'KM', 'SB', 'MH', 'KY', 'FK', 'FO', 'MP', 'TC', 'VG', 'VI', 'CG'];
+
+/** The name as it goes after "in": "in the United Kingdom". */
+export const countryIn = (code: string, lang: string): string =>
+  (lang === 'en' && WITH_THE.includes(code) ? 'the ' : '') + countryName(code, lang);
+
+/** Dates and times are written the way of the country of the event, in the language of the page. */
+export function localeOf(country: string, lang: string): string {
+  if (lang === 'es') return isCountry(country) && COUNTRIES[country].language === 'es' ? `es-${country}` : 'es-US';
+  return ['CA', 'AU', 'NZ', 'GB', 'IE'].includes(country) ? `en-${country}` : 'en-US';
+}
+
 /** "Mexico" or "México". Browsers have the names of all countries in all languages. */
 export function countryName(code: string, locale: string): string {
   let found = names.get(locale);
   if (!found) names.set(locale, (found = new Intl.DisplayNames(locale, { type: 'region' })));
   return found.of(code) ?? code;
 }
+
+/** For the texts that say where EventFinder works. */
+export const activeCountryNames = (lang: string): string =>
+  ACTIVE_COUNTRIES.map((c) => countryName(c, lang)).sort((a, b) => a.localeCompare(b, lang)).join(', ');

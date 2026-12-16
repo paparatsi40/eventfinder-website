@@ -1,22 +1,22 @@
 // What people look for, finer than the category enum of the Android app.
-// Each type is saved together with the closest category, which the app reads.
+// Their names are in src/i18n. Each type is saved together with the closest category, which the app reads.
 const TYPES = {
-  'yard-sale': { name: 'Yard sale', category: 'OTHER' },
-  'farmers-market': { name: 'Farmers market', category: 'FOOD' },
-  community: { name: 'Community', category: 'OTHER' },
-  school: { name: 'School', category: 'EDUCATION' },
-  church: { name: 'Church', category: 'OTHER' },
-  music: { name: 'Music', category: 'MUSIC' },
-  food: { name: 'Food & drink', category: 'FOOD' },
-  sports: { name: 'Sports', category: 'SPORTS' },
-  arts: { name: 'Arts', category: 'ART' },
-  business: { name: 'Business', category: 'BUSINESS' },
-  festival: { name: 'Festival', category: 'ART' },
-  other: { name: 'Other', category: 'OTHER' },
+  'yard-sale': { category: 'OTHER' },
+  'farmers-market': { category: 'FOOD' },
+  community: { category: 'OTHER' },
+  school: { category: 'EDUCATION' },
+  church: { category: 'OTHER' },
+  music: { category: 'MUSIC' },
+  food: { category: 'FOOD' },
+  sports: { category: 'SPORTS' },
+  arts: { category: 'ART' },
+  business: { category: 'BUSINESS' },
+  festival: { category: 'ART' },
+  other: { category: 'OTHER' },
 } as const;
 
 export type EventType = keyof typeof TYPES;
-export const EVENT_TYPES: Record<EventType, { name: string; category: string }> = TYPES;
+export const EVENT_TYPES: Record<EventType, { category: string }> = TYPES;
 
 export const isEventType = (value: string): value is EventType => Object.hasOwn(TYPES, value);
 

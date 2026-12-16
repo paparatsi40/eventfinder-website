@@ -1,5 +1,7 @@
-// What a flyer says, in English or Spanish. No DOM here.
+// What a flyer says. No DOM here. Its words are here in both languages, and not in src/i18n,
+// because a flyer can be made in either of them on any page.
 import type { EventType } from '../event-types.ts';
+import { localPath } from '../../i18n/index.ts';
 import { formatPlace, startsAt, type SiteEvent } from '../events.ts';
 import { splitAddress } from '../places.ts';
 import { SITE_URL } from '../site.ts';
@@ -24,8 +26,8 @@ export interface Facts {
   details: string;
   /** 0 is free. Null: nothing is said. */
   price: number | null;
-  /** The page that the QR code opens. Null without an event. */
-  url: string | null;
+  /** The price as the organizer wrote it, with its currency. Empty: "price" says it, in dollars. */
+  priceText: string;
 }
 
 export interface Content {
@@ -73,7 +75,7 @@ export const MAX_BADGE = 24;
 export const MAX_DETAILS = 110;
 
 /** Works at once, and also after a change of the title. Short, so that the code is easy to read. */
-export const flyerUrl = (id: string): string => `${SITE_URL}/e/?id=${id}`;
+export const flyerUrl = (id: string, language: Language): string => SITE_URL + localPath(`/e/?id=${id}`, language);
 
 /** The first sentence, when it is short enough. Half a sentence is worse than none. */
 export function firstSentence(text: string): string {
@@ -83,14 +85,14 @@ export function firstSentence(text: string): string {
 }
 
 export function factsOf(e: SiteEvent): Facts {
-  const { street } = splitAddress(e.address, e.city, e.state);
+  const { street } = splitAddress(e.address, e.city, e.state, e.country);
   const city = [e.city, e.state].filter(Boolean).join(', ');
   const start = startsAt(e);
   return {
     title: e.title, type: e.eventType, start, end: e.endAt, timed: e.startAt !== null,
     timezone: e.startAt !== null ? e.timezone : 'UTC',
     venue: e.venueName || (city || street ? '' : formatPlace(e)), street, city,
-    details: firstSentence(e.description), price: e.price, url: flyerUrl(e.id),
+    details: firstSentence(e.description), price: e.price, priceText: e.priceText,
   };
 }
 
@@ -129,7 +131,8 @@ export function contentOf(facts: Facts, language: Language, phrase: string, now:
   const oneHalf = startTime.slice(-2) === finish.slice(-2) && language === 'en';
 
   const price =
-    facts.price === null ? ''
+    facts.priceText ? facts.priceText
+    : facts.price === null ? ''
     : facts.price === 0 ? (phrase.trim() ? words.free : words.entry)
     : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(facts.price).replace('.00', '');
   const free = ['free', 'gratis', 'free entry', 'entrada gratis'].includes(plain(phrase));
@@ -147,7 +150,7 @@ export function contentOf(facts: Facts, language: Language, phrase: string, now:
     venue: facts.venue,
     address: [facts.street, facts.city.length <= 20 ? whole(facts.city) : facts.city].filter(Boolean).join(', '),
     details: facts.details,
-    badge: free && facts.price === 0 ? phrase.trim() : [price, phrase.trim()].filter(Boolean).join('\u00a0· '),
+    badge: free && facts.price === 0 && !facts.priceText ? phrase.trim() : [price, phrase.trim()].filter(Boolean).join('\u00a0· '),
     scan: words.scan, made: words.made, when: words.when, where: words.where,
   };
 }

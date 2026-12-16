@@ -1,34 +1,39 @@
 ---
 // Sign-in form. The slot is shown once there is a user; see src/lib/auth-gate.ts.
+import { localPath, textsOf, type Lang } from '../i18n/index.ts';
+
 interface Props {
   reason: string;
+  lang: Lang;
 }
-const { reason } = Astro.props;
+const { reason, lang } = Astro.props;
+const tr = textsOf(lang);
 ---
 
-<p id="auth-wait" role="status">Loading…</p>
-<noscript><p>This page needs JavaScript.</p></noscript>
+<p id="auth-wait" role="status">{tr('page.loading')}</p>
+<noscript><p>{tr('page.needsJs')}</p></noscript>
 <section class="panel" id="auth-gate" hidden>
-  <h2>Sign in</h2>
-  <p>{reason} Use the same account as in the EventFinder app.</p>
-  <button class="btn outline" type="button" id="auth-google">Continue with Google</button>
+  <h2>{tr('page.signIn')}</h2>
+  <p>{reason} {tr('page.sameAccount')}</p>
+  <button class="btn outline" type="button" id="auth-google">{tr('page.google')}</button>
   <form id="auth-form" class="form">
-    <label>Email <input type="email" id="auth-email" autocomplete="email" required /></label>
-    <label>Password <input type="password" id="auth-password" autocomplete="current-password" /></label>
+    <label>{tr('page.email')} <input type="email" id="auth-email" autocomplete="email" required /></label>
+    <label>{tr('page.password')} <input type="password" id="auth-password" autocomplete="current-password" /></label>
     <p class="error" id="auth-message" role="alert" hidden></p>
     <div class="actions">
-      <button class="btn" value="in">Sign in</button>
-      <button class="btn outline" value="up">Create account</button>
-      <button class="link" value="reset">Forgot password?</button>
+      <button class="btn" value="in">{tr('page.signIn')}</button>
+      <button class="btn outline" value="up">{tr('page.createAccount')}</button>
+      <button class="link" value="reset">{tr('page.forgot')}</button>
     </div>
   </form>
   <p class="hint">
-    By creating an account you accept the <a href="/terms">Terms of Service</a> and the <a href="/privacy">Privacy Policy</a>.
+    {tr('page.accept')} <a href={localPath('/terms', lang)}>{tr('page.terms')}</a> {tr('page.and')}{' '}
+    <a href={localPath('/privacy', lang)}>{tr('page.privacy')}</a>.
   </p>
 </section>
 <div id="auth-app" hidden>
   <p class="who">
-    Signed in as <span id="auth-who"></span> · <button class="link" type="button" id="auth-out">Sign out</button>
+    {tr('page.signedInAs')} <span id="auth-who"></span> · <button class="link" type="button" id="auth-out">{tr('page.signOut')}</button>
   </p>
   <slot />
 </div>

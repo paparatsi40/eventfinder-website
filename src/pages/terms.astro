@@ -1,11 +1,12 @@
 ---
 import Base from '../layouts/Base.astro';
+import { activeCountryNames } from '../lib/countries.ts';
 ---
 
-<Base title="Terms of Service - EventFinder" description="The terms that govern your use of EventFinder." path="/terms">
+<Base lang="en" title="Terms of Service - EventFinder" description="The terms that govern your use of EventFinder." path="/terms">
   <div class="wrap legal">
     <h1>Terms of Service</h1>
-      <p class="last-updated"><strong>Last Updated:</strong> December 15, 2026</p>
+      <p class="last-updated"><strong>Last Updated:</strong> December 16, 2026</p>
 
       <p>Welcome to EventFinder! These Terms of Service ("Terms") govern your access to and use of the
           EventFinder mobile application ("App"), including all features, services, and content
@@ -275,6 +276,7 @@ import Base from '../layouts/Base.astro';
       <h2>18. International Use</h2>
       <ul>
           <li>EventFinder is operated from the United States</li>
+          <li>EventFinder accepts and shows events in these countries: {activeCountryNames('en')}</li>
           <li>We make no claims that the App is appropriate in other locations</li>
           <li>If you access the App from other locations, you do so at your own risk</li>
           <li>You are responsible for compliance with local laws</li>

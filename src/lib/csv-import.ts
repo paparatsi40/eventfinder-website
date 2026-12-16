@@ -1,7 +1,8 @@
 // Reads the CSV of curated events. No DOM and no Firebase here.
+import { pageLang, t } from '../i18n/index.ts';
 import { validateEvent, type EventInput } from './event-input.ts';
 import { safeUrl, type SiteEvent } from './events.ts';
-import { COUNTRIES, countryName, isActive, isCountry } from './countries.ts';
+import { COUNTRIES, countryIn, countryName, isActive, isCountry } from './countries.ts';
 import type { Coords } from './geocode.ts';
 import { slugBase, TIMEZONES } from './places.ts';
 
@@ -54,7 +55,7 @@ export function parseCsv(text: string): string[][] {
     else if (ch === '\n') endRow();
     else field += ch;
   }
-  if (quoted) throw new Error('A quoted field is never closed.');
+  if (quoted) throw new Error(t('admin.openQuote'));
   endRow();
   return rows;
 }
@@ -110,12 +111,12 @@ export const duplicateKey = (title: string, startAt: number | null, citySlug: st
 /** Throws when the file as a whole is unusable; row problems go in each row. */
 export function readImport(text: string, existing: SiteEvent[], now: number): ImportRow[] {
   const [header, ...rows] = parseCsv(text);
-  if (!header) throw new Error('The file is empty.');
+  if (!header) throw new Error(t('admin.emptyFile'));
   const names = header.map(columnKey);
   const missing = CSV_HEADERS.filter((h) => !names.includes(columnKey(h)));
-  if (missing.length > 0) throw new Error(`Missing columns: ${missing.join(', ')}.`);
-  if (rows.length === 0) throw new Error('The file has no events.');
-  if (rows.length > MAX_ROWS) throw new Error(`Import at most ${MAX_ROWS} events at a time.`);
+  if (missing.length > 0) throw new Error(t('admin.missingColumns', { names: missing.join(', ') }));
+  if (rows.length === 0) throw new Error(t('admin.noEvents'));
+  if (rows.length > MAX_ROWS) throw new Error(t('admin.tooManyRows', { max: MAX_ROWS }));
 
   const seen = new Set(existing.map((e) => duplicateKey(e.title, e.startAt, e.citySlug)));
   return rows.map((cells, i) => {
@@ -141,17 +142,16 @@ export function readImport(text: string, existing: SiteEvent[], now: number): Im
       },
       now,
     );
-    if (cells.length > header.length) errors.push('Too many columns: put quotes around text that has commas.');
+    if (cells.length > header.length) errors.push(t('admin.tooManyColumns'));
     const imageUrl = get('image_url') ? safeUrl(get('image_url'), true) : '';
-    if (imageUrl === null) errors.push('image_url must start with https://.');
+    if (imageUrl === null) errors.push(t('admin.badImageUrl'));
     const externalUrl = get('external_url') ? safeUrl(get('external_url')) : null;
     if (get('external_url') && (externalUrl === null || externalUrl.length > 2048)) {
-      errors.push('external_url must be a web address.');
+      errors.push(t('admin.badUrl'));
     }
     const coords = csvCoords(get('latitude'), get('longitude'), country);
     if (coords === undefined) {
-      const where = isActive(country) && country !== 'US' ? countryName(country, 'en') : 'the US';
-      errors.push(`latitude and longitude must be a place in ${where}, such as 32.7761 and -115.5807, or both empty.`);
+      errors.push(t('admin.badCoords', { country: countryIn(isActive(country) ? country : 'US', pageLang()) }));
     }
     const key = value && duplicateKey(value.title, value.startAt, value.citySlug);
     const duplicate = key !== null && seen.has(key);

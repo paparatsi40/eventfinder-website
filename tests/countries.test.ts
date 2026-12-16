@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import '../src/i18n/all.ts';
 import { byCountry, upcomingCities } from '../src/lib/cities.ts';
 import { ACTIVE_COUNTRIES, COUNTRIES, countryName, isActive, type CountryCode } from '../src/lib/countries.ts';
 import { readImport } from '../src/lib/csv-import.ts';

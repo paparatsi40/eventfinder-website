@@ -1,14 +1,14 @@
 // Puts the live events into the list of the HTML without moving what is on screen.
 import { countryName } from './countries.ts';
-import { formatCity, isThisWeekend, type SiteEvent } from './events.ts';
-import { EVENT_TYPES } from './event-types.ts';
+import { countText, localPath, pageLang, t } from '../i18n/index.ts';
+import { formatCity, isThisWeekend, livePath, lookOf, type SiteEvent } from './events.ts';
 import { toFeed, type FeedEvent } from './feed.ts';
-import { livePath, type Live } from './live.ts';
+import type { Live } from './live.ts';
 import { el, node } from './ui.ts';
 
 /** The same card as src/components/EventList.astro. */
 export function card(e: FeedEvent): HTMLLIElement {
-  const type = EVENT_TYPES[e.type].name;
+  const type = t(`type.${e.type}`);
   const body = node('div', '', { className: 'body' });
   const title = node('h3');
   title.append(node('a', e.title, { href: e.path }));
@@ -29,12 +29,6 @@ export function card(e: FeedEvent): HTMLLIElement {
   item.append(article);
   return item;
 }
-
-/** What a card shows. Browsers may put other kinds of space inside times. */
-const look = (item: HTMLElement): string =>
-  [item.querySelector('img')?.src, ...[...item.querySelectorAll('h3, p')].map((x) => x.textContent)]
-    .join('|')
-    .replace(/\s+/g, '');
 
 const itemsOf = (list: HTMLElement) => [...list.children] as HTMLElement[];
 
@@ -69,8 +63,6 @@ function watchScreen(): () => boolean {
     });
 }
 
-const countText = (n: number) => (n === 1 ? '1 event' : `${n} events`);
-
 /** With "still", a city is added or removed only if nothing on screen moves. */
 export function updateCities({ events, until }: Live, still: boolean): void {
   const section = document.getElementById('cities');
@@ -94,7 +86,7 @@ export function updateCities({ events, until }: Live, still: boolean): void {
   }
   for (const [slug, [first, ...rest]] of groups) {
     // Its page does not exist until the next build.
-    const link = node('a', formatCity(first, false), { href: `/?q=${encodeURIComponent(formatCity(first))}` });
+    const link = node('a', formatCity(first, pageLang(), false), { href: localPath(`/?q=${encodeURIComponent(formatCity(first))}`) });
     link.append(node('span', countText(rest.length + 1)));
     const item = node('li');
     item.dataset.city = slug;
@@ -103,7 +95,7 @@ export function updateCities({ events, until }: Live, still: boolean): void {
     if (!box) {
       box = node('div');
       box.dataset.country = first.country;
-      box.append(node('h3', countryName(first.country, 'en')), node('ul', '', { className: 'cities' }));
+      box.append(node('h3', countryName(first.country, pageLang())), node('ul', '', { className: 'cities' }));
       all.append(box);
     }
     box.querySelector('ul')!.append(item);
@@ -149,10 +141,11 @@ export function updateList({ events, until }: Live, still: boolean, showTools: (
       .filter((e) => !group || (group === 'weekend') === isThisWeekend(e, now, e.timezone))
       .slice(0, max)
       .map((e) => {
-        const fresh = card({ ...toFeed(e), path: livePath(e.id) });
         const known = old.get(e.id);
-        if (known && look(known) === look(fresh)) return known;
+        if (known?.dataset.look === lookOf(e)) return known;
         waiting++;
+        const fresh = card({ ...toFeed(e), path: livePath(e.id) });
+        fresh.dataset.look = lookOf(e);
         return fresh;
       });
     return [...items, ...before[i].filter(unknown)].slice(0, max);
@@ -175,7 +168,7 @@ export function updateList({ events, until }: Live, still: boolean, showTools: (
   for (const [item, height] of heights) {
     const card = item.querySelector('article')!;
     card.classList.add('gone');
-    card.replaceChildren(node('p', 'This event is no longer listed.'));
+    card.replaceChildren(node('p', t('site.gone')));
     item.style.height = `${height}px`;
   }
   return waiting;

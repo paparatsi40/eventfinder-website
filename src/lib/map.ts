@@ -5,13 +5,12 @@ import 'leaflet.markercluster'; // Extends the global L that Leaflet sets.
 // As URLs: a plain import would add these styles to the first load of the pages.
 import leafletCss from 'leaflet/dist/leaflet.css?url';
 import clusterCss from 'leaflet.markercluster/dist/MarkerCluster.css?url';
+import { t } from '../i18n/index.ts';
 import { COLORS } from './brand.ts';
 import { COUNTRIES, type CountryCode } from './countries.ts';
 import type { FeedEvent } from './feed.ts';
 import type { Coords, Location } from './geocode.ts';
 import { node } from './ui.ts';
-
-const APPROXIMATE = 'Approximate location: center of the city.';
 
 const styles = Promise.all(
   [leafletCss, clusterCss].map(
@@ -26,10 +25,11 @@ const styles = Promise.all(
 );
 
 function base(element: HTMLElement, options: L.MapOptions = {}): L.Map {
-  const map = L.map(element, options);
+  const map = L.map(element, { ...options, zoomControl: false });
+  L.control.zoom({ zoomInTitle: t('site.zoomIn'), zoomOutTitle: t('site.zoomOut') }).addTo(map);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    attribution: `&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> ${t('site.contributors')}`,
   }).addTo(map);
   return map;
 }
@@ -55,7 +55,7 @@ export async function showPlace(element: HTMLElement, at: Coords, approximate: b
 function popup(e: FeedEvent): HTMLElement {
   const box = node('div');
   box.append(node('a', e.title, { href: e.path }), node('p', e.when));
-  if (e.approximate) box.append(node('p', APPROXIMATE));
+  if (e.approximate) box.append(node('p', t('site.approximatePin')));
   return box;
 }
 
@@ -95,7 +95,7 @@ export async function pickPlace(
   const moved = ({ lat, lng }: L.LatLng) => onMove({ lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) });
   const put = (at: L.LatLngExpression) => {
     marker?.remove();
-    marker = L.marker(at, { icon: pin(false), draggable: true, autoPan: true, title: 'Drag to adjust', alt: 'Event location' });
+    marker = L.marker(at, { icon: pin(false), draggable: true, autoPan: true, title: t('site.dragPin'), alt: t('site.pin') });
     marker.on('dragend', () => moved(marker!.getLatLng()));
     marker.addTo(map);
   };

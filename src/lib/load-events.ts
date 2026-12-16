@@ -1,6 +1,7 @@
 // Build-time loader. Reads the public events collection over REST, without keys.
 import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
+import '../i18n/all.ts'; // Every page of the build reads events.
 import { byStart, FIRESTORE_EVENTS, isVisible, parseEvent, type FirestoreDocument, type SiteEvent } from './events.ts';
 
 interface Page {

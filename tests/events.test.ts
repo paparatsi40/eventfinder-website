@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import '../src/i18n/all.ts';
 import {
   eventJsonLd, eventSlug, formatDate, formatPlace, formatTime, isIndexable, isoWithOffset, isPast,
   isThisWeekend, isUpcoming, isVisible, jsonForScript, parseEvent, type FirestoreDocument, type SiteEvent,

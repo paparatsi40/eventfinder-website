@@ -1,0 +1,131 @@
+---
+import { localPath, textsOf, type Lang } from '../i18n/index.ts';
+import Base from '../layouts/Base.astro';
+import { PLAY_URL } from '../lib/site.ts';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const tr = textsOf(lang);
+const to = (path: string) => localPath(path, lang);
+---
+
+<Base
+  lang={lang}
+  title={tr('page.eventTitle')}
+  description={tr('page.eventDescription')}
+  livePath="/e/"
+  texts={['type', 'site']}
+  noindex
+>
+  <div class="wrap event">
+    <p class="crumbs"><a href={to('/')}>{tr('page.allEvents')}</a></p>
+    <p id="status" role="status">{tr('page.loadingEvent')}</p>
+    <noscript><p>{tr('page.eventNeedsJs')}</p></noscript>
+    <div class="notice" id="saved" hidden>
+      <p id="saved-text"></p>
+      <a class="btn" id="flyer-link" href={to('/flyer-maker/')}>{tr('page.createFlyer')}</a>
+    </div>
+    <article id="event" hidden>
+      <p class="notice" id="notice" hidden></p>
+      <h1 id="title"></h1>
+      <img class="photo" id="photo" alt="" referrerpolicy="no-referrer" hidden />
+      <dl class="facts" id="facts"></dl>
+      <p class="description" id="description"></p>
+      <div class="actions" id="actions"><a class="btn" href={PLAY_URL}>{tr('page.app')}</a></div>
+      <section id="place" hidden>
+        <h2>{tr('page.location')}</h2>
+        <p class="hint" id="approximate" hidden>{tr('page.approximate')}</p>
+        <div class="map small" id="place-map"></div>
+      </section>
+    </article>
+  </div>
+</Base>
+
+<script>
+  import { localPath, t, type Key } from '../i18n/index.ts';
+  import {
+    formatDate, formatPlace, formatPrice, formatTime, isPast, isValidId, isVisible,
+    mapTarget, type SiteEvent,
+  } from '../lib/events.ts';
+  import { loadEvent } from '../lib/live.ts';
+  import { directionsUrl, showMapWhenSeen } from '../lib/place-view.ts';
+
+  const SAVED: Record<string, Key> = {
+    new: 'site.savedNew',
+    edit: 'site.savedEdit',
+  };
+
+  // User text only ever goes through textContent and checked URLs.
+  const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+  function link(text: string, href: string, rel: string) {
+    const a = document.createElement('a');
+    a.className = 'btn outline';
+    a.textContent = text;
+    a.href = href;
+    a.rel = rel;
+    el('actions').append(a);
+  }
+
+  function render(e: SiteEvent) {
+    document.title = `${e.title} - EventFinder`;
+    el('title').textContent = e.title;
+    el('description').textContent = e.description;
+    const notice = e.status === 'cancelled' ? t('site.cancelled') : isPast(e, Date.now()) ? t('site.ended') : '';
+    el('notice').textContent = notice;
+    el('notice').hidden = !notice;
+    const facts: [string, string][] = [
+      [t('site.date'), formatDate(e)],
+      [t('site.time'), formatTime(e)],
+      [t('site.where'), formatPlace(e)],
+      [t('site.type'), t(`type.${e.eventType}`)],
+      [t('site.price'), formatPrice(e)],
+    ];
+    for (const [name, value] of facts) {
+      if (!value) continue;
+      const dt = document.createElement('dt');
+      const dd = document.createElement('dd');
+      dt.textContent = name;
+      dd.textContent = value;
+      el('facts').append(dt, dd);
+    }
+    if (e.imageUrl) {
+      const photo = el<HTMLImageElement>('photo');
+      photo.src = e.imageUrl;
+      photo.hidden = false;
+    }
+    const target = mapTarget(e);
+    if (target) link(t('site.directions'), directionsUrl(target), 'noopener');
+    if (e.externalUrl) link(t('site.website'), e.externalUrl, 'nofollow ugc noopener');
+    el('status').hidden = true;
+    el('event').hidden = false;
+    if (e.coords) {
+      el('place').hidden = false;
+      el('approximate').hidden = !e.approximate;
+      showMapWhenSeen(el('place-map'), e.coords, e.approximate);
+    }
+  }
+
+  async function main() {
+    const notFound = t('site.notFound');
+    const id = new URLSearchParams(location.search).get('id') ?? '';
+    if (!isValidId(id)) return void (el('status').textContent = notFound);
+    try {
+      const event = await loadEvent(id);
+      if (!event || !isVisible(event)) return void (el('status').textContent = notFound);
+      render(event);
+      const saved = SAVED[new URLSearchParams(location.search).get('saved') ?? ''];
+      if (saved) {
+        el('saved-text').textContent = t(saved);
+        el<HTMLAnchorElement>('flyer-link').href = localPath(`/flyer-maker/?id=${id}`);
+        el('saved').hidden = false;
+      }
+    } catch {
+      el('status').textContent = t('site.notLoaded');
+    }
+  }
+
+  void main();
+</script>

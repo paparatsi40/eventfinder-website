@@ -1,0 +1,100 @@
+---
+import AuthGate from '../components/AuthGate.astro';
+import { localPath, textsOf, type Lang } from '../i18n/index.ts';
+import Base from '../layouts/Base.astro';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const tr = textsOf(lang);
+const to = (path: string) => localPath(path, lang);
+---
+
+<Base
+  lang={lang}
+  title={tr('page.myEventsTitle')}
+  description={tr('page.myEventsDescription')}
+  livePath="/my-events/"
+  texts={['type', 'site', 'account']}
+  noindex
+>
+  <div class="wrap event">
+    <h1>{tr('page.myEvents')}</h1>
+    <AuthGate lang={lang} reason={tr('page.myEventsReason')}>
+      <p><a class="btn" href={to('/post-your-event/')}>{tr('page.postAnEvent')}</a></p>
+      <p id="message" role="status">{tr('page.loadingEvents')}</p>
+      <ul class="manage" id="list"></ul>
+      <p class="hint">{tr('page.withinHour')}</p>
+    </AuthGate>
+  </div>
+</Base>
+
+<script>
+  import { localPath, t } from '../i18n/index.ts';
+  import { withUser } from '../lib/auth-gate.ts';
+  import { cancelEvent, deleteEvent, listEventsOf, type OwnedEvent } from '../lib/backend.ts';
+  import { formatDate, formatPlace, formatTime, isPast, livePath, startsAt } from '../lib/events.ts';
+  import { el, messageFor, node } from '../lib/ui.ts';
+
+  const say = (text: string) => (el('message').textContent = text);
+
+  function stateOf(e: OwnedEvent): string {
+    if (e.status === 'hidden') return t('account.stateHidden');
+    if (e.status === 'cancelled') return t('account.stateCancelled');
+    return isPast(e, Date.now()) ? t('account.stateEnded') : t('account.statePublished');
+  }
+
+  withUser(async (user) => {
+    async function load() {
+      const events = await listEventsOf(user.uid);
+      events.sort((a, b) => (startsAt(b) ?? 0) - (startsAt(a) ?? 0));
+      el('list').replaceChildren(...events.map(item));
+      say(events.length === 0 ? t('account.noneYet') : '');
+    }
+
+    function action(text: string, question: string, done: string, run: () => Promise<unknown>) {
+      const button = node('button', text, { type: 'button', className: 'link' });
+      button.addEventListener('click', async () => {
+        if (!confirm(question)) return;
+        button.disabled = true;
+        try {
+          await run();
+          await load();
+          say(done);
+        } catch (error) {
+          say(messageFor(error));
+          button.disabled = false;
+        }
+      });
+      return button;
+    }
+
+    function item(e: OwnedEvent) {
+      const links = node('div', '', { className: 'links' });
+      if (e.status !== 'hidden') links.append(node('a', t('account.view'), { href: livePath(e.id) }));
+      links.append(node('a', t('account.edit'), { href: localPath(`/post-your-event/?edit=${e.id}`) }));
+      if (e.status === 'published' && !isPast(e, Date.now())) {
+        links.append(node('a', t('account.flyer'), { href: localPath(`/flyer-maker/?id=${e.id}`) }));
+        links.append(
+          action(t('account.cancel'), t('account.sureCancel', { title: e.title }), t('account.nowCancelled'), () => cancelEvent(e.id)),
+        );
+      }
+      links.append(action(t('account.delete'), t('account.sureDelete', { title: e.title }), t('account.nowDeleted'), () => deleteEvent(e.id)));
+      const li = node('li');
+      li.append(
+        node('strong', e.title),
+        node('p', [formatDate(e), formatTime(e), formatPlace(e)].filter(Boolean).join(' · ')),
+        node('p', stateOf(e), { className: 'tag' }),
+        links,
+      );
+      return li;
+    }
+
+    try {
+      await load();
+    } catch (error) {
+      say(messageFor(error));
+    }
+  });
+</script>

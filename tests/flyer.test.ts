@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import '../src/i18n/all.ts';
 import jsqr from 'jsqr';
 import { encode } from 'uqr';
 import { contrast } from '../src/lib/color.ts';
@@ -16,7 +17,7 @@ const plain = (text: string) => text.replaceAll(' ', ' ');
 const facts = (more: Partial<Facts> = {}): Facts => ({
   title: 'Community Yard Sale', type: 'yard-sale', start: Date.UTC(2027, 0, 16, 15), end: Date.UTC(2027, 0, 16, 21),
   timed: true, timezone: 'America/Los_Angeles', venue: 'Bucklin Park', street: '800 S 8th St', city: 'El Centro, CA',
-  details: '', price: 0, url: 'x', ...more,
+  details: '', price: 0, priceText: '', ...more,
 });
 
 test('ten templates, with three or four color sets that can be read', () => {
@@ -67,13 +68,15 @@ test('what a flyer says in English and Spanish', () => {
   assert.equal(plain(contentOf(facts({ end: Date.UTC(2027, 0, 17, 9) }), 'en', '', NOW).shortDate), 'Sat, Jan 16');
   assert.equal(plain(contentOf(facts({ end: Date.UTC(2027, 0, 17, 21) }), 'en', '', NOW).shortDate), 'Sat, Jan 16 – Sun, Jan 17');
   assert.equal(contentOf(facts({ start: null, end: null, timed: false }), 'en', '', NOW).time, '');
+  assert.equal(contentOf(facts({ price: 150, priceText: '$150 MXN' }), 'es', '', NOW).badge, '$150 MXN');
   assert.equal(firstSentence('Come early. ' + 'x'.repeat(200)), 'Come early.');
   assert.equal(firstSentence('x'.repeat(200)), '');
   for (const words of Object.values(SUGGESTIONS).flat()) assert.ok(words.length <= MAX_BADGE, words);
 });
 
 test('the QR code opens the page of the event', () => {
-  const url = flyerUrl('AbCdEfGhIjKlMnOpQrSt');
+  assert.equal(flyerUrl('x', 'es'), 'https://geteventfinder.com/es/e/?id=x');
+  const url = flyerUrl('AbCdEfGhIjKlMnOpQrSt', 'en');
   const cells = encode(url, { ecc: 'M', border: 0 }).data;
   const [cell, edge] = [4, 16];
   const side = cells.length * cell + edge * 2;

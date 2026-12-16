@@ -1,5 +1,6 @@
 // Validation and Firestore shape of an event typed in the form or imported from CSV.
 // No DOM and no Firebase here.
+import { pageLang, t, type Key } from '../i18n/index.ts';
 import { COUNTRIES, countryName, isActive, type CountryCode } from './countries.ts';
 import { EVENT_TYPES, isEventType, type EventType } from './event-types.ts';
 import type { SiteEvent } from './events.ts';
@@ -114,42 +115,44 @@ export function validateEvent(
   { allowPast = false } = {},
 ): { errors: string[]; value: EventInput | null } {
   const errors: string[] = [];
-  const text = (name: keyof typeof LIMITS, label: string, required: boolean) => {
+  const add = (key: Key, vars?: Record<string, string | number>) => errors.push(t(key, vars));
+  const text = (name: keyof typeof LIMITS, key: Key, required: boolean) => {
+    const label = t(key);
     const value = raw[name].trim();
-    if (required && !value) errors.push(`${label} is required.`);
-    if (value.length > LIMITS[name]) errors.push(`${label} is longer than ${LIMITS[name]} characters.`);
+    if (required && !value) add('form.required', { label });
+    if (value.length > LIMITS[name]) add('form.tooLong', { label, max: LIMITS[name] });
     return value;
   };
-  const title = text('title', 'Title', true);
-  const description = text('description', 'Description', false);
-  const venueName = text('venueName', 'Venue', true);
-  const address = text('address', 'Address', true);
-  const city = cleanCity(text('city', 'City', true));
-  const postalCode = text('postalCode', 'Postal code', false);
-  text('price', 'Price', false);
+  const title = text('title', 'form.title', true);
+  const description = text('description', 'form.description', false);
+  const venueName = text('venueName', 'form.venue', true);
+  const address = text('address', 'form.address', true);
+  const city = cleanCity(text('city', 'form.city', true));
+  const postalCode = text('postalCode', 'form.postalCode', false);
+  text('price', 'form.price', false);
   const { eventType } = raw;
-  if (!isEventType(eventType)) errors.push('Choose a type of event from the list.');
+  if (!isEventType(eventType)) add('form.badType');
 
   const country = isActive(raw.country) ? raw.country : null;
-  if (!country) errors.push('Choose a country from the list.');
+  if (!country) add('form.badCountry');
   const state = country && regionOf(country, raw.state);
-  if (country === 'US' && !state) errors.push('Enter a US state, such as CA or California.');
-  else if (country && !state) errors.push(`Enter a region of ${countryName(country, 'en')} from the list, such as ${exampleRegion(country)}.`);
+  if (country === 'US' && !state) add('form.badState');
+  else if (country && !state) add('form.badRegion', { country: countryName(country, pageLang()), example: exampleRegion(country) });
   const citySlug = country && state ? citySlugOf(city, state, country) : '';
   if (state && city && city.length <= LIMITS.city && (!citySlug || citySlug.length > MAX_CITY_SLUG)) {
-    errors.push('Enter a valid city name.');
+    add('form.badCity');
   }
 
   const zones = country ? COUNTRIES[country].zones : [];
   const timezone = raw.timezone || (country && state ? (onlyZone(country, state) ?? '') : '');
-  if (country && timezone && !zones.includes(timezone)) errors.push('Choose a time zone from the list.');
+  if (country && timezone && !zones.includes(timezone)) add('form.badZone');
   const zone = zones.includes(timezone) ? timezone : (zones[0] ?? 'UTC'); // Only to check the date below.
 
   const { startAt, endAt } = instants(raw, zone);
-  if (startAt === null) errors.push('Enter a valid date and start time.');
-  else if (!allowPast && startAt <= now - (timezone ? 0 : DAY / 2)) errors.push('The event must start in the future.');
-  else if (startAt > now + 730 * DAY) errors.push('The event must start within the next two years.');
-  if (startAt !== null && raw.endTime && endAt === null) errors.push('Enter a valid end time.');
+  if (startAt === null) add('form.badStart');
+  else if (!allowPast && startAt <= now - (timezone ? 0 : DAY / 2)) add('form.pastStart');
+  else if (startAt > now + 730 * DAY) add('form.farStart');
+  if (startAt !== null && raw.endTime && endAt === null) add('form.badEnd');
 
   if (errors.length > 0 || startAt === null || !country || !state || !isEventType(eventType)) return { errors, value: null };
   const { date, startTime, endTime } = raw;
