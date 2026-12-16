@@ -34,7 +34,7 @@ export interface Live {
 const FIELDS = [
   'title', 'description', 'eventType', 'category', 'startAt', 'endAt', 'timezone', 'date', 'time', 'venueName', 'address',
   'city', 'citySlug', 'state', 'country', 'location', 'geoPoint', 'latitude', 'longitude', 'geoApproximate', 'price',
-  'priceText', 'postalCode', 'imageUrl', 'externalUrl', 'status', 'source', 'reviewed',
+  'priceText', 'postalCode', 'imageUrl', 'externalUrl', 'status', 'source', 'reviewed', 'featuredUntil',
 ];
 
 const filter = (fieldPath: string, op: string, value: object) => ({ fieldFilter: { field: { fieldPath }, op, value } });

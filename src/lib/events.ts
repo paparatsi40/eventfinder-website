@@ -53,6 +53,8 @@ export interface SiteEvent {
   curated: boolean;
   /** Checked by an admin. */
   reviewed: boolean;
+  /** A paid place first in the lists, until then: src/lib/featured.ts. */
+  featuredUntil: number | null;
 }
 
 export interface FirestoreDocument {
@@ -172,6 +174,7 @@ export function parseEventData(id: string, f: Record<string, unknown>): SiteEven
     status: parseStatus(f.status),
     curated: f.source === 'curated',
     reviewed: f.reviewed === true,
+    featuredUntil: instant(f.featuredUntil),
   };
 }
 
@@ -366,7 +369,7 @@ export const revisionOf = (e: SiteEvent): string => hash(JSON.stringify(e));
 export const lookOf = (e: SiteEvent): string =>
   hash(JSON.stringify([
     e.title, e.startAt, e.timezone, e.legacyDate, e.startAt === null && e.legacyTime, formatWhere(e, 'en'), e.price, e.priceText,
-    e.eventType, e.imageUrl,
+    e.eventType, e.imageUrl, e.featuredUntil,
   ]));
 
 /** The page that loads an event live: the fixed one is missing or out of date. */

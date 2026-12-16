@@ -31,6 +31,7 @@ export interface FeedEvent {
   lat: number | null;
   lng: number | null;
   approximate: boolean;
+  featuredUntil: number | null;
   /** "3.2 mi away", while the list is about a place. */
   distance?: string;
   /** Normalized text to search in. */
@@ -68,6 +69,7 @@ export const toFeed = (e: SiteEvent, now = Date.now(), lang = pageLang()): FeedE
   lat: e.coords?.lat ?? null,
   lng: e.coords?.lng ?? null,
   approximate: e.approximate,
+  featuredUntil: e.status === 'published' ? e.featuredUntil : null,
   text: normalize(
     [
       e.title, t(`type.${e.eventType}`, {}, lang), formatPlace(e, lang), e.legacyLocation, placeNames(e),

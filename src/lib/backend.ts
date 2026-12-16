@@ -4,7 +4,7 @@ import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth } from 'firebase/auth';
 import {
   addDoc, collection, connectFirestoreEmulator, deleteDoc, doc, GeoPoint, getDoc, getDocs, getFirestore, query,
-  serverTimestamp, Timestamp, updateDoc, where, type Query,
+  serverTimestamp, Timestamp, updateDoc, where, writeBatch, type Query,
 } from 'firebase/firestore/lite';
 import { eventFields, newEventFields, REVIEWED_FIELDS, type EventInput } from './event-input.ts';
 import { parseEventData, type SiteEvent } from './events.ts';
@@ -101,6 +101,38 @@ export const cancelEvent = (id: string) => update(id, { status: 'cancelled' });
 export async function deleteEvent(id: string) {
   await deleteDoc(doc(events, id));
   forgetLive();
+}
+
+const featuredLog = collection(db, 'featured_log');
+
+/** An event that an admin featured. */
+export interface Activation {
+  eventId: string;
+  at: number;
+  until: number;
+  /** For the reference of the payment. */
+  note: string;
+}
+
+/** Features an event and writes it down, both or none. Only for admins. */
+export async function featureEvent(id: string, until: number, note: string): Promise<void> {
+  const batch = writeBatch(db);
+  batch.update(doc(events, id), { featuredUntil: until });
+  batch.set(doc(featuredLog), { eventId: id, activatedAt: serverTimestamp(), until, note });
+  await batch.commit();
+  forgetLive();
+}
+export const unfeatureEvent = (id: string) => update(id, { featuredUntil: null });
+
+/** The ones in force and those that ended since then, the newest first. Only for admins. */
+export async function listActivations(since: number): Promise<Activation[]> {
+  const found = await getDocs(query(featuredLog, where('until', '>', since)));
+  return found.docs
+    .map((d) => {
+      const data = d.data();
+      return { eventId: String(data.eventId), at: data.activatedAt?.toMillis?.() ?? 0, until: Number(data.until), note: String(data.note) };
+    })
+    .sort((a, b) => b.at - a.at);
 }
 
 const reports = collection(db, 'reports');

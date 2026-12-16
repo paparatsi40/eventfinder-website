@@ -51,6 +51,7 @@ const to = (path: string) => localPath(path, lang);
     formatDate, formatPlace, formatPrice, formatTime, isPast, isValidId, isVisible,
     mapTarget, type SiteEvent,
   } from '../lib/events.ts';
+  import { featuredLabel, isFeatured, watchFeatured } from '../lib/featured.ts';
   import { loadEvent } from '../lib/live.ts';
   import { directionsUrl, showMapWhenSeen } from '../lib/place-view.ts';
 
@@ -75,6 +76,8 @@ const to = (path: string) => localPath(path, lang);
     document.title = `${e.title} - EventFinder`;
     el('report').dataset.event = e.id;
     el('title').textContent = e.title;
+    if (isFeatured(e, Date.now())) el('title').after(featuredLabel(e.featuredUntil!));
+    watchFeatured();
     el('description').textContent = e.description;
     const notice = e.status === 'cancelled' ? t('site.cancelled') : isPast(e, Date.now()) ? t('site.ended') : '';
     el('notice').textContent = notice;

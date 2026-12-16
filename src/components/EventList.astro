@@ -1,8 +1,10 @@
 ---
 import { t, type Lang } from '../i18n/index.ts';
-import { lookOf, type SiteEvent } from '../lib/events.ts';
+import { lookOf, startsAt, type SiteEvent } from '../lib/events.ts';
+import { isFeatured, lift } from '../lib/featured.ts';
 import { toFeed } from '../lib/feed.ts';
 import { BUILD_TIME } from '../lib/load-events.ts';
+import Featured from './Featured.astro';
 
 interface Props {
   events: SiteEvent[];
@@ -12,16 +14,25 @@ interface Props {
   limit?: number;
 }
 const { events, lang, group, limit } = Astro.props;
+const listed = lift(events, BUILD_TIME, (e) => e.featuredUntil).slice(0, limit);
+const marked = listed.some((e) => isFeatured(e, BUILD_TIME));
 // The same card as card() in src/lib/live-list.ts.
 ---
 
 <ul class="events" data-group={group} data-limit={limit}>
   {
-    events.slice(0, limit).map((event) => {
+    listed.map((event) => {
       const e = toFeed(event, BUILD_TIME, lang);
       const type = t(`type.${e.type}`, {}, lang);
+      const featured = isFeatured(event, BUILD_TIME);
       return (
-        <li data-id={e.id} data-day={e.day} data-look={lookOf(event)}>
+        <li
+          data-id={e.id}
+          data-day={e.day}
+          data-look={lookOf(event)}
+          data-start={marked ? startsAt(event) : undefined}
+          data-marked={featured ? '' : undefined}
+        >
           <article class="event-card">
             {e.image ? (
               <img src={e.image} alt="" width="640" height="360" loading="lazy" referrerpolicy="no-referrer" />
@@ -29,6 +40,7 @@ const { events, lang, group, limit } = Astro.props;
               <div class={`noimg type-${e.type}`} aria-hidden="true">{type}</div>
             )}
             <div class="body">
+              {featured && <Featured lang={lang} until={event.featuredUntil!} />}
               <p class="when">{e.short}</p>
               <h3><a href={e.path}>{e.title}</a></h3>
               <p>{e.where}</p>
@@ -43,3 +55,17 @@ const { events, lang, group, limit } = Astro.props;
     })
   }
 </ul>
+{marked && (
+  <script is:inline>
+    {
+      // The ones whose time was over since the build go back to their date, before anything is seen.
+      const list = document.currentScript.previousElementSibling;
+      for (const item of list.querySelectorAll('[data-marked]')) {
+        if (item.querySelector('.featured')) continue;
+        delete item.dataset.marked;
+        const later = [...list.children].find((x) => x !== item && !('marked' in x.dataset) && Number(x.dataset.start) > Number(item.dataset.start));
+        list.insertBefore(item, later ?? null);
+      }
+    }
+  </script>
+)}

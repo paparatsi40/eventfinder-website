@@ -1,0 +1,32 @@
+---
+// What a featured event is and its rules. On the page to buy one and on the page of help.
+import { localPath, textsOf, type Lang } from '../i18n/index.ts';
+import { priceText, TOP } from '../lib/featured.ts';
+import { ACTIVATION_HOURS, FEATURED_MAX_DAYS } from '../lib/featured-config.ts';
+import { SUPPORT_EMAIL } from '../lib/site.ts';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const tr = textsOf(lang);
+---
+
+<section>
+  <h2>{tr('feature.what')}</h2>
+  <ul>
+    <li>{tr('feature.first')}</li>
+    <li>{tr('feature.label')}</li>
+    <li>{tr('feature.top', { n: TOP })}</li>
+    <li>{tr('feature.search')}</li>
+  </ul>
+  <h2>{tr('feature.rules')}</h2>
+  <ul>
+    <li>{tr('feature.price', { price: priceText(lang) })}</li>
+    <li>{tr('feature.duration', { days: FEATURED_MAX_DAYS })}</li>
+    <li>{tr('feature.manual', { hours: ACTIVATION_HOURS })}</li>
+    <li>{tr('feature.refunds')}</li>
+    <li>{tr('feature.moved')} <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</li>
+    <li>{tr('feature.stripe')} <a href={localPath('/privacy', lang)}>{tr('page.privacy')}</a></li>
+  </ul>
+</section>

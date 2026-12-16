@@ -1,0 +1,22 @@
+---
+// "Featured events", linked from the foot of the pages. It exists only while they are sold.
+import FeatureRules from '../components/FeatureRules.astro';
+import { localPath, textsOf, type Lang } from '../i18n/index.ts';
+import Base from '../layouts/Base.astro';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const tr = textsOf(lang);
+---
+
+<Base lang={lang} title={tr('feature.helpTitle')} description={tr('feature.helpIntro')} path="/feature/help/">
+  <div class="wrap event">
+    <h1>{tr('page.featuredEvents')}</h1>
+    <p>{tr('feature.helpIntro')}</p>
+    <FeatureRules lang={lang} />
+    <p>{tr('feature.how')}</p>
+    <p><a class="btn" href={localPath('/my-events/', lang)}>{tr('page.myEvents')}</a></p>
+  </div>
+</Base>

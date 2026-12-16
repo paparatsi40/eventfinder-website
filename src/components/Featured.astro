@@ -1,0 +1,23 @@
+---
+// The label of a paid place, with its explanation. The same as featuredLabel() in src/lib/featured.ts.
+import { textsOf, type Lang } from '../i18n/index.ts';
+
+interface Props {
+  lang: Lang;
+  until: number;
+}
+const { lang, until } = Astro.props;
+const tr = textsOf(lang);
+---
+
+<details class="featured" data-until={until}>
+  <summary>{tr('site.featured')} <span>{tr('site.ad')}</span></summary>
+  <p>{tr('site.featuredWhy')}</p>
+</details>
+<script is:inline>
+  {
+    // Over since the page was built.
+    const label = document.currentScript.previousElementSibling;
+    if (Number(label.dataset.until) <= Date.now()) label.remove();
+  }
+</script>

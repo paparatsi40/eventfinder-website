@@ -1,0 +1,13 @@
+---
+// Nothing of this is built while featured events are not sold: src/lib/featured-config.ts.
+import { SALES_LINK } from '../../../../lib/featured-config.ts';
+import Feature from '../../../../views/Feature.astro';
+import FeatureHelp from '../../../../views/FeatureHelp.astro';
+import FeatureThanks from '../../../../views/FeatureThanks.astro';
+
+export const getStaticPaths = () => (SALES_LINK ? [undefined, 'thanks', 'help'].map((step) => ({ params: { step } })) : []);
+
+const { step } = Astro.params;
+---
+
+{step === 'thanks' ? <FeatureThanks lang="es" /> : step === 'help' ? <FeatureHelp lang="es" /> : <Feature lang="es" />}

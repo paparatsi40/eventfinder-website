@@ -8,6 +8,7 @@ import clusterCss from 'leaflet.markercluster/dist/MarkerCluster.css?url';
 import { t } from '../i18n/index.ts';
 import { COLORS } from './brand.ts';
 import { COUNTRIES, type CountryCode } from './countries.ts';
+import { featuredLabel } from './featured.ts';
 import type { FeedEvent } from './feed.ts';
 import type { Coords, Location } from './geocode.ts';
 import { node } from './ui.ts';
@@ -34,9 +35,9 @@ function base(element: HTMLElement, options: L.MapOptions = {}): L.Map {
   return map;
 }
 
-const pin = (approximate: boolean) =>
+const pin = (approximate: boolean, featured = false) =>
   L.divIcon({
-    className: approximate ? 'pin approximate' : 'pin',
+    className: ['pin', approximate && 'approximate', featured && 'starred'].filter(Boolean).join(' '),
     iconSize: [28, 28],
     iconAnchor: [14, 28],
     popupAnchor: [0, -26],
@@ -52,9 +53,12 @@ export async function showPlace(element: HTMLElement, at: Coords, approximate: b
   else L.marker([at.lat, at.lng], { icon: pin(false), interactive: false, keyboard: false }).addTo(map);
 }
 
+const isOn = (e: FeedEvent) => (e.featuredUntil ?? 0) > Date.now();
+
 function popup(e: FeedEvent): HTMLElement {
   const box = node('div');
   box.append(node('a', e.title, { href: e.path }), node('p', e.when));
+  if (isOn(e)) box.prepend(featuredLabel(e.featuredUntil!));
   if (e.distance) box.append(node('p', e.distance));
   if (e.approximate) box.append(node('p', t('site.approximatePin')));
   return box;
@@ -82,7 +86,8 @@ export async function showEvents(element: HTMLElement): Promise<(events: FeedEve
     me?.remove();
     for (const e of events) {
       if (e.lat === null || e.lng === null) continue;
-      const marker = L.marker([e.lat, e.lng], { icon: pin(e.approximate), title: e.title, alt: e.title });
+      const name = isOn(e) ? `${e.title} (${t('site.featured')})` : e.title;
+      const marker = L.marker([e.lat, e.lng], { icon: pin(e.approximate, isOn(e)), title: name, alt: name, zIndexOffset: isOn(e) ? 500 : 0 });
       group.addLayer(marker.bindPopup(() => popup(e)));
     }
     map.invalidateSize();

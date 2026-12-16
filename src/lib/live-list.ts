@@ -3,6 +3,7 @@ import { countryName } from './countries.ts';
 import { countText, localPath, pageLang, t } from '../i18n/index.ts';
 import { formatCity, isThisWeekend, livePath, lookOf, type SiteEvent } from './events.ts';
 import { toFeed, type FeedEvent } from './feed.ts';
+import { featuredLabel, lift } from './featured.ts';
 import type { Live } from './live.ts';
 import { centerOf } from './near.ts';
 import { el, node } from './ui.ts';
@@ -16,6 +17,7 @@ export function card(e: FeedEvent): HTMLLIElement {
   const tags = node('p', '', { className: 'tags' });
   if (e.price) tags.append(node('span', e.price, { className: 'tag solid' }), ' ');
   tags.append(node('span', type, { className: 'tag' }));
+  if ((e.featuredUntil ?? 0) > Date.now()) body.append(featuredLabel(e.featuredUntil!));
   body.append(node('p', e.short, { className: 'when' }), title, node('p', e.where));
   if (e.distance) body.append(node('p', e.distance, { className: 'distance' }));
   body.append(tags);
@@ -147,18 +149,22 @@ export function updateList({ events, until }: Live, still: boolean, showTools: (
   const wanted = lists.map((list, i) => {
     const { group, limit } = list.dataset;
     const max = limit ? Number(limit) : undefined;
-    const items = here
-      .filter((e) => !group || (group === 'weekend') === isThisWeekend(e, now, e.timezone))
-      .slice(0, max)
-      .map((e) => {
-        const known = old.get(e.id);
-        if (known?.dataset.look === lookOf(e)) return known;
-        waiting++;
-        const fresh = card({ ...toFeed(e), path: livePath(e.id) });
-        fresh.dataset.look = lookOf(e);
-        return fresh;
-      });
-    return [...items, ...before[i].filter(unknown)].slice(0, max);
+    const itemOf = (e: SiteEvent) => {
+      const known = old.get(e.id);
+      if (known?.dataset.look === lookOf(e)) return known;
+      waiting++;
+      const fresh = card({ ...toFeed(e), path: livePath(e.id) });
+      fresh.dataset.look = lookOf(e);
+      return fresh;
+    };
+    const all = [
+      ...here
+        .filter((e) => !group || (group === 'weekend') === isThisWeekend(e, now, e.timezone))
+        .map((e) => ({ until: e.featuredUntil, item: () => itemOf(e) })),
+      ...before[i].filter(unknown)
+        .map((item) => ({ until: Number(item.querySelector<HTMLElement>('.featured')?.dataset.until ?? 0), item: () => item })),
+    ];
+    return lift(all, now, (x) => x.until).slice(0, max).map((x) => x.item());
   });
 
   const hidden = toggled.map((x) => x.hidden);

@@ -103,6 +103,15 @@ button.link { background: none; border: 0; padding: .375rem 0; font: inherit; fo
 .event-card .tag { padding: .1875rem .5625rem; border: var(--border); border-radius: var(--pill); color: var(--ink); font-weight: 800; font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; }
 .event-card .tag.solid { background: var(--ink); color: var(--white); }
 
+.event-card:has(.featured) { background: var(--tint); }
+/* A paid place: the label opens its explanation. It is above the link that covers the card. */
+.featured { position: relative; z-index: 1; width: fit-content; max-width: 100%; }
+.featured summary { position: relative; display: inline-flex; align-items: center; gap: .375rem; padding: .1875rem .25rem .1875rem .625rem; border: var(--border); border-radius: var(--pill); background: var(--yellow); color: var(--ink); font: 800 .75rem/1.5 var(--font-text); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+.featured summary::-webkit-details-marker { display: none; }
+.featured summary::after { content: ''; position: absolute; inset: -.5rem; } /* Easier to press. */
+.featured summary span { padding: 0 .4375rem; border-radius: var(--pill); background: var(--ink); color: var(--white); font-size: .6875rem; }
+.featured p, .event-card .featured p { margin: .375rem 0 0; color: var(--ink); font-size: .875rem; }
+
 .panel { background: var(--white); border: var(--border); border-radius: var(--radius); padding: clamp(1.125rem, 4vw, 1.5rem); margin-block: 1.5rem; }
 .panel h2 { margin-top: 0; }
 .notice { background: var(--yellow); border: var(--border); border-radius: var(--radius); padding: .75rem 1rem; margin-block: 1rem; font-weight: 700; }
@@ -187,6 +196,8 @@ ul.error { padding-left: 1.25rem; }
 .map.small { height: 15rem; margin-top: .5rem; }
 .pin::before { content: ''; position: absolute; inset: 2px 4px 6px; background: var(--yellow); border: 3px solid var(--ink); border-radius: 50% 50% 50% 0; transform: rotate(-45deg); box-shadow: 0 1px 4px rgb(0 0 0 / .4); }
 .pin.approximate::before { background: var(--white); border-style: dashed; }
+.pin.starred::before { background: var(--ink); border-color: var(--yellow); box-shadow: 0 0 0 2px var(--ink), 0 1px 5px rgb(0 0 0 / .5); }
+.pin.starred::after { content: '★'; position: absolute; inset: 2px 4px 6px; display: grid; place-items: center; color: var(--yellow); font-size: .75rem; line-height: 1; }
 .leaflet-container .pin-group { display: flex; align-items: center; justify-content: center; background: var(--ink); color: var(--yellow); font-weight: 800; border: 3px solid var(--white); border-radius: 50%; box-shadow: 0 1px 5px rgb(0 0 0 / .45); }
 .leaflet-container { font-family: var(--font-text) !important; }
 .leaflet-popup-content { font-size: .9375rem; line-height: 1.4; overflow-wrap: anywhere; }

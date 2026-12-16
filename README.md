@@ -45,6 +45,8 @@ copies the pictures of upcoming events, because Firebase Storage does not let a 
 
 `src/lib/near.ts` sorts events by distance and remembers a city in the browser; the position of a person is never sent. `src/lib/reports.ts` has the brake for reports of events, which go to the collection `reports`: anyone may write one, nobody's account goes with it, and only an admin reads them. Resolved ones are deleted after 90 days, when an admin opens `/admin/`.
 
+A featured event is a published one whose `featuredUntil` (milliseconds) is in the future: `src/lib/featured.ts`. An admin sets it by hand in `/admin/`, which also writes an entry in the collection `featured_log`. `src/lib/featured-config.ts` has the price, the Payment Link of Stripe and the switch to sell them. While it is off, the pages under `/feature/` are not built, and `scripts/verify-dist.mjs` checks that nothing links to them. To sell: create the Payment Link, publish the legal texts, put its URL in that file, and turn on `FEATURED_SALES_ENABLED`.
+
 `.github/workflows/deploy.yml` checks every push, and deploys `main`: on every push, by hand, and about every hour. GitHub skips most scheduled runs, so each deploy also starts `next-rebuild.yml`, which waits on the 60-minute timer of the environment `rebuild-timer` and starts the next one.
 
 `index.html`, `privacy.html`, `CNAME` and `.nojekyll` in the root are the previous site. They keep it

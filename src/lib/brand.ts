@@ -10,6 +10,8 @@ export const COLORS = {
   white: '#FFFFFF',
   /** Secondary text. */
   muted: '#475467',
+  /** Behind a featured event. */
+  tint: '#FFF7CC',
   /** Thin lines and empty picture frames. */
   soft: '#E4E7EC',
   /** Keyboard focus. */

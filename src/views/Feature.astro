@@ -1,0 +1,84 @@
+---
+// To buy a featured place for an event: /feature/?id=... It exists only while they are sold.
+import AuthGate from '../components/AuthGate.astro';
+import FeatureRules from '../components/FeatureRules.astro';
+import { localPath, textsOf, type Lang } from '../i18n/index.ts';
+import Base from '../layouts/Base.astro';
+import { priceText } from '../lib/featured.ts';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const tr = textsOf(lang);
+---
+
+<Base
+  lang={lang}
+  title={tr('feature.title')}
+  description={tr('feature.intro')}
+  livePath="/feature/"
+  texts={['type', 'site', 'account', 'feature']}
+  noindex
+>
+  <div class="wrap event">
+    <p class="crumbs"><a href={localPath('/my-events/', lang)}>{tr('page.myEvents')}</a></p>
+    <h1>{tr('feature.heading')}</h1>
+    <p>{tr('feature.intro')}</p>
+    <FeatureRules lang={lang} />
+    <AuthGate lang={lang} reason={tr('feature.signIn')}>
+      <p class="notice" id="message" role="status">{tr('page.loadingEvent')}</p>
+      <section id="offer" hidden>
+        <h2>{tr('feature.example')}</h2>
+        <ul class="events" id="example"></ul>
+        <p id="ends"></p>
+        <a class="btn yellow" id="pay">{tr('feature.pay', { price: priceText(lang) })}</a>
+        <p class="hint">{tr('feature.after')}</p>
+      </section>
+    </AuthGate>
+  </div>
+</Base>
+
+<script>
+  import { pageLang, t } from '../i18n/index.ts';
+  import { withUser } from '../lib/auth-gate.ts';
+  import { getEvent } from '../lib/backend.ts';
+  import { isValidId } from '../lib/events.ts';
+  import { featuredLimit, momentText, paymentUrl, whyNot } from '../lib/featured.ts';
+  import { toFeed } from '../lib/feed.ts';
+  import { card } from '../lib/live-list.ts';
+  import { el, messageFor } from '../lib/ui.ts';
+
+  const say = (text: string) => {
+    el('message').textContent = text;
+    el('message').hidden = !text;
+  };
+
+  withUser(async (user) => {
+    const id = new URLSearchParams(location.search).get('id') ?? '';
+    if (!id) return say(t('feature.noEvent'));
+    try {
+      const event = isValidId(id) ? await getEvent(id) : null;
+      if (!event) return say(t('site.notFound'));
+      if (event.organizerId !== user.uid) return say(t('feature.notYours'));
+      const now = Date.now();
+      const problem = whyNot(event, now);
+      if (problem) return say(t(`feature.${problem}`, { date: problem === 'already' ? momentText(event.featuredUntil!, event) : '' }));
+      const until = featuredLimit(event, now);
+      el('example').replaceChildren(card({ ...toFeed(event), featuredUntil: until }));
+      el('ends').textContent = t('feature.ends', { date: momentText(until, event) });
+      el<HTMLAnchorElement>('pay').href = paymentUrl(id);
+      el('pay').addEventListener('click', () => {
+        try {
+          sessionStorage.setItem('paid-in', pageLang()); // Stripe comes back to one address, in English.
+        } catch {
+          // Without storage, the page has its link to Spanish.
+        }
+      });
+      say('');
+      el('offer').hidden = false;
+    } catch (error) {
+      say(messageFor(error));
+    }
+  });
+</script>

@@ -5,6 +5,7 @@ import { localPath, pageLang, t } from '../i18n/index.ts';
 import { countryIn } from './countries.ts';
 import { findElsewhere } from './elsewhere.ts';
 import { isEventType, type EventType } from './event-types.ts';
+import { lift, watchFeatured } from './featured.ts';
 import { matches, type FeedEvent } from './feed.ts';
 import { card, updateCities, updateList } from './live-list.ts';
 import { loadUpcoming, mergeFeed, type Live } from './live.ts';
@@ -64,7 +65,9 @@ export function setUpBrowse(): void {
   function around(events: FeedEvent[], at: Place): { found: FeedEvent[]; status: string; more: boolean; km: number } {
     const all = byDistance(events, at);
     const inside = all.filter((x) => x.km !== null && x.km <= radiusKm(at.country));
-    const some = everywhere ? all : inside.length > 0 ? inside : all.slice(0, FAR_COUNT);
+    // Only the near ones go first: somebody asked for what is close.
+    const near = lift(inside, Date.now(), (x) => x.event.featuredUntil);
+    const some = everywhere ? [...near, ...all.slice(inside.length)] : inside.length > 0 ? near : all.slice(0, FAR_COUNT);
     const vars = { radius: radiusText(at.country), n: some.length, city: at.name };
     const what = t(everywhere ? 'near.all' : inside.length > 0 ? 'near.within' : typeNow() ? 'near.farType' : 'near.far', vars);
     return {
@@ -76,6 +79,9 @@ export function setUpBrowse(): void {
       km: (inside.length > 0 ? inside.at(-1) : some.slice(0, 3).filter((x) => x.km !== null).at(-1))?.km ?? radiusKm(at.country),
     };
   }
+
+  /** What a search or a type shows, by date. */
+  const listed = (events: FeedEvent[]) => lift(events, Date.now(), (e) => e.featuredUntil);
 
   const addType = (id: EventType) => {
     if (![...types.options].some((o) => o.value === id)) types.add(new Option(t(`type.${id}`), id));
@@ -117,12 +123,13 @@ export function setUpBrowse(): void {
         const waiting = updateList(answer, true, showTools);
         updateCities(answer, true);
         showCities();
+        watch();
         if (waiting > 0) return offer(waiting);
         // A search was faster than the live events.
         const before = shown;
         if (!before) return;
         const now = select(mergeFeed(await loadBuilt().catch(() => []), answer));
-        const found = place && !queryNow() ? around(now, place).found : now;
+        const found = place && !queryNow() ? around(now, place).found : listed(now);
         if (shown !== before || JSON.stringify(found) === JSON.stringify(before)) return;
         const old = new Set(before.map((e) => JSON.stringify(e)));
         offer(found.filter((e) => !old.has(JSON.stringify(e))).length);
@@ -153,6 +160,7 @@ export function setUpBrowse(): void {
         found = select(events);
         let km = 0;
         if (near) ({ found, status, more, km } = around(found, near));
+        else found = listed(found);
         if (view === 'map' && found.length > 0) {
           el('map-view').hidden = false; // Leaflet needs to measure it.
           map ??= import('./map.ts').then(({ showEvents }) => showEvents(el('map')));
@@ -193,7 +201,10 @@ export function setUpBrowse(): void {
     el('results').hidden = plain || view === 'map' || empty || failed;
     el('results').replaceChildren(...(!plain && view === 'list' ? found.map(card) : []));
     showCities();
+    watch();
   }
+
+  const watch = () => watchFeatured(() => shown && void update());
 
   /** The heading and the buttons that go with a place. */
   function showPlace(near: Place | null, more: boolean) {
@@ -357,6 +368,7 @@ export function setUpBrowse(): void {
   if (!city && form && input) setUpNear(input);
   if (queryNow() || typeNow() || place) void update();
   else document.documentElement.classList.remove('searching', 'near');
+  watch();
 
   // After everything the page needs, and when the browser has nothing better to do.
   const whenIdle = () => {

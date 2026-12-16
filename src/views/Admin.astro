@@ -40,6 +40,12 @@ const tr = textsOf(lang);
         <p class="hint">{tr('page.reportsHint', { days: KEEP_DAYS })}</p>
         </section>
         <section>
+          <h2>{tr('page.featuredEvents')}</h2>
+          <ul class="manage" id="featured"></ul>
+          <h3>{tr('page.featuredBefore')}</h3>
+          <ul class="manage" id="featured-before"></ul>
+        </section>
+        <section>
           <h2>{tr('page.eventsHeading')}</h2>
           <label>
             {tr('page.show')}
@@ -83,13 +89,15 @@ const tr = textsOf(lang);
   import { pageLang, t } from '../i18n/index.ts';
   import { withUser } from '../lib/auth-gate.ts';
   import {
-    createEvent, deleteEvent, deleteOldReports, deleteReport, isAdmin, listAllEvents, listReports, moderate, movePin, resolveReport,
-    type OwnedEvent, type Report,
+    createEvent, deleteEvent, deleteOldReports, deleteReport, featureEvent, isAdmin, listActivations, listAllEvents, listReports, moderate,
+    movePin, resolveReport, unfeatureEvent, type Activation, type OwnedEvent, type Report,
   } from '../lib/backend.ts';
   import { duplicateKey, readImport, type ImportRow } from '../lib/csv-import.ts';
   import { COUNTRIES, countryName, isCountry } from '../lib/countries.ts';
-  import { moveTo, withZone, type EventInput } from '../lib/event-input.ts';
+  import { moveTo, toLocal, withZone, zonedToUtc, type EventInput } from '../lib/event-input.ts';
   import { formatDate, formatPlace, formatTime, isPast, livePath, startsAt } from '../lib/events.ts';
+  import { featuredLimit, momentText } from '../lib/featured.ts';
+  import { FEATURED_MAX_DAYS } from '../lib/featured-config.ts';
   import { lookUp, type Coords, type Location } from '../lib/geocode.ts';
   import { zoneAt, zoneLabel } from '../lib/timezones.ts';
   import { el, messageFor, node } from '../lib/ui.ts';
@@ -98,10 +106,14 @@ const tr = textsOf(lang);
   /** The open ones. */
   let reports: Report[] = [];
   let resolved: Report[] = [];
+  /** Those in force and of the last 30 days. */
+  let activations: Activation[] = [];
   const say = (text: string) => (el('message').textContent = text);
   const filter = el<HTMLSelectElement>('filter');
   const reportsFilter = el<HTMLSelectElement>('reports-filter');
   const showsResolved = () => reportsFilter.value === 'resolved';
+
+  const onNow = (e: OwnedEvent) => (e.featuredUntil ?? 0) > Date.now();
 
   const needsReview = (e: OwnedEvent) =>
     !e.curated && !e.reviewed && e.status === 'published' && !isPast(e, Date.now());
@@ -115,6 +127,10 @@ const tr = textsOf(lang);
     const shown = events.filter(isShown);
     el('list').replaceChildren(...(shown.length > 0 ? shown.map(item) : [node('li', t('admin.nothing'))]));
     el('reports-title').textContent = t('admin.reports', { n: reports.length });
+    const featured = events.filter(onNow);
+    const before = activations.filter((a) => !featured.some((e) => e.id === a.eventId && e.featuredUntil === a.until));
+    el('featured').replaceChildren(...(featured.length > 0 ? featured.map(featuredItem) : [node('li', t('admin.nothing'))]));
+    el('featured-before').replaceChildren(...(before.length > 0 ? before.map(beforeItem) : [node('li', t('admin.nothing'))]));
     const listed = showsResolved() ? resolved : reports;
     el('reports').replaceChildren(
       ...(listed.length > 0 ? listed.map(reportItem) : [node('li', t(showsResolved() ? 'admin.noResolved' : 'admin.noReports'))]),
@@ -122,8 +138,8 @@ const tr = textsOf(lang);
   }
 
   async function reload() {
-    [events, reports, resolved] = await Promise.all([
-      listAllEvents(), listReports('open'), showsResolved() ? listReports('resolved') : [],
+    [events, reports, resolved, activations] = await Promise.all([
+      listAllEvents(), listReports('open'), showsResolved() ? listReports('resolved') : [], listActivations(Date.now() - 30 * 86_400_000),
     ]);
     events.sort((a, b) => (startsAt(b) ?? 0) - (startsAt(a) ?? 0));
     render();
@@ -172,6 +188,89 @@ const tr = textsOf(lang);
       ...(r.comment ? [node('p', r.comment, { className: 'description' })] : []),
       node('p', facts.filter(Boolean).join(' · '), { className: 'tag' }),
       links,
+    );
+    return li;
+  }
+
+  const unfeatureButton = (e: OwnedEvent) =>
+    action(t('admin.unfeature'), () => unfeatureEvent(e.id), t('admin.sureUnfeature', { title: e.title }));
+
+  /** Asks until when, and for the reference of the payment. */
+  function featureButton(e: OwnedEvent) {
+    const button = node('button', t('admin.feature'), { type: 'button', className: 'link' });
+    button.addEventListener('click', () => {
+      button.disabled = true;
+      const form = node('form', '', { className: 'form' });
+      const { date, time } = toLocal(featuredLimit(e, Date.now()), e.timezone);
+      const until = node('input', '', { type: 'datetime-local', name: 'until', required: true, value: `${date}T${time}` });
+      const note = node('input', '', { type: 'text', name: 'note', maxLength: 200, autocomplete: 'off' });
+      const field = (text: string, input: HTMLInputElement, hint: string) => {
+        const label = node('label', text);
+        label.append(input, node('span', hint, { className: 'hint' }));
+        return label;
+      };
+      const links = node('div', '', { className: 'links' });
+      const save = node('button', t('admin.featureSave'), { className: 'btn' });
+      const close = node('button', t('admin.close'), { type: 'button', className: 'link' });
+      const problem = node('p', '', { className: 'error' });
+      problem.setAttribute('role', 'alert');
+      links.append(save, close);
+      form.append(
+        field(t('admin.featureUntil'), until, t('admin.featureUntilHint', { zone: zoneLabel(e.timezone, pageLang()), days: FEATURED_MAX_DAYS })),
+        field(t('admin.featureNote'), note, t('admin.featureNoteHint')), problem, links,
+      );
+      close.addEventListener('click', () => {
+        form.remove();
+        button.disabled = false;
+      });
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const [day, clock] = until.value.split('T');
+        const at = zonedToUtc(day, clock.slice(0, 5), e.timezone);
+        const limit = featuredLimit(e, Date.now());
+        if (at === null || at <= Date.now() || at > limit) {
+          return void (problem.textContent = t('admin.badUntil', { date: momentText(limit, e) }));
+        }
+        save.disabled = true;
+        try {
+          await featureEvent(e.id, at, note.value.trim());
+          await reload();
+          say(t('admin.saved'));
+        } catch (error) {
+          problem.textContent = messageFor(error);
+          save.disabled = false;
+        }
+      });
+      button.closest('li')!.append(form);
+      until.focus();
+    });
+    return button;
+  }
+
+  function featuredItem(e: OwnedEvent) {
+    const note = activations.find((a) => a.eventId === e.id && a.until === e.featuredUntil)?.note;
+    const links = node('div', '', { className: 'links' });
+    if (e.status !== 'hidden') links.append(node('a', t('admin.viewEvent'), { href: livePath(e.id), target: '_blank' }));
+    links.append(unfeatureButton(e));
+    const li = node('li');
+    li.append(
+      node('strong', e.title), node('p', t('admin.featuredUntil', { date: momentText(e.featuredUntil!, e) })),
+      ...(note ? [node('p', note, { className: 'description' })] : []),
+      // Hidden or cancelled, it is not shown as featured to anybody.
+      ...(e.status !== 'published' ? [node('p', t(`admin.${e.status}`), { className: 'reported' })] : []),
+      links,
+    );
+    return li;
+  }
+
+  function beforeItem(a: Activation) {
+    const event = events.find((e) => e.id === a.eventId);
+    const date = momentText(a.until, event ?? { country: 'US', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+    const li = node('li');
+    li.append(
+      node('strong', event?.title ?? t('admin.eventGone')),
+      node('p', t(a.until > Date.now() ? 'admin.featuredRemoved' : 'admin.featuredEnded', { date })),
+      ...(a.note ? [node('p', a.note, { className: 'description' })] : []),
     );
     return li;
   }
@@ -238,6 +337,7 @@ const tr = textsOf(lang);
     links.append(
       action(t(e.reviewed ? 'admin.unreview' : 'admin.review'), () => moderate(e.id, { reviewed: !e.reviewed })),
       hideButton(e),
+      ...(onNow(e) ? [unfeatureButton(e)] : e.status === 'published' && !isPast(e, Date.now()) ? [featureButton(e)] : []),
       pinButton(e),
       action(t('account.delete'), () => deleteEvent(e.id), t('account.sureDelete', { title: e.title })),
     );
@@ -251,6 +351,7 @@ const tr = textsOf(lang);
     li.append(
       node('strong', e.title),
       ...(open > 0 ? [node('p', t('admin.openReports', { n: open }), { className: 'reported' })] : []),
+      ...(onNow(e) ? [node('p', t('admin.featuredUntil', { date: momentText(e.featuredUntil!, e) }), { className: 'reported' })] : []),
       node('p', [formatDate(e), formatTime(e), formatPlace(e)].filter(Boolean).join(' · ')),
       node('p', e.description, { className: 'description' }),
       node('p', facts.filter(Boolean).join(' · '), { className: 'tag' }),

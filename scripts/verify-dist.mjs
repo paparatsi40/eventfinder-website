@@ -1,6 +1,7 @@
 // Checks the built site before it is deployed. Usage: node scripts/verify-dist.mjs [dir]
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { SALES_LINK } from '../src/lib/featured-config.ts';
 
 const dist = process.argv[2] ?? 'dist';
 const SITE = 'https://geteventfinder.com';
@@ -19,6 +20,9 @@ const required = [
   'es/index.html', 'es/404.html', 'es/privacy.html', 'es/terms.html', 'es/delete-account.html', 'es/events.json',
   ...['e', 'post-your-event', 'my-events', 'admin', 'flyer-maker'].map((p) => `es/${p}/index.html`),
 ];
+// While featured places are not sold, there is nothing to buy anywhere.
+const shop = ['', 'es/'].flatMap((l) => ['', 'thanks/', 'help/'].map((p) => `${l}feature/${p}index.html`));
+if (SALES_LINK) required.push(...shop);
 for (const f of required) if (!existsSync(join(dist, f))) problems.push(`missing ${f}`);
 // A folder with the same name would turn /privacy into a redirect to /privacy/.
 for (const d of ['privacy', 'terms', 'delete-account'])
@@ -32,6 +36,9 @@ const files = readdirSync(dist, { recursive: true })
   .filter((f) => f.endsWith('.html'))
   .sort();
 const toPath = (f) => '/' + f.replace(/(^|\/)index\.html$/, '$1').replace(/\.html$/, '');
+if (!SALES_LINK) for (const f of files) {
+  if (shop.includes(f) || /\/feature\/|buy\.stripe\.com/.test(read(f))) problems.push(`${toPath(f)}: sells featured places, and they are not on sale`);
+}
 const indexable = [];
 const hidden = [];
 const redirects = [];

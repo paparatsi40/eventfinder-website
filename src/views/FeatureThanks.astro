@@ -1,0 +1,31 @@
+---
+// Where Stripe sends people after paying. It exists only while featured places are sold.
+import { localPath, textsOf, type Lang } from '../i18n/index.ts';
+import Base from '../layouts/Base.astro';
+import { ACTIVATION_HOURS } from '../lib/featured-config.ts';
+import { SUPPORT_EMAIL } from '../lib/site.ts';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const tr = textsOf(lang);
+---
+
+<Base lang={lang} title={tr('feature.thanksTitle')} description={tr('feature.received')} livePath="/feature/thanks/" noindex>
+  {lang === 'en' && (
+    <script is:inline>
+      try {
+        if (sessionStorage.getItem('paid-in') === 'es') location.replace('/es/feature/thanks/');
+        sessionStorage.removeItem('paid-in');
+      } catch {}
+    </script>
+  )}
+  <div class="wrap event">
+    <h1>{tr('feature.thanks')}</h1>
+    <p>{tr('feature.received')}</p>
+    <p><strong>{tr('feature.wait', { hours: ACTIVATION_HOURS })}</strong></p>
+    <p>{tr('feature.help')} <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
+    <p><a class="btn" href={localPath('/my-events/', lang)}>{tr('page.myEvents')}</a></p>
+  </div>
+</Base>

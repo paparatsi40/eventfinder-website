@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { LANGS, localPath } from '../i18n/index.ts';
 import { eventPath, isIndexable } from '../lib/events.ts';
+import { SALES_LINK } from '../lib/featured-config.ts';
 import { BUILD_TIME, loadEvents } from '../lib/load-events.ts';
 import { upcomingCities } from '../lib/cities.ts';
 import { SITE_URL } from '../lib/site.ts';
@@ -14,6 +15,7 @@ export const GET: APIRoute = async () => {
     ...events.filter((e) => isIndexable(e, BUILD_TIME)).map(eventPath),
     '/post-your-event/',
     '/flyer-maker/',
+    ...(SALES_LINK ? ['/feature/help/'] : []),
     '/privacy',
     '/terms',
     '/delete-account',

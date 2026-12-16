@@ -4,6 +4,7 @@ import { DICTIONARIES, sectionsOf } from '../i18n/all.ts';
 import { LANGS, localPath, textsOf, type Lang, type Section } from '../i18n/index.ts';
 import { BRAND_CSS, COLORS, FONTS, MARK } from '../lib/brand.ts';
 import { jsonForScript } from '../lib/events.ts';
+import { SALES_LINK } from '../lib/featured-config.ts';
 import { PLAY_URL, SITE_NAME, SITE_URL, SUPPORT_EMAIL } from '../lib/site.ts';
 
 interface Props {
@@ -115,6 +116,7 @@ const notice = DICTIONARIES[other].offer;
         <nav aria-label={tr('page.footer')}>
           <a href={to('/my-events/')}>{tr('page.myEvents')}</a>
           <a href={to('/flyer-maker/')}>{tr('page.flyerMaker')}</a>
+          {SALES_LINK && <a href={to('/feature/help/')}>{tr('page.featuredEvents')}</a>}
           <a href={to('/privacy')}>{tr('page.privacy')}</a>
           <a href={to('/terms')}>{tr('page.terms')}</a>
           <a href={to('/delete-account')}>{tr('page.deleteAccount')}</a>

@@ -1,5 +1,6 @@
 ---
 import { localPath, textsOf, type Lang } from '../i18n/index.ts';
+import Featured from '../components/Featured.astro';
 import Report from '../components/Report.astro';
 import Base from '../layouts/Base.astro';
 import { upcomingCities } from '../lib/cities.ts';
@@ -7,6 +8,7 @@ import {
   eventJsonLd, eventPath, formatDate, formatPlace, formatPrice, formatTime,
   isIndexable, isPast, mapTarget, type SiteEvent,
 } from '../lib/events.ts';
+import { isFeatured } from '../lib/featured.ts';
 import { BUILD_TIME, loadEvents, loadPicture } from '../lib/load-events.ts';
 import { PLAY_URL, SITE_URL } from '../lib/site.ts';
 
@@ -45,6 +47,7 @@ const description = text ? `${summary}. ${text}`.slice(0, 160) : summary;
     {e.status === 'cancelled' && <p class="notice">{tr('site.cancelled')}</p>}
     {e.status !== 'cancelled' && past && <p class="notice">{tr('site.ended')}</p>}
     <h1>{e.title}</h1>
+    {isFeatured(e, BUILD_TIME) && <Featured lang={lang} until={e.featuredUntil!} />}
     {e.imageUrl && (
       <img
         class="photo"
@@ -93,7 +96,10 @@ const description = text ? `${summary}. ${text}`.slice(0, 160) : summary;
 </Base>
 
 <script>
+  import { watchFeatured } from '../lib/featured.ts';
   import { directionsUrl, showMapWhenSeen } from '../lib/place-view.ts';
+
+  watchFeatured();
 
   const link = document.querySelector<HTMLAnchorElement>('#directions');
   if (link) link.href = directionsUrl(link.dataset.target!);

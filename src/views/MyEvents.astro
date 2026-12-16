@@ -2,6 +2,7 @@
 import AuthGate from '../components/AuthGate.astro';
 import { localPath, textsOf, type Lang } from '../i18n/index.ts';
 import Base from '../layouts/Base.astro';
+import { SALES_LINK } from '../lib/featured-config.ts';
 
 interface Props {
   lang: Lang;
@@ -16,7 +17,7 @@ const to = (path: string) => localPath(path, lang);
   title={tr('page.myEventsTitle')}
   description={tr('page.myEventsDescription')}
   livePath="/my-events/"
-  texts={['type', 'site', 'account']}
+  texts={['type', 'site', 'account', ...(SALES_LINK ? ['feature' as const] : [])]}
   noindex
 >
   <div class="wrap event">
@@ -35,6 +36,8 @@ const to = (path: string) => localPath(path, lang);
   import { withUser } from '../lib/auth-gate.ts';
   import { cancelEvent, deleteEvent, listEventsOf, type OwnedEvent } from '../lib/backend.ts';
   import { formatDate, formatPlace, formatTime, isPast, livePath, startsAt } from '../lib/events.ts';
+  import { momentText, priceText, whyNot } from '../lib/featured.ts';
+  import { SALES_LINK } from '../lib/featured-config.ts';
   import { el, messageFor, node } from '../lib/ui.ts';
 
   const say = (text: string) => (el('message').textContent = text);
@@ -76,6 +79,9 @@ const to = (path: string) => localPath(path, lang);
       links.append(node('a', t('account.edit'), { href: localPath(`/post-your-event/?edit=${e.id}`) }));
       if (e.status === 'published' && !isPast(e, Date.now())) {
         links.append(node('a', t('account.flyer'), { href: localPath(`/flyer-maker/?id=${e.id}`) }));
+        if (SALES_LINK && whyNot(e, Date.now()) === null) {
+          links.append(node('a', t('feature.button', { price: priceText() }), { href: localPath(`/feature/?id=${e.id}`) }));
+        }
         links.append(
           action(t('account.cancel'), t('account.sureCancel', { title: e.title }), t('account.nowCancelled'), () => cancelEvent(e.id)),
         );
@@ -86,6 +92,7 @@ const to = (path: string) => localPath(path, lang);
         node('strong', e.title),
         node('p', [formatDate(e), formatTime(e), formatPlace(e)].filter(Boolean).join(' · ')),
         node('p', stateOf(e), { className: 'tag' }),
+        ...(SALES_LINK && whyNot(e, Date.now()) === 'already' ? [node('p', t('feature.until', { date: momentText(e.featuredUntil!, e) }))] : []),
         links,
       );
       return li;
