@@ -1,8 +1,10 @@
 ---
 import '../styles/global.css';
+import Install from '../components/Install.astro';
 import { DICTIONARIES, sectionsOf } from '../i18n/all.ts';
 import { LANGS, localPath, textsOf, type Lang, type Section } from '../i18n/index.ts';
 import { BRAND_CSS, COLORS, FONTS, MARK } from '../lib/brand.ts';
+import { STARTUPS } from '../lib/devices.ts';
 import { jsonForScript } from '../lib/events.ts';
 import { SALES_LINK } from '../lib/featured-config.ts';
 import { EXTERNAL, PLAY_URL, SITE_NAME, SITE_URL, SUPPORT_EMAIL } from '../lib/site.ts';
@@ -20,9 +22,11 @@ interface Props {
   noindex?: boolean;
   image?: string | null;
   jsonLd?: Record<string, unknown> | null;
+  /** The page that says that there is no connection. */
+  offline?: boolean;
 }
 
-const { lang, title, description, path, livePath, texts = [], noindex = false, image, jsonLd } = Astro.props;
+const { lang, title, description, path, livePath, texts = [], noindex = false, image, jsonLd, offline = false } = Astro.props;
 const tr = textsOf(lang);
 const to = (p: string) => localPath(p, lang);
 const urlOf = (l: Lang) => new URL(localPath(path!, l), SITE_URL).href;
@@ -34,13 +38,23 @@ const other: Lang = lang === 'en' ? 'es' : 'en';
 const pair = path ?? livePath;
 const otherHref = localPath(pair ?? '/', other);
 const notice = DICTIONARIES[other].offer;
+const isHome = path === '/';
 ---
 
 <!doctype html>
 <html lang={lang}>
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script is:inline>
+      // Before anything is drawn: the installed app has a bar of its own. And a browser that can install says so early.
+      if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) document.documentElement.classList.add('standalone');
+      addEventListener('beforeinstallprompt', (event) => {
+        event.preventDefault();
+        window.installPrompt = event;
+        dispatchEvent(new Event('installable'));
+      });
+    </script>
     {/* Only for people who chose the other language here before. Nobody is sent away for the language of their browser. */}
     {pair && (
       <script is:inline define:vars={{ other, otherHref }}>
@@ -67,7 +81,12 @@ const notice = DICTIONARIES[other].offer;
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="manifest" href={to('/site.webmanifest')} />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content={SITE_NAME} />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    {STARTUPS.map((x) => <link rel="apple-touch-startup-image" media={x.media} href={`/startup/${x.size}.png`} />)}
     {Object.values(FONTS).map(({ file }) => <link rel="preload" href={file} as="font" type="font/woff2" crossorigin />)}
     <style is:inline set:html={BRAND_CSS} />
     {jsonLd && <script is:inline type="application/ld+json" set:html={jsonForScript(jsonLd)} />}
@@ -100,13 +119,20 @@ const notice = DICTIONARIES[other].offer;
       </script>
       </>
     )}
+    {!isHome && (
+      <nav class="app-bar" aria-label={tr('page.appBar')}>
+        <button type="button" id="go-back"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.500 7.500 12l7.500 7.500" /></svg>{tr('page.back')}</button>
+        <a id="go-home" href={to('/')}><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.500 12 4l9 7.500M5.500 9.500V20h13V9.500" /></svg>{tr('page.home')}</a>
+      </nav>
+    )}
+    {!offline && <p class="no-connection" id="no-connection" role="status" hidden>{tr(isHome ? 'page.noConnectionHome' : 'page.noConnection')}</p>}
     <header class="site-header">
       <div class="wrap">
         <a class="brand" href={to('/')}><svg viewBox="0 0 192 192" aria-hidden="true" set:html={MARK} />{SITE_NAME}</a>
         <a class="language" href={otherHref} hreflang={other} lang={other} data-language={other}>{NAMES[other]}</a>
         <div class="actions">
           <a class="btn" href={to('/post-your-event/')}>{tr('page.post')}</a>
-          <a class="btn outline" href={PLAY_URL} {...EXTERNAL}>{tr('page.app')}</a>
+          <a class="btn outline" href={PLAY_URL} {...EXTERNAL} data-app>{tr('page.app')}</a>
         </div>
       </div>
     </header>
@@ -121,6 +147,7 @@ const notice = DICTIONARIES[other].offer;
           <a href={to('/terms')}>{tr('page.terms')}</a>
           <a href={to('/delete-account')}>{tr('page.deleteAccount')}</a>
           <a href={`mailto:${SUPPORT_EMAIL}`}>{tr('page.contact')}</a>
+          <button class="link" type="button" id="install-link" hidden>{tr('page.install')}</button>
         </nav>
         <p class="languages">
           <span>{tr('page.language')}:</span>
@@ -133,6 +160,7 @@ const notice = DICTIONARIES[other].offer;
         <p>© {new Date().getUTCFullYear()} EventFinder. {tr('page.rights')} <a href="https://www.openstreetmap.org/copyright" {...EXTERNAL}>OpenStreetMap</a> {tr('page.contributors')} <a href="https://www.geonames.org/" {...EXTERNAL}>GeoNames</a>.</p>
       </div>
     </footer>
+    <Install lang={lang} />
     <script is:inline>
       // The choice is kept in this browser, and the same search or event opens in the other language.
       for (const link of document.querySelectorAll('[data-language]')) {
@@ -147,3 +175,10 @@ const notice = DICTIONARIES[other].offer;
     {texts.length > 0 && <script is:inline type="application/json" id="texts" set:html={jsonForScript(sectionsOf(lang, texts))} />}
   </body>
 </html>
+
+<script>
+  import { setUpBack, setUpInstall, setUpOffline } from '../lib/install.ts';
+  setUpBack();
+  setUpInstall();
+  setUpOffline();
+</script>

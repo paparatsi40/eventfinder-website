@@ -1,0 +1,23 @@
+---
+// The sheet of the phone to share an event, or a copy of its link. Without a link, the page sets it.
+import { textsOf, type Lang } from '../i18n/index.ts';
+
+interface Props {
+  lang: Lang;
+  title?: string;
+  url?: string;
+}
+const { lang, title, url } = Astro.props;
+const tr = textsOf(lang);
+---
+
+<button class="btn outline" type="button" id="share" data-title={title} data-url={url} data-copied={tr('page.linkCopied')}>
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 6.500 12 2.500l4 4M8 10H5.500v11h13V10H16" /></svg>
+  {tr('page.share')}
+</button>
+<span class="shared" id="shared" role="status"></span>
+
+<script>
+  import { setUpShare } from '../lib/share.ts';
+  setUpShare();
+</script>

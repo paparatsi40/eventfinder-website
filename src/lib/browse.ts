@@ -289,6 +289,13 @@ export function setUpBrowse(): void {
       );
     });
 
+    // The shortcut of the installed app. Anywhere else, a link does not ask for the location on its own.
+    if (params.has('near')) {
+      remember('near', '');
+      if (document.documentElement.classList.contains('standalone')) button.click();
+      else button.focus();
+    }
+
     el('change-city').addEventListener('click', () => {
       setPlace(null);
       clearSearch();

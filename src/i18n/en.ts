@@ -231,6 +231,18 @@ export const en = {
   /** Only for the build: they are in the HTML. */
   page: {
     featuredEvents: 'Featured events', featuredBefore: 'Ended in the last 30 days',
+    back: 'Back', home: 'Home', appBar: 'App', linkCopied: 'Link copied.', close: 'Close',
+    install: 'Install app', installTitle: 'Install EventFinder', googlePlay: 'Android app on Google Play',
+    installWhat: 'Install this website to open it from your home screen like any other app, even without a connection. It takes almost no space.',
+    installManual: 'In this browser: open its menu and choose “Install app” or “Add to Home screen”.',
+    installShare: 'Tap Share.', installShareWhere: 'It is in the bar of Safari. If you do not see it, tap ••• first.',
+    installAdd: 'Choose “Add to Home Screen”.', installAddWhere: 'It is in the list, a little lower.',
+    installDone: 'Tap “Add”. EventFinder will be on your home screen.',
+    safariTitle: 'Open this page in Safari', safariWhy: 'To install EventFinder on an iPhone or iPad, copy the link, open Safari and paste it there. Then tap “Get the app”.',
+    copyLink: 'Copy the link', linkCopiedSafari: 'Link copied. Now open Safari and paste it.',
+    offlineTitle: 'No connection - EventFinder', offlineDescription: 'This page needs a connection.', offline: 'You are offline',
+    offlineText: 'This page needs a connection. When it comes back, the page will open on its own.', tryAgain: 'Try again', offlineHome: 'Go to the last home page',
+    noConnection: 'No connection.', noConnectionHome: 'No connection. This is the list from your last visit.',
     skip: 'Skip to content', post: 'Post your event', app: 'Get the app', footer: 'Footer', myEvents: 'My events', flyerMaker: 'Flyer maker',
     privacy: 'Privacy Policy', terms: 'Terms of Service', deleteAccount: 'Delete account', contact: 'Contact',
     rights: 'All rights reserved. Location data ©', contributors: 'contributors. City names from',

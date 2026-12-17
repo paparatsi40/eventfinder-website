@@ -1,0 +1,31 @@
+---
+// What the website shows without a connection, except for the last home page: src/lib/service-worker.js.
+import { localPath, textsOf, type Lang } from '../i18n/index.ts';
+import Base from '../layouts/Base.astro';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const tr = textsOf(lang);
+---
+
+<Base lang={lang} title={tr('page.offlineTitle')} description={tr('page.offlineDescription')} noindex offline>
+  <div class="wrap event">
+    <h1>{tr('page.offline')}</h1>
+    <p>{tr('page.offlineText')}</p>
+    <div class="actions">
+      <button class="btn" type="button" id="again">{tr('page.tryAgain')}</button>
+      <a class="btn outline" href={localPath('/', lang)}>{tr('page.offlineHome')}</a>
+    </div>
+  </div>
+</Base>
+
+<script is:inline>
+  {
+    // The address is still the one of the page that could not be opened.
+    const again = () => /^\/(es\/)?offline(\.html)?$/.test(location.pathname) ? history.back() : location.reload();
+    document.getElementById('again').addEventListener('click', again);
+    addEventListener('online', () => setTimeout(again, 500));
+  }
+</script>

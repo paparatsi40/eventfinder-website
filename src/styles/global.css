@@ -3,6 +3,7 @@
 html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scrollbar-gutter: stable; }
 body {
   margin: 0;
+  padding-top: env(safe-area-inset-top);
   font: 500 1rem/1.5 var(--font-text);
   color: var(--ink);
   background: var(--paper);
@@ -20,7 +21,7 @@ h1, h2 { font-family: var(--font-display); font-weight: 400; text-transform: upp
 h1 { font-size: clamp(2.5rem, 9vw, 4rem); line-height: 1; margin: 0 0 var(--space-4); }
 h2 { font-size: clamp(1.625rem, 6vw, 2.125rem); line-height: 1.1; margin: var(--space-10) 0 var(--space-4); }
 h3 { font-weight: 800; font-size: 1.25rem; line-height: 1.2; }
-.wrap { width: 100%; max-width: 70rem; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 1.5rem); }
+.wrap { width: 100%; max-width: 70rem; margin-inline: auto; padding-inline: max(clamp(1rem, 4vw, 1.5rem), env(safe-area-inset-left)) max(clamp(1rem, 4vw, 1.5rem), env(safe-area-inset-right)); }
 .skip { position: absolute; left: -999px; }
 .skip:focus { left: 1rem; top: 1rem; background: var(--white); padding: var(--space-2) var(--space-4); z-index: 2; }
 [hidden] { display: none !important; }
@@ -151,7 +152,7 @@ button.link { background: none; border: 0; padding: .375rem 0; font: inherit; fo
 .legal .warning { background: var(--yellow); }
 .last-updated { color: var(--muted); }
 
-.site-footer { border-top: var(--border); background: var(--white); padding-block: 1.375rem; font-size: .875rem; }
+.site-footer { border-top: var(--border); background: var(--white); padding-block: 1.375rem calc(1.375rem + env(safe-area-inset-bottom)); font-size: .875rem; }
 .band + .site-footer { border-top: 0; }
 .site-footer nav { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
 .site-footer a { display: inline-block; padding-block: .375rem; }
@@ -227,7 +228,7 @@ main:has(#browse) { flex: 1 0 auto; min-height: 100vh; }
 #static-list { display: flow-root; } /* Keeps the margins inside. */
 #static-list section:first-child h2, #static-list [hidden] + section h2 { margin-top: .75rem; }
 .event-card.gone { align-items: center; justify-content: center; padding: 1rem; text-align: center; }
-#news { position: fixed; inset: auto 0 1rem; z-index: 5; display: flex; justify-content: center; pointer-events: none; }
+#news { position: fixed; inset: auto 0 calc(1rem + env(safe-area-inset-bottom)); z-index: 5; display: flex; justify-content: center; pointer-events: none; }
 #news .btn { pointer-events: auto; background: var(--yellow); color: var(--ink); box-shadow: 0 3px 0 var(--ink); }
 
 @media (prefers-reduced-motion: reduce) {
@@ -269,3 +270,30 @@ main:has(#browse) { flex: 1 0 auto; min-height: 100vh; }
 .near.searching #cities { display: block; }
 .near-ready #browse { min-height: 0; } /* What follows is below the screen. */
 .me { border: 4px solid var(--white); border-radius: 50%; background: var(--focus); box-shadow: 0 0 0 2px var(--focus), 0 1px 6px rgb(0 0 0 / .5); }
+
+/* The installed app: there is no bar of the browser, so it has its own. */
+.app-bar { display: none; }
+.standalone .app-bar { position: sticky; top: env(safe-area-inset-top); z-index: 4; display: flex; justify-content: space-between; background: var(--ink); padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+.app-bar > * { display: inline-flex; align-items: center; gap: .375rem; min-height: 2.75rem; padding: .25rem 1rem; border: 0; background: none; color: var(--white); font: 800 .9375rem var(--font-text); text-decoration: none; cursor: pointer; }
+.app-bar > :hover { color: var(--yellow); }
+.app-bar .icon { width: 1.25rem; height: 1.25rem; stroke-width: 2.5; }
+.standalone :is([data-app], #install-link) { display: none !important; }
+.standalone #browse { scroll-margin-top: 3.75rem; }
+.no-connection { margin: 0; padding: .5rem 1rem; background: var(--yellow); border-bottom: var(--border); font-size: .9375rem; font-weight: 700; text-align: center; }
+#install-link { padding: .375rem 0; font-weight: 500; }
+.sheet { position: fixed; inset: auto 0 0; z-index: 6; width: min(100%, 30rem); max-width: none; max-height: 90vh; overflow: auto; margin: 0 auto; padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom)); border: var(--border); border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; background: var(--white); color: var(--ink); box-shadow: 0 -2px 16px rgb(0 0 0 / .25); }
+.sheet::backdrop { background: rgb(0 0 0 / .55); }
+@media (min-width: 44rem) { .sheet:modal { inset: 0; margin: auto; height: fit-content; border-bottom: var(--border); border-radius: var(--radius); } }
+.sheet .close { float: right; margin-left: 1rem; min-height: 2.75rem; }
+.sheet h2 { margin: .375rem 0 .75rem; }
+.sheet p { margin: 0 0 1rem; }
+.sheet p:empty { display: none; }
+.sheet .actions + .hint { margin: 1rem 0 0; }
+.sheet ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; clear: both; }
+.sheet li { display: flex; align-items: flex-start; gap: .875rem; font-weight: 700; }
+.sheet li .icon { flex: none; box-sizing: content-box; width: 1.5rem; height: 1.5rem; padding: .5rem; border-radius: .625rem; background: var(--soft); color: var(--focus); }
+.sheet small { display: block; font-size: .875rem; font-weight: 500; color: var(--muted); }
+#share { gap: .5rem; }
+#share .icon { width: 1.25rem; height: 1.25rem; }
+.shared { align-self: center; font-weight: 700; overflow-wrap: anywhere; }
+.shared:empty { display: none; }

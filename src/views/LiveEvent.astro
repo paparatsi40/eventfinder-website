@@ -1,6 +1,7 @@
 ---
 import { localPath, textsOf, type Lang } from '../i18n/index.ts';
 import Report from '../components/Report.astro';
+import Share from '../components/Share.astro';
 import Base from '../layouts/Base.astro';
 import { EXTERNAL, PLAY_URL } from '../lib/site.ts';
 
@@ -36,7 +37,10 @@ const to = (path: string) => localPath(path, lang);
       <p id="customize" hidden><a class="btn outline" href={to('/flyer-maker/')}>{tr('page.customizeFlyer')}</a></p>
       <dl class="facts" id="facts"></dl>
       <p class="description" id="description"></p>
-      <div class="actions" id="actions"><a class="btn" href={PLAY_URL} {...EXTERNAL}>{tr('page.app')}</a></div>
+      <div class="actions" id="actions">
+        <a class="btn" href={PLAY_URL} {...EXTERNAL} data-app>{tr('page.app')}</a>
+        <Share lang={lang} />
+      </div>
       <section id="dates" hidden>
         <h2>{tr('page.otherDates')}</h2>
         <ul class="other-dates"></ul>
@@ -97,6 +101,7 @@ const to = (path: string) => localPath(path, lang);
     document.title = `${e.title} - EventFinder`;
     el('report').dataset.event = e.id;
     el('title').textContent = e.title;
+    Object.assign(el('share').dataset, { title: e.title, url: location.origin + livePath(e.id) });
     if (isFeatured(e, Date.now())) el('title').after(featuredLabel(e.featuredUntil!));
     watchFeatured();
     el('description').textContent = e.description;

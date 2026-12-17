@@ -1,0 +1,41 @@
+---
+// The sheet to install the website or the app. src/lib/install.ts opens it and chooses the part.
+import { textsOf, type Lang } from '../i18n/index.ts';
+import { EXTERNAL, PLAY_URL } from '../lib/site.ts';
+
+interface Props {
+  lang: Lang;
+}
+const tr = textsOf(Astro.props.lang);
+// The signs that iPhone uses.
+const SHARE = 'M12 15V3M8 6.500 12 2.500l4 4M8 10H5.500v11h13V10H16';
+const ADD = 'M6 3.500h12a2.500 2.500 0 0 1 2.500 2.500v12a2.500 2.500 0 0 1-2.500 2.500H6A2.500 2.500 0 0 1 3.500 18V6A2.500 2.500 0 0 1 6 3.500zM12 8v8M8 12h8';
+const CHECK = 'M5 12.500l4.500 4.500L19 7.500';
+---
+
+<dialog class="sheet" id="install">
+  <button class="link close" type="button" data-close>{tr('page.close')}</button>
+  <div data-step="choose">
+    <h2 id="install-choose">{tr('page.app')}</h2>
+    <p>{tr('page.installWhat')}</p>
+    <p class="hint" id="install-manual" hidden>{tr('page.installManual')}</p>
+    <div class="actions">
+      <button class="btn yellow" type="button" id="install-now" hidden>{tr('page.install')}</button>
+      <a class="btn outline" href={PLAY_URL} {...EXTERNAL} data-close>{tr('page.googlePlay')}</a>
+    </div>
+  </div>
+  <div data-step="steps" hidden>
+    <h2 id="install-steps">{tr('page.installTitle')}</h2>
+    <ol>
+      <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={SHARE} /></svg><span>{tr('page.installShare')} <small>{tr('page.installShareWhere')}</small></span></li>
+      <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={ADD} /></svg><span>{tr('page.installAdd')} <small>{tr('page.installAddWhere')}</small></span></li>
+      <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={CHECK} /></svg><span>{tr('page.installDone')}</span></li>
+    </ol>
+  </div>
+  <div data-step="safari" hidden>
+    <h2 id="install-safari">{tr('page.safariTitle')}</h2>
+    <p>{tr('page.safariWhy')}</p>
+    <div class="actions"><button class="btn yellow" type="button" id="install-copy">{tr('page.copyLink')}</button></div>
+    <p class="hint" id="install-copied" role="status" data-done={tr('page.linkCopiedSafari')}></p>
+  </div>
+</dialog>

@@ -1,15 +1,13 @@
 // The small map and the directions button of an event page.
+import { deviceOf } from './devices.ts';
 import type { Coords } from './geocode.ts';
 
 /** Opens the map app of the device; elsewhere, Google Maps in the browser. */
 export function directionsUrl(target: string): string {
   const to = encodeURIComponent(target);
-  const agent = navigator.userAgent;
-  if (/Android/.test(agent)) return `geo:0,0?q=${to}`;
-  // iPads introduce themselves as Macs, but Macs have no touch screen.
-  if (/iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1)) {
-    return `https://maps.apple.com/?daddr=${to}`;
-  }
+  const device = deviceOf(navigator.userAgent, navigator.maxTouchPoints);
+  if (device === 'android') return `geo:0,0?q=${to}`;
+  if (device === 'apple') return `https://maps.apple.com/?daddr=${to}`;
   return `https://www.google.com/maps/dir/?api=1&destination=${to}`;
 }
 

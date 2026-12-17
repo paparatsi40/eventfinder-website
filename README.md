@@ -48,6 +48,19 @@ its page, as SVG inside the HTML, with the same templates. `svg.ts` stands in fo
 width of each letter, so that it works without a browser: make it again if a file of `public/fonts` changes. The colors
 come from the id of the event. No file is made and nothing is saved.
 
+## The installed website
+
+The website can be installed on a phone or a computer. `src/lib/manifest.ts` is what the browser reads, one for each language
+with the same `id`, and `src/lib/install.ts` has the sheet that explains it, the bar with "Back" and "Home", and the notice of
+no connection. iPhone never offers it: there the sheet has the steps.
+
+`/sw.js` is `src/lib/service-worker.js`. Pages always come from the network; without one, the last home page opens, and
+`/offline` in the place of the others. Files under `/_astro`, fonts and icons come from the copy. It ignores every other
+website: Firestore, accounts, pictures and maps. Building again does not change it: only its code, a font or an icon does.
+
+To remove it from every browser, set `SERVICE_WORKER_ENABLED` to `false` in `src/lib/site.ts` and deploy. `/sw.js` then deletes
+the copies and itself the next time that each person opens the website. Do not just delete the file: the old one would stay.
+
 ## Events of several days
 
 `startAt` is the first opening and `endAt` the last closing. `src/lib/clock.ts` tells from the clock whether it opens

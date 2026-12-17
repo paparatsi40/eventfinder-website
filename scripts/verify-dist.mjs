@@ -13,6 +13,7 @@ const pilot = ['el-centro', 'imperial', 'calexico', 'brawley', 'holtville', 'see
 const required = [
   'index.html', '404.html', 'CNAME', 'robots.txt', 'sitemap.xml', 'og.png',
   'favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'site.webmanifest',
+  'es/site.webmanifest', 'icon-maskable-192.png', 'icon-maskable-512.png', 'sw.js', 'offline.html', 'es/offline.html',
   'fonts/anton.woff2', 'fonts/inter.woff2', 'fonts/anton-LICENSE.txt', 'fonts/inter-LICENSE.txt',
   // GitHub Pages serves name.html at both /name and /name.html.
   'privacy.html', 'terms.html', 'delete-account.html',
@@ -60,10 +61,23 @@ for (const f of files) {
   }
 }
 
-for (const p of ['/404', '/e/', '/my-events/', '/admin/'].flatMap((x) => [x, `/es${x}`]))
+for (const p of ['/404', '/offline', '/e/', '/my-events/', '/admin/'].flatMap((x) => [x, `/es${x}`]))
   if (!hidden.includes(p)) problems.push(`${p}: must be noindex`);
 for (const f of readdirSync(join(dist, '_astro')))
   if (f.endsWith('.js') && read(`_astro/${f}`).includes('demo-eventfinder')) problems.push(`${f}: built for the emulators`);
+
+// Installing the website: each language has its manifest, and every file that it names is there.
+for (const [f, start] of [['site.webmanifest', '/'], ['es/site.webmanifest', '/es/']]) {
+  const m = JSON.parse(read(f));
+  if (m.start_url !== start || m.id !== '/' || m.scope !== '/' || m.display !== 'standalone' || !m.name || !m.short_name) problems.push(`${f}: wrong`);
+  const icons = [...m.icons, ...m.shortcuts.flatMap((s) => s.icons)];
+  for (const { src } of icons) if (!existsSync(join(dist, src))) problems.push(`${f}: ${src} is missing`);
+  for (const purpose of ['any', 'maskable']) for (const size of ['192x192', '512x512'])
+    if (!m.icons.some((i) => i.purpose === purpose && i.sizes === size)) problems.push(`${f}: no ${purpose} icon of ${size}`);
+  for (const { url } of m.shortcuts) if (!existsSync(join(dist, url.replace(/\?.*/, ''), 'index.html'))) problems.push(`${f}: ${url} is missing`);
+}
+if (read('sw.js').includes('__VERSION__')) problems.push('sw.js: no version');
+for (const [, f] of read('index.html').matchAll(/rel="apple-touch-startup-image"[^>]*href="([^"]+)"/g)) if (!existsSync(join(dist, f))) problems.push(`${f} is missing`);
 
 // The old addresses of events that were joined to another one: a page, or a redirect.
 const moved = MOVED_SLUGS.flatMap(({ slug }) => [`event/${slug}`, `es/event/${slug}`]);

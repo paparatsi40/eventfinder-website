@@ -2,6 +2,7 @@
 import { localPath, textsOf, type Lang } from '../i18n/index.ts';
 import Featured from '../components/Featured.astro';
 import Report from '../components/Report.astro';
+import Share from '../components/Share.astro';
 import Base from '../layouts/Base.astro';
 import { upcomingCities } from '../lib/cities.ts';
 import {
@@ -71,7 +72,8 @@ const description = text ? `${summary}. ${text}`.slice(0, 160) : summary;
     </dl>
     {e.description && <p class="description">{e.description}</p>}
     <div class="actions">
-      <a class="btn" href={PLAY_URL} {...EXTERNAL}>{tr('page.app')}</a>
+      <a class="btn" href={PLAY_URL} {...EXTERNAL} data-app>{tr('page.app')}</a>
+      <Share lang={lang} title={e.title} url={SITE_URL + to(path)} />
       {target && (
         <a
           class="btn outline"
