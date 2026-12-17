@@ -297,3 +297,13 @@ main:has(#browse) { flex: 1 0 auto; min-height: 100vh; }
 #share .icon { width: 1.25rem; height: 1.25rem; }
 .shared { align-self: center; font-weight: 700; overflow-wrap: anywhere; }
 .shared:empty { display: none; }
+
+/* Choosing a city. The suggestions have their place, so that the buttons do not move while somebody writes. */
+.city-picker { display: grid; gap: 1rem; max-width: 36rem; margin-top: .5rem; }
+.city-picker label { font-weight: 700; }
+.city-picker :is(select, input) { display: block; width: 100%; min-width: 0; min-height: 2.875rem; margin-top: .375rem; padding: .5rem .875rem; font: 500 1rem var(--font-text); color: var(--ink); background: var(--white); border: var(--border); border-radius: .625rem; }
+#city-options { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-content: flex-start; gap: .5rem; min-height: 6.25rem; }
+#city-message:empty { display: none; }
+#first-event { margin-block: .5rem 1.5rem; }
+#first-event p { margin: 0 0 1rem; }
+.hero button.link { margin-top: var(--space-3); }

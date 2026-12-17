@@ -1,7 +1,7 @@
 ---
 // Event list (the slot, plain HTML) with search and map on top; see src/lib/browse.ts.
 import { localPath, textsOf, type Lang } from '../i18n/index.ts';
-import { activeCountryNames } from '../lib/countries.ts';
+import { ACTIVE_COUNTRIES, activeCountryNames, countryName } from '../lib/countries.ts';
 import { EVENT_TYPES, type EventType } from '../lib/event-types.ts';
 import type { SiteEvent } from '../lib/events.ts';
 import PostPrompt from './PostPrompt.astro';
@@ -16,10 +16,11 @@ interface Props {
 const { events, lang, city, title } = Astro.props;
 const tr = textsOf(lang);
 const present = new Set(events.map((e) => e.eventType));
+const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code, lang) })).sort((a, b) => a.name.localeCompare(b.name, lang));
 const types = (Object.keys(EVENT_TYPES) as EventType[]).filter((t) => present.has(t));
 ---
 
-<noscript><style is:inline>#search, #near-me, .tools { display: none; }</style></noscript>
+<noscript><style is:inline>#search, #near-me, #near-links, .tools { display: none; }</style></noscript>
 {/* Before the list is drawn: a link with a search never shows it, so nothing moves when the results come. */}
 <script is:inline>
   if (/[?&](q|type)=[^&]/.test(location.search)) document.documentElement.classList.add('searching');
@@ -50,10 +51,36 @@ const types = (Object.keys(EVENT_TYPES) as EventType[]).filter((t) => present.ha
     </div>
   </div>
   {!city && (
-    <p class="near-links" id="near-links" hidden>
-      <button class="link" type="button" id="change-city">{tr('page.changeCity')}</button>
-      <button class="link" type="button" id="stop-near">{tr('page.stopNear')}</button>
+    <>
+    <p class="near-links" id="near-links">
+      <button class="link" type="button" id="change-city" hidden>{tr('page.changeCity')}</button>
+      <button class="link" type="button" id="stop-near" hidden>{tr('page.stopNear')}</button>
+      <button class="link" type="button" id="make-mine" hidden></button>
+      <button class="link" type="button" id="choose-city">{tr('page.chooseCity')}</button>
     </p>
+    <form class="panel city-picker" id="city-picker" autocomplete="off" hidden>
+      <label>
+        {tr('page.country')}
+        <select>{countries.map(({ code, name }) => <option value={code}>{name}</option>)}</select>
+      </label>
+      <label>{tr('page.cityOrTown')} <input type="text" placeholder={tr('page.cityExample')} spellcheck="false" /></label>
+      <ul id="city-options"></ul>
+      <p class="hint" id="city-message" role="status"></p>
+      <p class="hint">{tr('page.cityKept')}</p>
+      <div class="actions">
+        <button class="btn">{tr('page.seeEvents')}</button>
+        <button class="btn outline" type="button" id="city-cancel">{tr('page.close')}</button>
+      </div>
+    </form>
+    <section class="panel" id="first-event" hidden>
+      <h2 id="first-title"></h2>
+      <p id="first-text"></p>
+      <div class="actions">
+        <a class="btn" id="first-post" href={localPath('/post-your-event/', lang)}>{tr('page.post')}</a>
+        <a class="btn outline" href={localPath('/flyer-maker/', lang)}>{tr('page.makeFlyer')}</a>
+      </div>
+    </section>
+    </>
   )}
   <p id="browse-status" role="status"></p>
   <section class="panel" id="no-results" hidden>

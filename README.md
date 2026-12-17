@@ -37,6 +37,10 @@ Spain, the United Kingdom, Ireland and Cuba is ready; their regions are in `src/
   (CC0). `SAME_CLOCK` there joins zones with the same time. Governments change it: a test fails when that happens.
 - `src/data/cities.json` has the names of large cities, to tell people that their country is not available yet.
   It comes from [GeoNames](https://www.geonames.org/) (CC BY 4.0); `scripts/make-cities.mjs` makes it again.
+- `public/cities/*.json` has every town of each active country with its center, for "my city" (`src/lib/towns.ts`). The browser
+  asks for the list of one country only when somebody chooses a city, asks for the events near them, or searches for a town
+  without events, so that nobody else learns which one. `scripts/make-places.mjs` makes them again, also from GeoNames: run it
+  after opening a country.
 
 The flyer maker is in `src/lib/flyer`: `layout.ts` draws text and boxes on a canvas, `templates.ts` has the
 ten templates, and `export.ts` makes the files. It runs in the browser and sends nothing; `draft.ts`

@@ -56,6 +56,9 @@ export const en = {
     failed: 'We could not find your location. Search for your city instead.',
     slow: 'Finding your location is taking too long. Search for your city instead.',
     noEvents: 'No event has a location yet, so we cannot sort them by distance.',
+    makeMine: 'Make {city} my city', first: 'Post the first event in {city}',
+    firstText: 'There are no events in {city} yet. Posting is free and takes two minutes, and you get a flyer ready to share.',
+    unknownCity: 'We could not find this city. Check the country and how it is written, or choose a larger one nearby.', loadingCities: 'Loading the cities…',
   },
   /** Signing in, "My events" and the errors of saving. */
   account: {
@@ -253,7 +256,8 @@ export const en = {
     homeHeading: 'Find local events near you',
     homeIntro: 'Yard sales, markets and community events, as well as concerts and festivals.',
     searchLabel: 'City or keyword', search: 'Search',
-    nearMe: 'Events near me', changeCity: 'Change city', stopNear: 'Stop using my location', moreFar: 'Show events farther away',
+    nearMe: 'Events near me', changeCity: 'Change city', chooseCity: 'Choose your city', cityOrTown: 'City or town', seeEvents: 'See its events',
+    cityKept: 'Your city is kept only in this browser.', makeMyCity: 'Make it my city', isMyCity: 'This is your city: the home page opens here.', stopNear: 'Stop using my location', moreFar: 'Show events farther away',
     poster1: 'Friday', poster1b: 'night live', poster1c: 'Live music', poster2: 'Farmers market', poster2b: 'Every Saturday',
     poster3: 'Yard sale', poster3b: 'Sat · 7 AM', poster3c: 'Free',
     byType: 'Browse by type', comingUp: 'Coming up', byCity: 'Browse by city',

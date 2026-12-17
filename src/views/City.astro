@@ -8,6 +8,8 @@ import Base from '../layouts/Base.astro';
 import type { City } from '../lib/cities.ts';
 import { formatCity, isThisWeekend } from '../lib/events.ts';
 import { BUILD_TIME } from '../lib/load-events.ts';
+import { toFeed } from '../lib/feed.ts';
+import { centerOf } from '../lib/near.ts';
 import { groupDates } from '../lib/repeats.ts';
 
 interface Props {
@@ -21,6 +23,9 @@ const to = (path: string) => localPath(path, lang);
 
 const name = { city: formatCity({ ...city, city: city.name }, lang) };
 const listed = groupDates(city.events, BUILD_TIME);
+/** For "my city". */
+const center = centerOf(city.events.map((e) => toFeed(e)));
+const place = center && JSON.stringify({ ...center, name: `${city.name}, ${city.state}`, country: city.country, by: 'city' });
 const weekend = listed.filter(({ event: e }) => isThisWeekend(e, BUILD_TIME, e.timezone));
 const later = listed.filter((x) => !weekend.includes(x));
 ---
@@ -37,6 +42,7 @@ const later = listed.filter((x) => !weekend.includes(x));
     <div class="wrap">
       <p class="crumbs"><a href={to('/')}>{tr('page.allCities')}</a></p>
       <h1>{tr('page.cityHeading', name)}</h1>
+      {place && <button class="link" type="button" id="my-city" data-place={place} data-done={tr('page.isMyCity')}>{tr('page.makeMyCity')}</button>}
     </div>
   </div>
   <div class="wrap">
@@ -58,3 +64,22 @@ const later = listed.filter((x) => !weekend.includes(x));
     )}
   </div>
 </Base>
+
+<script>
+  import { recallPlace, rememberPlace, type Place } from '../lib/near.ts';
+
+  const button = document.getElementById('my-city') as HTMLButtonElement | null;
+  if (button) {
+    const place = JSON.parse(button.dataset.place!) as Place;
+    const done = () => {
+      button.textContent = button.dataset.done!;
+      button.disabled = true;
+    };
+    const mine = recallPlace();
+    if (mine?.name === place.name && mine.country === place.country) done();
+    button.addEventListener('click', () => {
+      rememberPlace(place);
+      done();
+    });
+  }
+</script>

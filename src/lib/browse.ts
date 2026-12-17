@@ -3,7 +3,7 @@
 // that changed since the last build are brought in.
 import { localPath, pageLang, t } from '../i18n/index.ts';
 import { countryIn } from './countries.ts';
-import { findElsewhere } from './elsewhere.ts';
+import { findElsewhere, type Elsewhere } from './elsewhere.ts';
 import { isEventType, type EventType } from './event-types.ts';
 import { lift, watchFeatured } from './featured.ts';
 import { matches, type FeedEvent } from './feed.ts';
@@ -12,6 +12,7 @@ import { loadUpcoming, mergeFeed, type Live } from './live.ts';
 import {
   byDistance, cityNamed, distanceText, placeAt, radiusKm, radiusText, recallPlace, rememberPlace, toRemember, type Place,
 } from './near.ts';
+import { slugOfPlace, findTown, likelyCountry, loadTowns, partsOf, placeOfTown, suggestTowns, townAt, type Town } from './towns.ts';
 import { groupDates, moreDates } from './repeats.ts';
 import { el, node } from './ui.ts';
 
@@ -19,6 +20,8 @@ import { el, node } from './ui.ts';
 const PATIENCE_MS = 1500;
 /** Time to find where somebody is, the question for permission included. */
 const LOCATE_MS = 20_000;
+/** The lists of towns may be slow. After this, the closest city with events gives the name. */
+const TOWNS_MS = 6000;
 /** How many events to show when none is near. */
 const FAR_COUNT = 12;
 
@@ -50,6 +53,10 @@ export function setUpBrowse(): void {
   let place = city ? null : recallPlace();
   /** Beyond the radius too. */
   let everywhere = false;
+  /** The city that the search names, which the person may take as theirs. */
+  let named: Place | null = null;
+  /** The search was sent, or came in the address: the cities of all the countries count. */
+  let sent = new URLSearchParams(location.search).has('q');
 
   const queryNow = () => input?.value.trim() ?? '';
   const typeNow = () => (isEventType(types.value) ? types.value : null);
@@ -134,6 +141,7 @@ export function setUpBrowse(): void {
         const before = shown;
         if (!before) return;
         const now = joined(select(mergeFeed(await loadBuilt().catch(() => []), answer)));
+        if (queryNow() && now.length === 0) return; // Around a city, or nothing.
         const found = place && !queryNow() ? around(now, place).found : listed(now);
         if (shown !== before || JSON.stringify(found) === JSON.stringify(before)) return;
         const old = new Set(before.map((e) => JSON.stringify(e)));
@@ -152,11 +160,15 @@ export function setUpBrowse(): void {
     const filter = [query && `“${query}”`, type && t(`type.${type}`)].filter(Boolean).join(', ');
     const plain = !filter && view === 'list' && !place;
     /** A search with words looks everywhere. */
-    const near = query ? null : place;
+    let near = query ? null : place;
     let more = false;
     let found: FeedEvent[] = [];
     let status = '';
     let failed = false;
+    /** A city without any event of its own. */
+    let first = false;
+    let elsewhere: Elsewhere | null = null;
+    named = null;
     if (!plain) {
       try {
         await liveOrLate();
@@ -164,6 +176,24 @@ export function setUpBrowse(): void {
         if (turn !== latest) return;
         found = joined(select(events));
         let km = 0;
+        if (query && !city) {
+          if (found.length === 0 && !type) elsewhere = await findElsewhere(query);
+          named = cityNamed(query, events.filter((e) => e.end > Date.now()));
+          if (!named && (found.length === 0 || sent) && (!elsewhere || elsewhere.also)) {
+            const town = await findTown(query, countryNow(), sent);
+            named = town && placeOfTown(town);
+          }
+          if (turn !== latest) return;
+          // Nothing has these words, but it is a city: what there is around it.
+          if (named && found.length === 0) {
+            near = named;
+            found = joined(events.filter((e) => e.end > Date.now() && (!type || e.type === type)));
+          }
+        }
+        if (near?.name) {
+          const slug = slugOfPlace(near);
+          first = !events.some((e) => e.citySlug === slug && e.end > Date.now());
+        }
         if (near) ({ found, status, more, km } = around(found, near));
         else found = listed(found);
         if (view === 'map' && found.length > 0) {
@@ -179,19 +209,18 @@ export function setUpBrowse(): void {
       } catch (error) {
         console.error(error);
         failed = true;
-        more = false;
+        [more, first, named] = [false, false, null];
         status = t('site.offline');
       }
     }
     const empty = !plain && !failed && found.length === 0;
-    const elsewhere = empty && query && !city ? await findElsewhere(query) : null;
-    if (turn !== latest) return; // A newer search took over.
     document.documentElement.classList.toggle('searching', !plain && !failed);
     shown = plain || failed ? null : found;
     if (filter && !near && found.length > 0) status = `${t('site.foundFor', { filter, n: found.length })} ${status}`;
     el('browse-status').textContent = empty ? '' : status;
-    el('no-results').hidden = !empty;
-    showPlace(failed ? null : near, more && !empty);
+    // The invitation to be the first says the same, and better.
+    el('no-results').hidden = !empty || (first && !type);
+    showPlace(failed ? null : near, more && !empty, first && !failed);
     const land = elsewhere ? countryIn(elsewhere.country, pageLang()) : '';
     el('no-results-title').textContent =
       elsewhere && !elsewhere.also ? t('site.notHere', { country: land })
@@ -212,14 +241,25 @@ export function setUpBrowse(): void {
   const watch = () => watchFeatured(() => shown && void update());
 
   /** The heading and the buttons that go with a place. */
-  function showPlace(near: Place | null, more: boolean) {
+  function showPlace(near: Place | null, more: boolean, first: boolean) {
     const heading = document.getElementById('browse-title');
     if (city || !heading) return;
-    document.documentElement.classList.toggle('near', place !== null);
+    document.documentElement.classList.toggle('near', place !== null || near !== null);
     document.documentElement.classList.toggle('near-ready', near !== null);
     heading.textContent = !near ? heading.dataset.title! : near.name ? t('near.title', { city: near.name }) : t('near.titleFar');
-    el('near-links').hidden = !near;
-    el('stop-near').hidden = near?.by !== 'location';
+    const mine = near !== null && near === place;
+    el('change-city').hidden = !mine;
+    el('stop-near').hidden = !mine || near.by !== 'location';
+    el('choose-city').hidden = mine;
+    el('make-mine').hidden = !named || named.name === place?.name;
+    if (named) el('make-mine').textContent = t('near.makeMine', { city: named.name });
+    el('first-event').hidden = !first;
+    if (first) {
+      const { city, state } = partsOf(near!);
+      el('first-title').textContent = t('near.first', { city: near!.name });
+      el('first-text').textContent = t('near.firstText', { city });
+      el<HTMLAnchorElement>('first-post').href = localPath(`/post-your-event/?${new URLSearchParams({ country: near!.country, state, city })}`);
+    }
     el('more-far').hidden = !more;
   }
 
@@ -228,13 +268,15 @@ export function setUpBrowse(): void {
     return (live ? mergeFeed(built, live) : built).filter((e) => e.end > Date.now());
   };
 
-  /** A search that names a city with events: the next visit opens there. */
-  async function chooseCity(query: string) {
-    const chosen = cityNamed(query, await everyEvent());
-    if (!chosen) return;
-    place = chosen;
-    everywhere = false;
-    rememberPlace(chosen);
+  /** Where to look for a city first. */
+  function countryNow(): string {
+    let last: string | null = null;
+    try {
+      last = localStorage.getItem('country');
+    } catch {
+      // Without storage, the browser tells.
+    }
+    return likelyCountry([place?.country, last], navigator.languages);
   }
 
   function setUpNear(input: HTMLInputElement) {
@@ -250,14 +292,22 @@ export function setUpBrowse(): void {
       input.value = '';
       remember('q', '');
     };
+    const picker = setUpPicker((town) => {
+      setPlace(placeOfTown(town));
+      clearSearch();
+      void update();
+      root.scrollIntoView();
+    });
 
     async function found(at: { lat: number; lng: number }) {
-      const events = await everyEvent();
-      const here = placeAt(at, events);
+      const late = new Promise<null>((done) => setTimeout(() => done(null), TOWNS_MS));
+      const [events, town] = await Promise.all([everyEvent(), Promise.race([townAt(at).catch(() => null), late])]);
+      const here = town ? { ...placeOfTown(town, 'location'), ...at, exact: true } : placeAt(at, events);
       // Without any event, the list says it and invites to post one.
       if (!here) return events.length > 0 ? say(t('near.noEvents')) : root.scrollIntoView();
       setPlace(here);
-      rememberPlace(toRemember(here, events));
+      // The center of the city, and never where the person is.
+      rememberPlace(town ? placeOfTown(town, 'location') : toRemember(here, events));
       clearSearch();
       await update();
       root.scrollIntoView();
@@ -300,8 +350,15 @@ export function setUpBrowse(): void {
       setPlace(null);
       clearSearch();
       void update();
-      input.focus({ preventScroll: true });
-      input.form!.scrollIntoView({ block: 'center' });
+      picker.open();
+    });
+    el('choose-city').addEventListener('click', () => picker.open());
+    el('make-mine').addEventListener('click', () => {
+      if (!named) return;
+      setPlace(named);
+      clearSearch();
+      void update();
+      root.scrollIntoView();
     });
     el('stop-near').addEventListener('click', () => {
       setPlace(null);
@@ -312,14 +369,71 @@ export function setUpBrowse(): void {
       everywhere = true;
       void update();
     });
-    // The list of cities: the link opens the page of the city, and the home page will open there.
-    document.getElementById('cities')?.addEventListener('click', (event) => {
-      const item = (event.target as HTMLElement).closest<HTMLElement>('li[data-at]');
-      const [lat, lng] = item?.dataset.at?.split(',').map(Number) ?? [];
-      const name = item?.querySelector('a')?.firstChild?.textContent?.trim().replace(/\s+/g, ' ');
-      const country = item?.closest<HTMLElement>('[data-country]')?.dataset.country;
-      if (name && country && Number.isFinite(lat) && Number.isFinite(lng)) rememberPlace({ lat, lng, name, country, by: 'city' });
+  }
+
+  /** Any town of an active country, with or without events. */
+  function setUpPicker(choose: (town: Town) => void) {
+    const form = el<HTMLFormElement>('city-picker');
+    const country = form.querySelector('select')!;
+    const text = form.querySelector('input')!;
+    let towns: Town[] = [];
+    let offered: Town[] = [];
+    const say = (message: string) => (el('city-message').textContent = message);
+    const close = () => {
+      form.hidden = true;
+      text.value = '';
+      show();
+    };
+    function show() {
+      offered = suggestTowns(towns, text.value);
+      el('city-options').replaceChildren(
+        ...offered.map((town) => {
+          const item = node('li');
+          const button = node('button', `${town.name}, ${town.state}`, { type: 'button', className: 'btn outline' });
+          button.addEventListener('click', () => {
+            close();
+            choose(town);
+          });
+          item.append(button);
+          return item;
+        }),
+      );
+      say(text.value.trim() && towns.length > 0 && offered.length === 0 ? t('near.unknownCity') : '');
+    }
+    async function load() {
+      const code = country.value;
+      [towns, offered] = [[], []];
+      el('city-options').replaceChildren();
+      say(t('near.loadingCities'));
+      try {
+        const answer = await loadTowns(code);
+        if (country.value !== code) return;
+        towns = answer;
+        show();
+      } catch {
+        if (country.value === code) say(t('site.offline'));
+      }
+    }
+    country.addEventListener('change', () => void load());
+    text.addEventListener('input', show);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (towns.length === 0) return void load(); // It failed before.
+      if (offered.length === 0) return text.value.trim() ? undefined : text.focus();
+      const [town] = offered;
+      close();
+      choose(town);
     });
+    el('city-cancel').addEventListener('click', close);
+    return {
+      open() {
+        country.value = countryNow();
+        form.hidden = false;
+        text.focus({ preventScroll: true });
+        form.scrollIntoView({ block: 'center' });
+        void load();
+      },
+    };
   }
 
   for (const button of el('views').querySelectorAll('button')) {
@@ -354,13 +468,14 @@ export function setUpBrowse(): void {
     };
     input.addEventListener('input', () => {
       clearTimeout(timer);
+      sent = false;
       timer = setTimeout(search, 200);
     });
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       clearTimeout(timer);
+      sent = true;
       search();
-      void chooseCity(input.value);
       root.scrollIntoView();
     });
     input.value = params.get('q') ?? '';

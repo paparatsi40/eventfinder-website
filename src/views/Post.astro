@@ -135,9 +135,11 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
   import { isValidId } from '../lib/events.ts';
   import { compressImage } from '../lib/image.ts';
   import { lookUp, type Coords, type Location, type Place } from '../lib/geocode.ts';
+  import { recallPlace, rememberPlace } from '../lib/near.ts';
   import { cleanCity, slugBase } from '../lib/places.ts';
   import { regionsOf } from '../lib/regions.ts';
   import { onlyZone, zoneAt, zoneLabel } from '../lib/timezones.ts';
+  import { partsOf } from '../lib/towns.ts';
   import { el, messageFor, node } from '../lib/ui.ts';
 
   const form = el<HTMLFormElement>('event-form');
@@ -208,8 +210,27 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
     });
   }
 
+  /** The city that the form started with, while its region is the one that came with it. */
+  let given: string | null = null;
+
+  /** Starts with the city that the link names, or with "my city". Any other can be written. */
+  function startWith(place: { country: string; state: string; city: string }) {
+    if (!isActive(place.country)) return;
+    field('country').value = place.country;
+    showCountry();
+    field('city').value = place.city.slice(0, field('city').maxLength);
+    const region = select('state');
+    if ([...region.options].some((o) => o.value === place.state)) region.value = place.state;
+    given = field('city').value;
+    completePlace(region);
+  }
+
   /** Fills in the region of a suggested city, and the time zone of a region that has only one. */
   function completePlace(changed: EventTarget | null) {
+    if (given !== null && changed === field('country') && field('city').value === given) field('city').value = '';
+    // Another city may be in another region: it is asked again.
+    if (given !== null && changed === field('city') && slugBase(field('city').value) !== slugBase(given)) field('state').value = '';
+    if (changed !== field('state') || given !== field('city').value) given = null;
     if (changed === field('country')) return showCountry();
     if (changed === field('city') && !field('state').value) {
       const same = cities.filter((c) => c.country === countryNow() && slugBase(c.name) === slugBase(field('city').value));
@@ -400,6 +421,10 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
       }
       if (last && isActive(last)) field('country').value = last;
       showCountry();
+      const asked = new URLSearchParams(location.search);
+      const mine = recallPlace();
+      if (asked.get('city')) startWith({ country: asked.get('country') ?? 'US', state: asked.get('state') ?? '', city: asked.get('city')! });
+      else if (mine?.name) startWith({ country: mine.country, ...partsOf(mine) });
     }
     form.addEventListener('change', (event) => {
       showPrice();
@@ -481,6 +506,12 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
           localStorage.setItem(LAST_COUNTRY, input.country);
         } catch {
           // It is only to start with it the next time.
+        }
+        // The first event says which city is theirs, unless there is one already.
+        const center = place.coords;
+        if (!editing && center && !recallPlace()) {
+          const [lat, lng] = [center.lat, center.lng].map((n) => Number(n.toFixed(2)));
+          rememberPlace({ lat, lng, name: `${input.city}, ${input.state}`, country: input.country, by: 'city' });
         }
         location.assign(localPath(`/e/?id=${id}&saved=${editing ? 'edit' : 'new'}`));
       } catch (error) {
