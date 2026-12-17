@@ -4,6 +4,9 @@
 /** The rules of Firestore have the same list. */
 export const REASONS = ['inappropriate', 'scam', 'wrong', 'duplicate', 'other'] as const;
 export type Reason = (typeof REASONS)[number];
+/** What the automatic check looks for: functions/moderation.js in the repository of the app. */
+export const CAUSES = ['insult', 'sexual', 'scam', 'link', 'limit'] as const;
+export type Cause = (typeof CAUSES)[number];
 /** The limit of the rules. */
 export const MAX_COMMENT = 500;
 /** From the day a report is resolved. The privacy policy says it too. */

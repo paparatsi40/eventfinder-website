@@ -60,6 +60,11 @@ export const es: Texts = {
     unknownCity: 'No encontramos esta ciudad. Revisa el país y cómo está escrita, o elige una más grande que esté cerca.', loadingCities: 'Cargando las ciudades…',
   },
   account: {
+    stateReview: 'En revisión', reviewHint: 'Una revisión automática ocultó este evento. Una persona lo va a mirar. Si crees que es un error, escribe a {email}.',
+    deleteConfirm: 'Marca la casilla para confirmar.', deleting: 'Eliminando tu cuenta. No cierres esta página…',
+    accountDeleted: 'Tu cuenta se eliminó. Las páginas de tus eventos desaparecerán en menos de una hora.',
+    adminStays: 'Una cuenta de administración no se puede eliminar aquí.', signInAgain: 'Cierra la sesión, vuelve a entrar y repítelo.',
+    deleteFailed: 'No pudimos terminar de eliminar tu cuenta. Inténtalo de nuevo: continúa donde se quedó.', otherAccount: 'Esa es otra cuenta. Usa la misma con la que iniciaste sesión.',
     wrongPassword: 'El correo o la contraseña no son correctos.',
     invalidEmail: 'Escribe un correo electrónico válido.',
     missingEmail: 'Escribe tu correo electrónico.',
@@ -85,6 +90,7 @@ export const es: Texts = {
     noneYet: 'Todavía no has publicado ningún evento.',
   },
   form: {
+    blocked: 'Tu cuenta no puede publicar ni editar eventos. Si crees que es un error, escribe a',
     title: 'el título', description: 'la descripción', venue: 'el nombre del lugar', address: 'la dirección', city: 'la ciudad',
     postalCode: 'el código postal', price: 'el precio',
     required: 'Escribe {label}.',
@@ -125,6 +131,7 @@ export const es: Texts = {
     checkPin: 'Revisa el marcador y vuelve a presionar “{button}”.',
   },
   reason: {
+    auto: 'Revisión automática',
     inappropriate: 'Contenido inapropiado', scam: 'Estafa o engaño', wrong: 'Datos incorrectos', duplicate: 'Evento duplicado', other: 'Otro motivo',
   },
   report: {
@@ -132,6 +139,11 @@ export const es: Texts = {
     wait: 'Acabas de enviar un reporte. Espera un minuto e inténtalo de nuevo.', failed: 'No se pudo enviar el reporte. Revisa tu conexión e inténtalo de nuevo.',
   },
   admin: {
+    block: 'Bloquear organizador', unblock: 'Desbloquear', noBlocked: 'No hay nadie bloqueado.', blockedOn: 'bloqueado el {date}', eventCount: 'eventos: {n}',
+    sureBlock: '¿Bloquear a este organizador? Se ocultarán sus eventos (visibles ahora: {n}) y no podrá publicar ni editar.',
+    sureUnblock: '¿Desbloquear a este organizador? Podrá publicar de nuevo. Sus eventos ocultos siguen ocultos hasta que los muestres.',
+    blockedOrganizer: 'organizador bloqueado', underReview: 'espera tu decisión', matches: 'Encontrado: {text}', waiting: 'Eventos de este organizador que esperan tu decisión: {n}. Están en la lista de eventos ocultos.',
+    insult: 'Insultos graves', sexual: 'Contenido sexual explícito', scam: 'Señales de estafa', link: 'Enlace acortado o sospechoso', limit: 'Más de 10 eventos nuevos en 24 horas',
     reports: 'Reportes ({n})', noReports: 'No hay reportes abiertos.', openReports: 'Reportes abiertos: {n}', viewEvent: 'Ver el evento', resolve: 'Marcar como resuelto',
     eventGone: '(este evento se borró)', noResolved: 'No hay reportes resueltos.', resolvedOn: 'resuelto el {date}',
     reopen: 'Reabrir', deleteReport: 'Borrar', sureDeleteReport: '¿Borrar este reporte? No se puede deshacer.',
@@ -227,6 +239,14 @@ export const es: Texts = {
   },
   offer: { text: 'EventFinder también está en español.', link: 'Ver esta página en español', close: 'Cerrar' },
   page: {
+    blockedHeading: 'Organizadores bloqueados', blockedHint: 'No pueden publicar ni editar eventos, ni en el sitio ni en la app. Desbloquearlos no vuelve a mostrar sus eventos.',
+    deleteMyAccount: 'Eliminar mi cuenta', deleteNow: 'Elimina tu cuenta ahora', deleteList: 'Eliminaremos de inmediato, y no se puede deshacer:',
+    deleteProfile: 'Tu cuenta, tu perfil y su foto, tus favoritos y tus ajustes.',
+    deleteEvents: 'Todos los eventos que publicaste, con sus fotos y su lugar destacado si lo tienen. Puedes verlos en',
+    deleteAttendance: 'La lista de eventos a los que vas a asistir.',
+    deleteGuests: 'Si hay personas que van a asistir a tus eventos, no recibirán un aviso. Para avisarles, cancela el evento antes de eliminar tu cuenta.',
+    deleteKept: 'Los registros de pagos se conservan, como exige la ley. Los mensajes que enviaste en los chats de la app no se eliminan desde aquí: para eliminarlos, escribe a',
+    deleteSure: 'Entiendo que mi cuenta y mis eventos se eliminarán para siempre.', deleteButton: 'Eliminar mi cuenta y mis eventos', deleteGoogle: 'Confirmar con Google y eliminar',
     featuredEvents: 'Eventos destacados', featuredBefore: 'Terminados en los últimos 30 días',
     back: 'Atrás', home: 'Inicio', appBar: 'Aplicación', linkCopied: 'Enlace copiado.', close: 'Cerrar',
     install: 'Instalar app', installTitle: 'Instala EventFinder', googlePlay: 'App de Android en Google Play',

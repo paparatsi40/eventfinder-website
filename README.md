@@ -52,6 +52,18 @@ its page, as SVG inside the HTML, with the same templates. `svg.ts` stands in fo
 width of each letter, so that it works without a browser: make it again if a file of `public/fonts` changes. The colors
 come from the id of the event. No file is made and nothing is saved.
 
+## What users post
+
+Events are published at once. The Cloud Functions, in the private repository, do the rest:
+
+- `moderateEvent` hides an event that has something clearly unacceptable, or the 11th one of an account in 24 hours, and leaves a
+  report with the reason `auto`. An admin shows it again or resolves the report in `/admin/`. The terms are in
+  `functions/moderationConfig.js`.
+- `deleteAccount` deletes the account of who calls it: `src/components/DeleteAccount.astro`, in `/delete-account`.
+
+An admin blocks an organizer in `/admin/`. That is a document in `blocked_organizers`, and the rules of Firestore refuse what
+that account tries to post or edit.
+
 ## The installed website
 
 The website can be installed on a phone or a computer. `src/lib/manifest.ts` is what the browser reads, one for each language

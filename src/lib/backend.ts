@@ -1,10 +1,10 @@
 // Firebase in the browser. Firestore "lite" is plain REST: small, and it fails
 // instead of waiting when there is no network.
 import { initializeApp } from 'firebase/app';
-import { connectAuthEmulator, getAuth } from 'firebase/auth';
+import { connectAuthEmulator, getAuth, getIdToken, signOut, type User } from 'firebase/auth';
 import {
   addDoc, collection, connectFirestoreEmulator, deleteDoc, doc, GeoPoint, getDoc, getDocs, getFirestore, query,
-  deleteField, serverTimestamp, Timestamp, updateDoc, where, writeBatch, type Query,
+  deleteField, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch, type Query,
 } from 'firebase/firestore/lite';
 import { eventFields, newEventFields, REVIEWED_FIELDS, type EventInput } from './event-input.ts';
 import { parseEventData, type SiteEvent } from './events.ts';
@@ -12,7 +12,7 @@ import { firebaseConfig } from './firebase-config.ts';
 import type { Coords, Location } from './geocode.ts';
 import { forgetLive } from './live.ts';
 import { keepPicture } from './pictures.ts';
-import { KEEP_DAYS, REASONS, type Reason } from './reports.ts';
+import { CAUSES, KEEP_DAYS, REASONS, type Cause, type Reason } from './reports.ts';
 
 // Set only for local tests; Vite drops the branch from the real build.
 const EMULATORS = import.meta.env.PUBLIC_USE_EMULATORS === '1';
@@ -29,13 +29,15 @@ const events = collection(db, 'events');
 
 export interface OwnedEvent extends SiteEvent {
   organizerId: string;
+  /** Hidden by the automatic check, until an admin decides. */
+  underReview: boolean;
 }
 
 function parse(id: string, data: Record<string, unknown>): OwnedEvent | null {
   // An event without a title must still be listed, so that it can be deleted.
   const title = typeof data.title === 'string' && data.title.trim() ? data.title : '(untitled)';
   const event = parseEventData(id, { ...data, title });
-  return event && { ...event, organizerId: String(data.organizerId ?? '') };
+  return event && { ...event, organizerId: String(data.organizerId ?? ''), underReview: data.status === 'hidden' && data.underReview === true };
 }
 
 async function list(source: Query): Promise<OwnedEvent[]> {
@@ -90,8 +92,9 @@ async function update(id: string, change: Record<string, unknown>) {
   forgetLive();
 }
 
+/** An admin decided: the event is not waiting any more. */
 export const moderate = (id: string, change: { status?: SiteEvent['status']; reviewed?: boolean }) =>
-  update(id, change);
+  update(id, { ...change, ...(change.status && { underReview: deleteField() }) });
 /** Moves the pin of any event. Only for admins. */
 export const movePin = (id: string, { lat, lng }: Coords) =>
   update(id, {
@@ -101,6 +104,43 @@ export const cancelEvent = (id: string) => update(id, { status: 'cancelled' });
 export async function deleteEvent(id: string) {
   await deleteDoc(doc(events, id));
   forgetLive();
+}
+
+const blocked = collection(db, 'blocked_organizers');
+/** The limit of a batch is 500. */
+const BATCH = 400;
+
+export interface Blocked {
+  uid: string;
+  at: number;
+  /** Empty when the account has no profile: only the app makes one. */
+  email: string;
+}
+
+export const isBlocked = async (uid: string): Promise<boolean> => (await getDoc(doc(blocked, uid))).exists();
+
+/** Nobody sees their events any more, and they cannot post or edit. Can be repeated. Only for admins. */
+export async function blockOrganizer(uid: string): Promise<void> {
+  await setDoc(doc(blocked, uid), { blockedAt: serverTimestamp() }); // First, so that no new event appears meanwhile.
+  const seen = (await listEventsOf(uid)).filter((e) => e.status !== 'hidden');
+  for (let i = 0; i < seen.length; i += BATCH) {
+    const batch = writeBatch(db);
+    for (const e of seen.slice(i, i + BATCH)) batch.update(doc(events, e.id), { status: 'hidden' });
+    await batch.commit();
+  }
+  forgetLive();
+}
+
+/** Their events stay hidden. Only for admins. */
+export const unblockOrganizer = (uid: string) => deleteDoc(doc(blocked, uid));
+
+/** The newest first. Only for admins. */
+export async function listBlocked(): Promise<Blocked[]> {
+  const found = await getDocs(blocked);
+  const all = await Promise.all(found.docs.map(async (d) => ({
+    uid: d.id, at: d.data().blockedAt?.toMillis?.() ?? 0, email: String((await getDoc(doc(db, 'users', d.id))).data()?.email ?? ''),
+  })));
+  return all.sort((a, b) => b.at - a.at);
 }
 
 const featuredLog = collection(db, 'featured_log');
@@ -140,7 +180,11 @@ const reports = collection(db, 'reports');
 export interface Report {
   id: string;
   eventId: string;
-  reason: Reason;
+  /** "auto" comes from the automatic check, and only from it. */
+  reason: Reason | 'auto';
+  /** Of "auto": see CAUSES. */
+  causes: Cause[];
+  /** Of "auto": the words that it found. */
   comment: string;
   at: number;
   resolved: boolean;
@@ -159,9 +203,9 @@ export async function listReports(status: 'open' | 'resolved'): Promise<Report[]
   return found.docs
     .map((d) => {
       const data = d.data();
-      const reason = REASONS.find((r) => r === data.reason) ?? 'other';
+      const reason = data.reason === 'auto' ? ('auto' as const) : (REASONS.find((r) => r === data.reason) ?? 'other');
       return {
-        id: d.id, eventId: String(data.eventId), reason, comment: String(data.comment),
+        id: d.id, eventId: String(data.eventId), reason, causes: CAUSES.filter((c) => data.causes?.includes(c)), comment: String(data.comment),
         at: data.createdAt?.toMillis?.() ?? 0,
         resolved: status === 'resolved', resolvedAt: data.resolvedAt?.toMillis?.() ?? 0,
       };
@@ -169,7 +213,13 @@ export async function listReports(status: 'open' | 'resolved'): Promise<Report[]
     .sort((a, b) => b.at - a.at);
 }
 
-export const resolveReport = (id: string) => updateDoc(doc(reports, id), { status: 'resolved', resolvedAt: serverTimestamp() });
+/** Resolving one of the automatic check while the event is hidden means that it stays hidden. */
+export async function resolveReport(r: Report, event: OwnedEvent | undefined): Promise<void> {
+  const batch = writeBatch(db);
+  batch.update(doc(reports, r.id), { status: 'resolved', resolvedAt: serverTimestamp() });
+  if (r.reason === 'auto' && event?.underReview) batch.update(doc(events, event.id), { underReview: deleteField() });
+  await batch.commit();
+}
 export const reopenReport = (id: string) => updateDoc(doc(reports, id), { status: 'open', resolvedAt: deleteField() });
 export const deleteReport = (id: string) => deleteDoc(doc(reports, id));
 
@@ -190,4 +240,26 @@ export async function uploadImage(image: Blob): Promise<string> {
   const url = await getDownloadURL(target);
   await keepPicture(url, image);
   return url;
+}
+
+const FUNCTIONS = EMULATORS
+  ? 'http://127.0.0.1:5001/demo-eventfinder/us-central1'
+  : 'https://us-central1-eventfinder-1e921.cloudfunctions.net';
+
+/**
+ * Deletes the account and what it left, and signs out. The person has to have just given the
+ * password or used Google. Returns why it could not be done, or null when it is done.
+ */
+export async function deleteAccount(user: User): Promise<'recent-login' | 'admin' | 'failed' | null> {
+  const token = await getIdToken(user, true); // The old one does not say that they signed in again.
+  const res = await fetch(`${FUNCTIONS}/deleteAccount`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{"data":{}}',
+  });
+  if (!res.ok) {
+    const reason = (await res.json().catch(() => null))?.error?.details?.reason;
+    return reason === 'recent-login' || reason === 'admin' ? reason : 'failed';
+  }
+  forgetLive();
+  await signOut(auth);
+  return null;
 }

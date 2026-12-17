@@ -7,7 +7,8 @@ import { pageLang, t } from '../i18n/index.ts';
 import { auth } from './backend.ts';
 import { el, messageFor } from './ui.ts';
 
-const DISMISSED = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request'];
+/** The person closed the window of Google. */
+export const DISMISSED = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request'];
 
 /** Shows the sign-in form until there is a user, then runs the page once. */
 export function withUser(run: (user: User) => void | Promise<void>): void {

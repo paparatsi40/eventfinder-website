@@ -1,0 +1,96 @@
+---
+// Deleting the account, for who is signed in. Everybody else sees only the instructions of the page.
+import { localPath, textsOf, type Lang } from '../i18n/index.ts';
+import { SUPPORT_EMAIL } from '../lib/site.ts';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const tr = textsOf(lang);
+---
+
+<section class="panel" id="delete-now" hidden>
+  <h2>{tr('page.deleteNow')}</h2>
+  <div id="delete-form">
+    <p>{tr('page.signedInAs')} <strong id="delete-who"></strong>.</p>
+    <p>{tr('page.deleteList')}</p>
+    <ul>
+      <li>{tr('page.deleteProfile')}</li>
+      <li>{tr('page.deleteEvents')} <a href={localPath('/my-events/', lang)}>{tr('page.myEvents')}</a></li>
+      <li>{tr('page.deleteAttendance')}</li>
+    </ul>
+    <p>{tr('page.deleteGuests')}</p>
+    <p>{tr('page.deleteKept')} <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
+    <form class="form" id="delete-account">
+      <label class="inline"><input type="checkbox" id="delete-sure" required /> {tr('page.deleteSure')}</label>
+      <div id="delete-password" hidden>
+        <label>{tr('page.password')} <input type="password" autocomplete="current-password" /></label>
+        <div class="actions"><button class="btn" value="password">{tr('page.deleteButton')}</button></div>
+      </div>
+      <div class="actions" id="delete-google" hidden>
+        <button class="btn" value="google" formnovalidate>{tr('page.deleteGoogle')}</button>
+      </div>
+    </form>
+  </div>
+  <p id="delete-message" role="status"></p>
+</section>
+
+<script>
+  import {
+    EmailAuthProvider, GoogleAuthProvider, onAuthStateChanged, reauthenticateWithCredential, reauthenticateWithPopup, type User,
+  } from 'firebase/auth';
+  import { pageLang, t } from '../i18n/index.ts';
+  import { DISMISSED } from '../lib/auth-gate.ts';
+  import { auth, deleteAccount } from '../lib/backend.ts';
+  import { el, messageFor } from '../lib/ui.ts';
+
+  const form = el<HTMLFormElement>('delete-account');
+  const password = el('delete-password').querySelector('input')!;
+  const say = (text: string) => (el('delete-message').textContent = text);
+  let user: User | null = null;
+  let done = false;
+
+  onAuthStateChanged(auth, (now) => {
+    if (done) return; // The message says it.
+    user = now;
+    el('delete-now').hidden = !now;
+    if (!now) return;
+    const has = (id: string) => now.providerData.some((p) => p.providerId === id);
+    el('delete-who').textContent = now.email ?? now.displayName ?? t('account.yourAccount');
+    el('delete-password').hidden = !has('password');
+    el('delete-google').hidden = !has('google.com');
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!user) return;
+    const google = (event.submitter as HTMLButtonElement | null)?.value === 'google' || el('delete-password').hidden;
+    if (!el<HTMLInputElement>('delete-sure').checked) return void say(t('account.deleteConfirm'));
+    const buttons = form.querySelectorAll('button');
+    buttons.forEach((b) => (b.disabled = true));
+    say('');
+    try {
+      if (google) {
+        auth.languageCode = pageLang();
+        await reauthenticateWithPopup(user, new GoogleAuthProvider());
+      } else await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email!, password.value));
+      say(t('account.deleting'));
+      done = true; // Signing out must not hide the message.
+      const problem = await deleteAccount(user);
+      done = problem === null;
+      if (done) el('delete-form').remove();
+      say(t(
+        problem === null ? 'account.accountDeleted'
+        : problem === 'admin' ? 'account.adminStays'
+        : problem === 'recent-login' ? 'account.signInAgain' : 'account.deleteFailed',
+      ));
+    } catch (error) {
+      done = false;
+      if (!DISMISSED.includes((error as { code?: string }).code ?? '')) say(messageFor(error));
+    } finally {
+      password.value = '';
+      buttons.forEach((b) => (b.disabled = false));
+    }
+  });
+</script>

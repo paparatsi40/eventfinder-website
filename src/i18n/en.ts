@@ -62,6 +62,11 @@ export const en = {
   },
   /** Signing in, "My events" and the errors of saving. */
   account: {
+    stateReview: 'Under review', reviewHint: 'An automatic check hid this event. A person will look at it. If you think it is a mistake, write to {email}.',
+    deleteConfirm: 'Check the box to confirm.', deleting: 'Deleting your account. Keep this page open…',
+    accountDeleted: 'Your account was deleted. The pages of your events will be gone within an hour.',
+    adminStays: 'An administrator account cannot be deleted here.', signInAgain: 'Sign out, sign in again and repeat it.',
+    deleteFailed: 'We could not finish deleting your account. Try again: it continues where it stopped.', otherAccount: 'That is another account. Use the one you are signed in with.',
     wrongPassword: 'Wrong email or password.',
     invalidEmail: 'Enter a valid email address.',
     missingEmail: 'Enter your email address.',
@@ -88,6 +93,7 @@ export const en = {
   },
   /** The form to post an event, and its errors. */
   form: {
+    blocked: 'Your account cannot post or edit events. If you think it is a mistake, write to',
     title: 'Title', description: 'Description', venue: 'Venue', address: 'Address', city: 'City', postalCode: 'Postal code', price: 'Price',
     required: '{label} is required.',
     tooLong: '{label} is longer than {max} characters.',
@@ -127,6 +133,7 @@ export const en = {
     checkPin: 'Check the pin, then press {button} again.',
   },
   reason: {
+    auto: 'Automatic check',
     inappropriate: 'Inappropriate content', scam: 'Scam or deception', wrong: 'Wrong information', duplicate: 'Duplicate event', other: 'Something else',
   },
   report: {
@@ -134,6 +141,11 @@ export const en = {
     wait: 'You just sent a report. Wait a minute and try again.', failed: 'The report was not sent. Check your connection and try again.',
   },
   admin: {
+    block: 'Block organizer', unblock: 'Unblock', noBlocked: 'Nobody is blocked.', blockedOn: 'blocked on {date}', eventCount: 'events: {n}',
+    sureBlock: 'Block this organizer? Their events will be hidden (visible now: {n}), and they will not be able to post or edit.',
+    sureUnblock: 'Unblock this organizer? They will be able to post again. Their hidden events stay hidden until you show them.',
+    blockedOrganizer: 'organizer blocked', underReview: 'waiting for your decision', matches: 'Found: {text}', waiting: 'Events of this organizer waiting for your decision: {n}. They are in the list of hidden events.',
+    insult: 'Serious insults', sexual: 'Explicit sexual content', scam: 'Signs of a scam', link: 'Shortened or suspicious link', limit: 'More than 10 new events in 24 hours',
     reports: 'Reports ({n})', noReports: 'No open reports.', openReports: 'Open reports: {n}', viewEvent: 'View the event', resolve: 'Mark as resolved',
     eventGone: '(this event was deleted)', noResolved: 'No resolved reports.', resolvedOn: 'resolved on {date}',
     reopen: 'Reopen', deleteReport: 'Delete', sureDeleteReport: 'Delete this report? This cannot be undone.',
@@ -233,6 +245,14 @@ export const en = {
   offer: { text: 'EventFinder also speaks English.', link: 'See this page in English', close: 'Close' },
   /** Only for the build: they are in the HTML. */
   page: {
+    blockedHeading: 'Blocked organizers', blockedHint: 'They cannot post or edit events, in the website or the app. Unblocking them does not show their events again.',
+    deleteMyAccount: 'Delete my account', deleteNow: 'Delete your account now', deleteList: 'We will delete at once, and it cannot be undone:',
+    deleteProfile: 'Your account, your profile and its photo, your favorites and your settings.',
+    deleteEvents: 'All the events you posted, with their pictures and any featured place. You can see them in',
+    deleteAttendance: 'The list of events you are attending.',
+    deleteGuests: 'If people are attending your events, they will not get a notice. To tell them, cancel the event before deleting your account.',
+    deleteKept: 'Payment records are kept, as the law requires. Messages you sent in the chats of the app are not deleted from here: to delete them, write to',
+    deleteSure: 'I understand that my account and my events will be deleted forever.', deleteButton: 'Delete my account and my events', deleteGoogle: 'Confirm with Google and delete',
     featuredEvents: 'Featured events', featuredBefore: 'Ended in the last 30 days',
     back: 'Back', home: 'Home', appBar: 'App', linkCopied: 'Link copied.', close: 'Close',
     install: 'Install app', installTitle: 'Install EventFinder', googlePlay: 'Android app on Google Play',

@@ -307,3 +307,4 @@ main:has(#browse) { flex: 1 0 auto; min-height: 100vh; }
 #first-event { margin-block: .5rem 1.5rem; }
 #first-event p { margin: 0 0 1rem; }
 .hero button.link { margin-top: var(--space-3); }
+#delete-password:not([hidden]) { display: grid; gap: 1rem; }

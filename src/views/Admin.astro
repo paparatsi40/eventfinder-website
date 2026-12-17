@@ -46,6 +46,11 @@ const tr = textsOf(lang);
           <ul class="manage" id="featured-before"></ul>
         </section>
         <section>
+          <h2>{tr('page.blockedHeading')}</h2>
+          <ul class="manage" id="blocked"></ul>
+          <p class="hint">{tr('page.blockedHint')}</p>
+        </section>
+        <section>
           <h2>{tr('page.eventsHeading')}</h2>
           <label>
             {tr('page.show')}
@@ -89,8 +94,9 @@ const tr = textsOf(lang);
   import { pageLang, t } from '../i18n/index.ts';
   import { withUser } from '../lib/auth-gate.ts';
   import {
-    createEvent, deleteEvent, deleteOldReports, deleteReport, featureEvent, isAdmin, listActivations, listAllEvents, listReports, moderate,
-    movePin, reopenReport, resolveReport, unfeatureEvent, type Activation, type OwnedEvent, type Report,
+    blockOrganizer, createEvent, deleteEvent, deleteOldReports, deleteReport, featureEvent, isAdmin, listActivations, listAllEvents,
+    listBlocked, listReports, moderate, movePin, reopenReport, resolveReport, unblockOrganizer, unfeatureEvent,
+    type Activation, type Blocked, type OwnedEvent, type Report,
   } from '../lib/backend.ts';
   import { duplicateKey, readImport, type ImportRow } from '../lib/csv-import.ts';
   import { COUNTRIES, countryName, isCountry } from '../lib/countries.ts';
@@ -109,6 +115,8 @@ const tr = textsOf(lang);
   let resolved: Report[] = [];
   /** Those in force and of the last 30 days. */
   let activations: Activation[] = [];
+  let blocked: Blocked[] = [];
+  let me = '';
   const say = (text: string) => (el('message').textContent = text);
   const filter = el<HTMLSelectElement>('filter');
   const reportsFilter = el<HTMLSelectElement>('reports-filter');
@@ -132,6 +140,7 @@ const tr = textsOf(lang);
     const before = activations.filter((a) => !featured.some((e) => e.id === a.eventId && e.featuredUntil === a.until));
     el('featured').replaceChildren(...(featured.length > 0 ? featured.map(featuredItem) : [node('li', t('admin.nothing'))]));
     el('featured-before').replaceChildren(...(before.length > 0 ? before.map(beforeItem) : [node('li', t('admin.nothing'))]));
+    el('blocked').replaceChildren(...(blocked.length > 0 ? blocked.map(blockedItem) : [node('li', t('admin.noBlocked'))]));
     const listed = showsResolved() ? resolved : reports;
     el('reports').replaceChildren(
       ...(listed.length > 0 ? listed.map(reportItem) : [node('li', t(showsResolved() ? 'admin.noResolved' : 'admin.noReports'))]),
@@ -139,8 +148,9 @@ const tr = textsOf(lang);
   }
 
   async function reload() {
-    [events, reports, resolved, activations] = await Promise.all([
+    [events, reports, resolved, activations, blocked] = await Promise.all([
       listAllEvents(), listReports('open'), showsResolved() ? listReports('resolved') : [], listActivations(Date.now() - 30 * 86_400_000),
+      listBlocked(),
     ]);
     events.sort((a, b) => (startsAt(b) ?? 0) - (startsAt(a) ?? 0));
     render();
@@ -168,6 +178,43 @@ const tr = textsOf(lang);
       ? action(t('admin.show'), () => moderate(e.id, { status: 'published' }))
       : action(t('admin.hide'), () => moderate(e.id, { status: 'hidden' }));
 
+  const isBlocked = (uid: string) => blocked.some((b) => b.uid === uid);
+
+  /** Not for what an admin added, nor for the events of this account. */
+  function blockButtons(e: OwnedEvent): HTMLElement[] {
+    if (e.curated || !e.organizerId || e.organizerId === me || isBlocked(e.organizerId)) return [];
+    const n = events.filter((x) => x.organizerId === e.organizerId && x.status !== 'hidden').length;
+    return [action(t('admin.block'), () => blockOrganizer(e.organizerId), t('admin.sureBlock', { n }))];
+  }
+
+  function blockedItem(b: Blocked) {
+    const theirs = events.filter((e) => e.organizerId === b.uid);
+    const links = node('div', '', { className: 'links' });
+    links.append(action(t('admin.unblock'), () => unblockOrganizer(b.uid), t('admin.sureUnblock')));
+    const li = node('li');
+    li.append(
+      node('strong', b.email || t('admin.organizer', { id: b.uid })),
+      ...(theirs.length > 0 ? [node('p', theirs.slice(0, 5).map((e) => e.title).join(' · '))] : []),
+      node('p', [
+        t('admin.blockedOn', { date: new Intl.DateTimeFormat(pageLang(), { dateStyle: 'medium' }).format(b.at) }),
+        t('admin.eventCount', { n: theirs.length }), ...(b.email ? [t('admin.organizer', { id: b.uid })] : []),
+      ].join(' · '), { className: 'tag' }),
+      links,
+    );
+    return li;
+  }
+
+  /** What the automatic check found, or what the person wrote. */
+  function detailsOf(r: Report, event: OwnedEvent | undefined): string[] {
+    if (r.reason !== 'auto') return r.comment ? [r.comment] : [];
+    const waiting = events.filter((e) => e.underReview && e.organizerId === event?.organizerId).length;
+    return [
+      r.causes.map((c) => t(`admin.${c}`)).join(' · '),
+      ...(r.comment ? [t('admin.matches', { text: r.comment })] : []),
+      ...(r.causes.includes('limit') && waiting > 1 ? [t('admin.waiting', { n: waiting })] : []),
+    ];
+  }
+
   function reportItem(r: Report) {
     const event = events.find((e) => e.id === r.eventId);
     const links = node('div', '', { className: 'links' });
@@ -176,17 +223,19 @@ const tr = textsOf(lang);
     links.append(
       ...(r.resolved
         ? [action(t('admin.reopen'), () => reopenReport(r.id)), action(t('admin.deleteReport'), () => deleteReport(r.id), t('admin.sureDeleteReport'))]
-        : [action(t('admin.resolve'), () => resolveReport(r.id))]),
+        : [action(t('admin.resolve'), () => resolveReport(r, event))]),
+      ...(event ? blockButtons(event) : []),
     );
     const date = new Intl.DateTimeFormat(pageLang(), { dateStyle: 'medium', timeStyle: 'short' });
     const facts = [
-      date.format(r.at), event ? t(`admin.${event.status}`) : '', r.resolvedAt ? t('admin.resolvedOn', { date: date.format(r.resolvedAt) }) : '',
+      date.format(r.at), event ? t(`admin.${event.status}`) : '', event && isBlocked(event.organizerId) ? t('admin.blockedOrganizer') : '',
+      r.resolvedAt ? t('admin.resolvedOn', { date: date.format(r.resolvedAt) }) : '',
     ];
     const li = node('li');
     li.append(
       node('strong', event?.title ?? t('admin.eventGone')),
       node('p', t(`reason.${r.reason}`)),
-      ...(r.comment ? [node('p', r.comment, { className: 'description' })] : []),
+      ...detailsOf(r, event).map((text) => node('p', text, { className: 'description' })),
       node('p', facts.filter(Boolean).join(' · '), { className: 'tag' }),
       links,
     );
@@ -340,12 +389,14 @@ const tr = textsOf(lang);
       hideButton(e),
       ...(onNow(e) ? [unfeatureButton(e)] : e.status === 'published' && !isPast(e, Date.now()) ? [featureButton(e)] : []),
       pinButton(e),
+      ...blockButtons(e),
       action(t('account.delete'), () => deleteEvent(e.id), t('account.sureDelete', { title: e.title })),
     );
     const facts = [
       countryName(e.country, pageLang()), t(`type.${e.eventType}`), t(`admin.${e.status}`), isPast(e, Date.now()) ? t('admin.ended') : '',
       t(e.curated ? 'admin.curated' : 'admin.user'), t(e.reviewed ? 'admin.reviewed' : 'admin.notReviewed'),
       !e.coords ? t('admin.withoutPin') : e.approximate ? t('admin.approximatePin') : '', t('admin.organizer', { id: e.organizerId }),
+      isBlocked(e.organizerId) ? t('admin.blockedOrganizer') : '', e.underReview ? t('admin.underReview') : '',
     ];
     const li = node('li');
     const open = reports.filter((r) => r.eventId === e.id).length;
@@ -544,6 +595,7 @@ const tr = textsOf(lang);
         say(t('admin.notAdmin'));
         return;
       }
+      me = user.uid;
       // The panel works even if the old reports cannot be deleted now.
       const problem = await deleteOldReports().then(() => '', messageFor);
       await reload();

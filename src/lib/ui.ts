@@ -23,6 +23,7 @@ const MESSAGES: Record<string, Key> = {
   'auth/email-already-in-use': 'account.emailInUse',
   'auth/weak-password': 'account.weakPassword',
   'auth/too-many-requests': 'account.tooManyRequests',
+  'auth/user-mismatch': 'account.otherAccount',
   'auth/popup-blocked': 'account.popupBlocked',
   'auth/unauthorized-domain': 'account.unauthorizedDomain',
   'auth/network-request-failed': 'account.noNetwork',

@@ -27,6 +27,7 @@ const to = (path: string) => localPath(path, lang);
       <p id="message" role="status">{tr('page.loadingEvents')}</p>
       <ul class="manage" id="list"></ul>
       <p class="hint">{tr('page.withinHour')}</p>
+      <p class="hint"><a href={to('/delete-account')}>{tr('page.deleteMyAccount')}</a></p>
     </AuthGate>
   </div>
 </Base>
@@ -38,11 +39,13 @@ const to = (path: string) => localPath(path, lang);
   import { formatDate, formatPlace, formatTime, isPast, livePath, startsAt } from '../lib/events.ts';
   import { momentText, onSaleFrom, priceText, whyNot } from '../lib/featured.ts';
   import { SALES_LINK } from '../lib/featured-config.ts';
+  import { SUPPORT_EMAIL } from '../lib/site.ts';
   import { el, messageFor, node } from '../lib/ui.ts';
 
   const say = (text: string) => (el('message').textContent = text);
 
   function stateOf(e: OwnedEvent): string {
+    if (e.underReview) return t('account.stateReview');
     if (e.status === 'hidden') return t('account.stateHidden');
     if (e.status === 'cancelled') return t('account.stateCancelled');
     return isPast(e, Date.now()) ? t('account.stateEnded') : t('account.statePublished');
@@ -96,6 +99,7 @@ const to = (path: string) => localPath(path, lang);
         node('strong', e.title),
         node('p', [formatDate(e), formatTime(e), formatPlace(e)].filter(Boolean).join(' · ')),
         node('p', stateOf(e), { className: 'tag' }),
+        ...(e.underReview ? [node('p', t('account.reviewHint', { email: SUPPORT_EMAIL }))] : []),
         ...(about ? [node('p', about)] : []),
         links,
       );

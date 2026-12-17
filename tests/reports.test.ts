@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { en } from '../src/i18n/en.ts';
-import { mayReport, REASONS, rememberReport } from '../src/lib/reports.ts';
+import { CAUSES, mayReport, REASONS, rememberReport } from '../src/lib/reports.ts';
 
 test('one report for each event in a browser, with a pause between them', () => {
   let kept: string | null = null;
@@ -22,5 +22,7 @@ test('one report for each event in a browser, with a pause between them', () => 
 });
 
 test('every reason has its name', () => {
-  assert.deepEqual(Object.keys(en.reason).sort(), [...REASONS].sort());
+  // "auto" is not offered to people: only the automatic check writes it.
+  assert.deepEqual(Object.keys(en.reason).sort(), ['auto', ...REASONS].sort());
+  for (const cause of CAUSES) assert.ok(en.admin[cause], cause);
 });

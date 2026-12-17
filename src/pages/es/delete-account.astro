@@ -1,13 +1,16 @@
 ---
+import DeleteAccount from '../../components/DeleteAccount.astro';
 import TranslationNote from '../../components/TranslationNote.astro';
 import Base from '../../layouts/Base.astro';
 ---
 
-<Base lang="es" title="Elimina tu cuenta - EventFinder" description="Cómo eliminar tu cuenta de EventFinder y los datos relacionados con ella." path="/delete-account">
+<Base lang="es" title="Elimina tu cuenta - EventFinder" description="Cómo eliminar tu cuenta de EventFinder y los datos relacionados con ella." path="/delete-account" texts={['account']}>
   <div class="wrap legal">
     <h1>Elimina tu cuenta de EventFinder</h1>
       <TranslationNote path="/delete-account" />
-      <p class="last-updated"><strong>Última actualización:</strong> 15 de diciembre de 2026</p>
+      <p class="last-updated"><strong>Última actualización:</strong> 17 de diciembre de 2026</p>
+
+      <DeleteAccount lang="es" />
 
       <p>¡Lamentamos que te vayas! Esta página te explica cómo eliminar tu cuenta de EventFinder y todos los datos
           relacionados con ella.</p>

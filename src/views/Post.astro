@@ -129,7 +129,7 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
   import type { User } from 'firebase/auth';
   import { localPath, pageLang, t } from '../i18n/index.ts';
   import { withUser } from '../lib/auth-gate.ts';
-  import { createEvent, getEvent, updateEvent, uploadImage, type OwnedEvent } from '../lib/backend.ts';
+  import { createEvent, getEvent, isBlocked, updateEvent, uploadImage, type OwnedEvent } from '../lib/backend.ts';
   import { COUNTRIES, countryIn, isActive, type CountryCode } from '../lib/countries.ts';
   import { daysExplained, toRaw, validateEvent } from '../lib/event-input.ts';
   import { isValidId } from '../lib/events.ts';
@@ -138,6 +138,7 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
   import { recallPlace, rememberPlace } from '../lib/near.ts';
   import { cleanCity, slugBase } from '../lib/places.ts';
   import { regionsOf } from '../lib/regions.ts';
+  import { SUPPORT_EMAIL } from '../lib/site.ts';
   import { onlyZone, zoneAt, zoneLabel } from '../lib/timezones.ts';
   import { partsOf } from '../lib/towns.ts';
   import { el, messageFor, node } from '../lib/ui.ts';
@@ -394,7 +395,20 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
     field('timezone').focus();
   });
 
+  /** Instead of the form. Nothing that they write would be saved. */
+  function showBlocked() {
+    form.hidden = true;
+    el('load-error').replaceChildren(
+      t('form.blocked'), ' ', node('a', SUPPORT_EMAIL, { href: `mailto:${SUPPORT_EMAIL}` }),
+    );
+    el('load-error').hidden = false;
+    el('load-error').scrollIntoView({ block: 'center' });
+  }
+  // Without an answer, the rules decide when the event is saved.
+  const checkBlocked = (user: User) => isBlocked(user.uid).catch(() => false);
+
   withUser(async (user) => {
+    void checkBlocked(user).then((yes) => yes && showBlocked());
     const editId = new URLSearchParams(location.search).get('edit');
     let editing: OwnedEvent | null = null;
     if (editId !== null) {
@@ -410,6 +424,7 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
         el('load-error').hidden = false;
         return;
       }
+      if (await checkBlocked(user)) return showBlocked();
       form.hidden = false;
       locate(false);
     } else {
@@ -515,6 +530,7 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
         }
         location.assign(localPath(`/e/?id=${id}&saved=${editing ? 'edit' : 'new'}`));
       } catch (error) {
+        if ((error as { code?: string }).code === 'permission-denied' && (await checkBlocked(user))) return showBlocked();
         showErrors([messageFor(error)]);
         ready();
       }

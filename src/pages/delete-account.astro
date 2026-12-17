@@ -1,11 +1,14 @@
 ---
+import DeleteAccount from '../components/DeleteAccount.astro';
 import Base from '../layouts/Base.astro';
 ---
 
-<Base lang="en" title="Delete Your Account - EventFinder" description="How to delete your EventFinder account and the data linked to it." path="/delete-account">
+<Base lang="en" title="Delete Your Account - EventFinder" description="How to delete your EventFinder account and the data linked to it." path="/delete-account" texts={['account']}>
   <div class="wrap legal">
     <h1>Delete Your EventFinder Account</h1>
-      <p class="last-updated"><strong>Last Updated:</strong> December 15, 2026</p>
+      <p class="last-updated"><strong>Last Updated:</strong> December 17, 2026</p>
+
+      <DeleteAccount lang="en" />
 
       <p>We're sorry to see you go! This page will guide you through the process of deleting your
           EventFinder account and all associated data.</p>
