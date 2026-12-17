@@ -32,7 +32,7 @@ const tr = textsOf(lang);
         <h2>{tr('feature.example')}</h2>
         <ul class="events" id="example"></ul>
         <p id="ends"></p>
-        <a class="btn yellow" id="pay">{tr('feature.pay', { price: priceText(lang) })}</a>
+        <a class="btn yellow" id="pay" target="_blank" rel="noopener noreferrer">{tr('feature.pay', { price: priceText(lang) })}</a>
         <p class="hint">{tr('feature.after')}</p>
       </section>
     </AuthGate>

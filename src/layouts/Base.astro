@@ -5,7 +5,7 @@ import { LANGS, localPath, textsOf, type Lang, type Section } from '../i18n/inde
 import { BRAND_CSS, COLORS, FONTS, MARK } from '../lib/brand.ts';
 import { jsonForScript } from '../lib/events.ts';
 import { SALES_LINK } from '../lib/featured-config.ts';
-import { PLAY_URL, SITE_NAME, SITE_URL, SUPPORT_EMAIL } from '../lib/site.ts';
+import { EXTERNAL, PLAY_URL, SITE_NAME, SITE_URL, SUPPORT_EMAIL } from '../lib/site.ts';
 
 interface Props {
   lang: Lang;
@@ -106,7 +106,7 @@ const notice = DICTIONARIES[other].offer;
         <a class="language" href={otherHref} hreflang={other} lang={other} data-language={other}>{NAMES[other]}</a>
         <div class="actions">
           <a class="btn" href={to('/post-your-event/')}>{tr('page.post')}</a>
-          <a class="btn outline" href={PLAY_URL}>{tr('page.app')}</a>
+          <a class="btn outline" href={PLAY_URL} {...EXTERNAL}>{tr('page.app')}</a>
         </div>
       </div>
     </header>
@@ -130,7 +130,7 @@ const notice = DICTIONARIES[other].offer;
               : <a href={otherHref} hreflang={l} lang={l} data-language={l}>{NAMES[l]}</a>,
           )}
         </p>
-        <p>© {new Date().getUTCFullYear()} EventFinder. {tr('page.rights')} <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> {tr('page.contributors')} <a href="https://www.geonames.org/">GeoNames</a>.</p>
+        <p>© {new Date().getUTCFullYear()} EventFinder. {tr('page.rights')} <a href="https://www.openstreetmap.org/copyright" {...EXTERNAL}>OpenStreetMap</a> {tr('page.contributors')} <a href="https://www.geonames.org/" {...EXTERNAL}>GeoNames</a>.</p>
       </div>
     </footer>
     <script is:inline>

@@ -32,6 +32,10 @@ export interface FeedEvent {
   lng: number | null;
   approximate: boolean;
   featuredUntil: number | null;
+  /** The same for the dates of one event: src/lib/repeats.ts. */
+  series: string | null;
+  /** "+3 more dates", in a list. */
+  more?: string;
   /** "3.2 mi away", while the list is about a place. */
   distance?: string;
   /** Normalized text to search in. */
@@ -70,6 +74,7 @@ export const toFeed = (e: SiteEvent, now = Date.now(), lang = pageLang()): FeedE
   lng: e.coords?.lng ?? null,
   approximate: e.approximate,
   featuredUntil: e.status === 'published' ? e.featuredUntil : null,
+  series: e.series,
   text: normalize(
     [
       e.title, t(`type.${e.eventType}`, {}, lang), formatPlace(e, lang), e.legacyLocation, placeNames(e),

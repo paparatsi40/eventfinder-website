@@ -1,11 +1,12 @@
 // Puts the live events into the list of the HTML without moving what is on screen.
 import { countryName } from './countries.ts';
 import { countText, localPath, pageLang, t } from '../i18n/index.ts';
-import { formatCity, isThisWeekend, livePath, lookOf, type SiteEvent } from './events.ts';
+import { formatCity, isThisWeekend, livePath, type SiteEvent } from './events.ts';
 import { toFeed, type FeedEvent } from './feed.ts';
-import { featuredLabel, lift } from './featured.ts';
+import { featuredLabel, isFeatured, lift } from './featured.ts';
 import type { Live } from './live.ts';
 import { centerOf } from './near.ts';
+import { cardLook, datesMark, groupDates, moreDates, readDates, type Dates } from './repeats.ts';
 import { el, node } from './ui.ts';
 
 /** The same card as src/components/EventList.astro. */
@@ -18,7 +19,9 @@ export function card(e: FeedEvent): HTMLLIElement {
   if (e.price) tags.append(node('span', e.price, { className: 'tag solid' }), ' ');
   tags.append(node('span', type, { className: 'tag' }));
   if ((e.featuredUntil ?? 0) > Date.now()) body.append(featuredLabel(e.featuredUntil!));
-  body.append(node('p', e.short, { className: 'when' }), title, node('p', e.where));
+  body.append(node('p', e.short, { className: 'when' }));
+  if (e.more) body.append(node('p', e.more, { className: 'dates' }));
+  body.append(title, node('p', e.where));
   if (e.distance) body.append(node('p', e.distance, { className: 'distance' }));
   body.append(tags);
   const article = node('article', '', { className: 'event-card' });
@@ -30,7 +33,6 @@ export function card(e: FeedEvent): HTMLLIElement {
   );
   const item = node('li');
   item.dataset.id = e.id;
-  item.dataset.day = String(e.day);
   item.append(article);
   return item;
 }
@@ -143,25 +145,39 @@ export function updateList({ events, until }: Live, still: boolean, showTools: (
   const now = Date.now();
   const here = events.filter((e) => !city || e.citySlug === city);
   const current = new Set(here.map((e) => e.id));
-  /** Of days that the answer did not reach: they stay. */
-  const unknown = (item: HTMLElement) => until !== null && Number(item.dataset.day) >= until && !current.has(item.dataset.id!);
+  const groups = groupDates(here, now);
+  const repeated = new Set(groups.flatMap(({ event: e }) => (isFeatured(e, now) ? [] : (e.series ?? []))));
+  /** The dates of a card that the answer did not reach: they stay. */
+  const beyond = (item?: HTMLElement) =>
+    until === null ? [] : readDates(item?.dataset.dates).filter((x) => x.day >= until && !current.has(x.id));
+  const unreached = (item: HTMLElement) => beyond(item).some((x) => x.id === item.dataset.id);
+  /** The whole card stays, unless its event has an earlier date now. */
+  const stays = (item: HTMLElement) => unreached(item) && !repeated.has(item.dataset.series ?? '');
+  const bySeries = new Map(before.flat().flatMap((item) => (item.dataset.series ? [[item.dataset.series, item]] : [])));
   let waiting = 0;
   const wanted = lists.map((list, i) => {
     const { group, limit } = list.dataset;
     const max = limit ? Number(limit) : undefined;
-    const itemOf = (e: SiteEvent) => {
+    const itemOf = (dates: Dates<SiteEvent>) => {
+      const { event: e, others } = dates;
+      const series = isFeatured(e, now) ? null : e.series;
+      const later = series ? beyond(bySeries.get(series)) : [];
+      const more = others.length + later.length;
+      const look = cardLook(e, more);
       const known = old.get(e.id);
-      if (known?.dataset.look === lookOf(e)) return known;
+      if (known?.dataset.look === look) return known;
       waiting++;
-      const fresh = card({ ...toFeed(e), path: livePath(e.id) });
-      fresh.dataset.look = lookOf(e);
+      const fresh = card({ ...toFeed(e), path: livePath(e.id), more: moreDates(more) });
+      fresh.dataset.look = look;
+      fresh.dataset.dates = [datesMark(dates), ...later.map((x) => `${x.id}:${x.day}`)].join(' ');
+      if (series) fresh.dataset.series = series;
       return fresh;
     };
     const all = [
-      ...here
-        .filter((e) => !group || (group === 'weekend') === isThisWeekend(e, now, e.timezone))
-        .map((e) => ({ until: e.featuredUntil, item: () => itemOf(e) })),
-      ...before[i].filter(unknown)
+      ...groups
+        .filter(({ event: e }) => !group || (group === 'weekend') === isThisWeekend(e, now, e.timezone))
+        .map((x) => ({ until: x.event.featuredUntil, item: () => itemOf(x) })),
+      ...before[i].filter(stays)
         .map((item) => ({ until: Number(item.querySelector<HTMLElement>('.featured')?.dataset.until ?? 0), item: () => item })),
     ];
     return lift(all, now, (x) => x.until).slice(0, max).map((x) => x.item());
@@ -180,7 +196,7 @@ export function updateList({ events, until }: Live, still: boolean, showTools: (
   // Back to how it was. The browser has not painted any of this.
   lists.forEach((list, i) => place(list, before[i]));
   toggled.forEach((x, i) => (x.hidden = hidden[i]));
-  const heights = [...old].filter(([id, item]) => !current.has(id) && !unknown(item)).map(([, item]) => [item, item.offsetHeight] as const);
+  const heights = [...old].filter(([id, item]) => !current.has(id) && !unreached(item)).map(([, item]) => [item, item.offsetHeight] as const);
   for (const [item, height] of heights) {
     const card = item.querySelector('article')!;
     card.classList.add('gone');

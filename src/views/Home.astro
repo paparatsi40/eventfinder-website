@@ -10,6 +10,7 @@ import { upcomingCities } from '../lib/cities.ts';
 import type { EventType } from '../lib/event-types.ts';
 import { isUpcoming } from '../lib/events.ts';
 import { BUILD_TIME, loadEvents } from '../lib/load-events.ts';
+import { groupDates } from '../lib/repeats.ts';
 
 interface Props {
   lang: Lang;
@@ -75,7 +76,7 @@ const tiles: [EventType, Key][] = [
     </section>
     <Browse events={upcoming} lang={lang} title={tr('page.comingUp')}>
       <section hidden={upcoming.length === 0}>
-        <EventList events={upcoming} lang={lang} limit={24} />
+        <EventList events={groupDates(upcoming, BUILD_TIME)} lang={lang} limit={24} />
       </section>
     </Browse>
     <section id="cities" hidden={cities.length === 0}>

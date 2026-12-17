@@ -1,35 +1,38 @@
 ---
 import { t, type Lang } from '../i18n/index.ts';
-import { lookOf, startsAt, type SiteEvent } from '../lib/events.ts';
+import { startsAt, type SiteEvent } from '../lib/events.ts';
 import { isFeatured, lift } from '../lib/featured.ts';
 import { toFeed } from '../lib/feed.ts';
 import { BUILD_TIME } from '../lib/load-events.ts';
+import { cardLook, datesMark, moreDates, type Dates } from '../lib/repeats.ts';
 import Featured from './Featured.astro';
 
 interface Props {
-  events: SiteEvent[];
+  events: Dates<SiteEvent>[];
   lang: Lang;
   /** For src/lib/live-list.ts: which events belong here, and how many at most. */
   group?: 'weekend' | 'later';
   limit?: number;
 }
 const { events, lang, group, limit } = Astro.props;
-const listed = lift(events, BUILD_TIME, (e) => e.featuredUntil).slice(0, limit);
-const marked = listed.some((e) => isFeatured(e, BUILD_TIME));
+const listed = lift(events, BUILD_TIME, (x) => x.event.featuredUntil).slice(0, limit);
+const marked = listed.some((x) => isFeatured(x.event, BUILD_TIME));
 // The same card as card() in src/lib/live-list.ts.
 ---
 
 <ul class="events" data-group={group} data-limit={limit}>
   {
-    listed.map((event) => {
+    listed.map((dates) => {
+      const { event, others } = dates;
       const e = toFeed(event, BUILD_TIME, lang);
       const type = t(`type.${e.type}`, {}, lang);
       const featured = isFeatured(event, BUILD_TIME);
       return (
         <li
           data-id={e.id}
-          data-day={e.day}
-          data-look={lookOf(event)}
+          data-dates={datesMark(dates)}
+          data-series={featured ? undefined : event.series}
+          data-look={cardLook(event, others.length)}
           data-start={marked ? startsAt(event) : undefined}
           data-marked={featured ? '' : undefined}
         >
@@ -42,6 +45,7 @@ const marked = listed.some((e) => isFeatured(e, BUILD_TIME));
             <div class="body">
               {featured && <Featured lang={lang} until={event.featuredUntil!} />}
               <p class="when">{e.short}</p>
+              {others.length > 0 && <p class="dates">{moreDates(others.length, lang)}</p>}
               <h3><a href={e.path}>{e.title}</a></h3>
               <p>{e.where}</p>
               <p class="tags">

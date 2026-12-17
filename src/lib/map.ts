@@ -11,6 +11,7 @@ import { COUNTRIES, type CountryCode } from './countries.ts';
 import { featuredLabel } from './featured.ts';
 import type { FeedEvent } from './feed.ts';
 import type { Coords, Location } from './geocode.ts';
+import { EXTERNAL } from './site.ts';
 import { node } from './ui.ts';
 
 const styles = Promise.all(
@@ -25,12 +26,16 @@ const styles = Promise.all(
   ),
 );
 
+/** For the corner of the map. */
+const credit = (name: string, href: string) => `<a href="${href}" target="${EXTERNAL.target}" rel="${EXTERNAL.rel}">${name}</a>`;
+
 function base(element: HTMLElement, options: L.MapOptions = {}): L.Map {
   const map = L.map(element, { ...options, zoomControl: false });
   L.control.zoom({ zoomInTitle: t('site.zoomIn'), zoomOutTitle: t('site.zoomOut') }).addTo(map);
+  map.attributionControl.setPrefix(credit('Leaflet', 'https://leafletjs.com'));
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
-    attribution: `&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> ${t('site.contributors')}`,
+    attribution: `&copy; ${credit('OpenStreetMap', 'https://www.openstreetmap.org/copyright')} ${t('site.contributors')}`,
   }).addTo(map);
   return map;
 }
@@ -58,6 +63,7 @@ const isOn = (e: FeedEvent) => (e.featuredUntil ?? 0) > Date.now();
 function popup(e: FeedEvent): HTMLElement {
   const box = node('div');
   box.append(node('a', e.title, { href: e.path }), node('p', e.when));
+  if (e.more) box.append(node('p', e.more));
   if (isOn(e)) box.prepend(featuredLabel(e.featuredUntil!));
   if (e.distance) box.append(node('p', e.distance));
   if (e.approximate) box.append(node('p', t('site.approximatePin')));

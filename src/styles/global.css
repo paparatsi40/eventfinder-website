@@ -244,6 +244,9 @@ main:has(#browse) { flex: 1 0 auto; min-height: 100vh; }
 .hero .near-message { font-size: 1rem; font-weight: 700; margin-top: var(--space-3); }
 .near-message:empty { display: none; }
 .near-links { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin: -.5rem 0 .5rem; font-size: .9375rem; }
+.event-card .dates { color: var(--ink); font-weight: 700; }
+.other-dates { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.other-dates a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .25rem 1rem; border: var(--border); border-radius: var(--pill); background: var(--white); color: var(--ink); font-weight: 700; }
 .event-card .distance { color: var(--ink); font-weight: 700; }
 .more { display: flex; justify-content: center; margin: 1.5rem 0 0; }
 /* Somebody who chose a place sees its events first. */

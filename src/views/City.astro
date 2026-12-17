@@ -8,6 +8,7 @@ import Base from '../layouts/Base.astro';
 import type { City } from '../lib/cities.ts';
 import { formatCity, isThisWeekend } from '../lib/events.ts';
 import { BUILD_TIME } from '../lib/load-events.ts';
+import { groupDates } from '../lib/repeats.ts';
 
 interface Props {
   lang: Lang;
@@ -19,8 +20,9 @@ const tr = textsOf(lang);
 const to = (path: string) => localPath(path, lang);
 
 const name = { city: formatCity({ ...city, city: city.name }, lang) };
-const weekend = city.events.filter((e) => isThisWeekend(e, BUILD_TIME, e.timezone));
-const later = city.events.filter((e) => !weekend.includes(e));
+const listed = groupDates(city.events, BUILD_TIME);
+const weekend = listed.filter(({ event: e }) => isThisWeekend(e, BUILD_TIME, e.timezone));
+const later = listed.filter((x) => !weekend.includes(x));
 ---
 
 <Base

@@ -2,7 +2,7 @@
 import { localPath, textsOf, type Lang } from '../i18n/index.ts';
 import Report from '../components/Report.astro';
 import Base from '../layouts/Base.astro';
-import { PLAY_URL } from '../lib/site.ts';
+import { EXTERNAL, PLAY_URL } from '../lib/site.ts';
 
 interface Props {
   lang: Lang;
@@ -34,7 +34,11 @@ const to = (path: string) => localPath(path, lang);
       <img class="photo" id="photo" alt="" referrerpolicy="no-referrer" hidden />
       <dl class="facts" id="facts"></dl>
       <p class="description" id="description"></p>
-      <div class="actions" id="actions"><a class="btn" href={PLAY_URL}>{tr('page.app')}</a></div>
+      <div class="actions" id="actions"><a class="btn" href={PLAY_URL} {...EXTERNAL}>{tr('page.app')}</a></div>
+      <section id="dates" hidden>
+        <h2>{tr('page.otherDates')}</h2>
+        <ul class="other-dates"></ul>
+      </section>
       <section id="place" hidden>
         <h2>{tr('page.location')}</h2>
         <p class="hint" id="approximate" hidden>{tr('page.approximate')}</p>
@@ -48,12 +52,15 @@ const to = (path: string) => localPath(path, lang);
 <script>
   import { localPath, t, type Key } from '../i18n/index.ts';
   import {
-    formatDate, formatPlace, formatPrice, formatTime, isPast, isValidId, isVisible,
+    formatDate, formatPlace, formatPrice, formatShort, formatTime, isPast, isValidId, isVisible, livePath,
     mapTarget, type SiteEvent,
   } from '../lib/events.ts';
   import { featuredLabel, isFeatured, watchFeatured } from '../lib/featured.ts';
-  import { loadEvent } from '../lib/live.ts';
+  import { loadEvent, loadUpcoming } from '../lib/live.ts';
   import { directionsUrl, showMapWhenSeen } from '../lib/place-view.ts';
+  import { otherDates } from '../lib/repeats.ts';
+  import { EXTERNAL } from '../lib/site.ts';
+  import { node } from '../lib/ui.ts';
 
   const SAVED: Record<string, Key> = {
     new: 'site.savedNew',
@@ -63,16 +70,26 @@ const to = (path: string) => localPath(path, lang);
   // User text only ever goes through textContent and checked URLs.
   const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-  function link(text: string, href: string, rel: string) {
+  /** The page does not wait longer than this for the other dates. */
+  const PATIENCE_MS = 3000;
+
+  async function datesOf(e: SiteEvent): Promise<SiteEvent[]> {
+    if (!e.series) return [];
+    const found = loadUpcoming(Date.now(), e.citySlug ?? undefined).then(({ events }) => otherDates(e, events), () => []);
+    return Promise.race([found, new Promise<SiteEvent[]>((done) => setTimeout(() => done([]), PATIENCE_MS))]);
+  }
+
+  function link(text: string, href: string, rel = EXTERNAL.rel) {
     const a = document.createElement('a');
     a.className = 'btn outline';
     a.textContent = text;
     a.href = href;
+    a.target = EXTERNAL.target;
     a.rel = rel;
     el('actions').append(a);
   }
 
-  function render(e: SiteEvent) {
+  function render(e: SiteEvent, dates: SiteEvent[]) {
     document.title = `${e.title} - EventFinder`;
     el('report').dataset.event = e.id;
     el('title').textContent = e.title;
@@ -103,8 +120,14 @@ const to = (path: string) => localPath(path, lang);
       photo.hidden = false;
     }
     const target = mapTarget(e);
-    if (target) link(t('site.directions'), directionsUrl(target), 'noopener');
-    if (e.externalUrl) link(t('site.website'), e.externalUrl, 'nofollow ugc noopener');
+    if (target) link(t('site.directions'), directionsUrl(target));
+    if (e.externalUrl) link(t('site.website'), e.externalUrl, `nofollow ugc ${EXTERNAL.rel}`);
+    for (const x of dates) {
+      const item = node('li');
+      item.append(node('a', formatShort(x, Date.now()), { href: livePath(x.id) }));
+      el('dates').querySelector('ul')!.append(item);
+    }
+    el('dates').hidden = dates.length === 0;
     el('status').hidden = true;
     el('event').hidden = false;
     if (e.coords) {
@@ -121,7 +144,7 @@ const to = (path: string) => localPath(path, lang);
     try {
       const event = await loadEvent(id);
       if (!event || !isVisible(event)) return void (el('status').textContent = notFound);
-      render(event);
+      render(event, await datesOf(event));
       const saved = SAVED[new URLSearchParams(location.search).get('saved') ?? ''];
       if (saved) {
         el('saved-text').textContent = t(saved);

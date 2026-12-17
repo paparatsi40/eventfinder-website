@@ -12,6 +12,7 @@ import { loadUpcoming, mergeFeed, type Live } from './live.ts';
 import {
   byDistance, cityNamed, distanceText, placeAt, radiusKm, radiusText, recallPlace, rememberPlace, toRemember, type Place,
 } from './near.ts';
+import { groupDates, moreDates } from './repeats.ts';
 import { el, node } from './ui.ts';
 
 /** A search does not wait longer than this for the live events. */
@@ -60,6 +61,10 @@ export function setUpBrowse(): void {
         e.end > Date.now() && (!city || e.citySlug === city) && (!type || e.type === type) && (!query || matches(e, query)),
     );
   };
+
+  /** One card, or one pin, for all the dates of an event. */
+  const joined = (events: FeedEvent[]): FeedEvent[] =>
+    groupDates(events, Date.now()).map(({ event, others }) => (others.length > 0 ? { ...event, more: moreDates(others.length) } : event));
 
   /** The events around the place, closest first. */
   function around(events: FeedEvent[], at: Place): { found: FeedEvent[]; status: string; more: boolean; km: number } {
@@ -128,7 +133,7 @@ export function setUpBrowse(): void {
         // A search was faster than the live events.
         const before = shown;
         if (!before) return;
-        const now = select(mergeFeed(await loadBuilt().catch(() => []), answer));
+        const now = joined(select(mergeFeed(await loadBuilt().catch(() => []), answer)));
         const found = place && !queryNow() ? around(now, place).found : listed(now);
         if (shown !== before || JSON.stringify(found) === JSON.stringify(before)) return;
         const old = new Set(before.map((e) => JSON.stringify(e)));
@@ -157,7 +162,7 @@ export function setUpBrowse(): void {
         await liveOrLate();
         const events = live ? mergeFeed(await loadBuilt().catch(() => []), live) : await loadBuilt();
         if (turn !== latest) return;
-        found = select(events);
+        found = joined(select(events));
         let km = 0;
         if (near) ({ found, status, more, km } = around(found, near));
         else found = listed(found);

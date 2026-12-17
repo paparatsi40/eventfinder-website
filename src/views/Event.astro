@@ -6,11 +6,12 @@ import Base from '../layouts/Base.astro';
 import { upcomingCities } from '../lib/cities.ts';
 import {
   eventJsonLd, eventPath, formatDate, formatPlace, formatPrice, formatTime,
-  isIndexable, isPast, mapTarget, type SiteEvent,
+  formatShort, isIndexable, isPast, isUpcoming, mapTarget, type SiteEvent,
 } from '../lib/events.ts';
 import { isFeatured } from '../lib/featured.ts';
 import { BUILD_TIME, loadEvents, loadPicture } from '../lib/load-events.ts';
-import { PLAY_URL, SITE_URL } from '../lib/site.ts';
+import { otherDates } from '../lib/repeats.ts';
+import { EXTERNAL, PLAY_URL, SITE_URL } from '../lib/site.ts';
 
 interface Props {
   lang: Lang;
@@ -22,6 +23,7 @@ const to = (path: string) => localPath(path, lang);
 const path = eventPath(e);
 const past = isPast(e, BUILD_TIME);
 const city = upcomingCities(await loadEvents(), BUILD_TIME).find((c) => c.slug === e.citySlug);
+const dates = otherDates(e, (await loadEvents()).filter((x) => isUpcoming(x, BUILD_TIME)));
 const time = formatTime(e, lang);
 const picture = e.imageUrl ? await loadPicture(e.imageUrl) : null;
 const place = formatPlace(e, lang);
@@ -66,18 +68,26 @@ const description = text ? `${summary}. ${text}`.slice(0, 160) : summary;
     </dl>
     {e.description && <p class="description">{e.description}</p>}
     <div class="actions">
-      <a class="btn" href={PLAY_URL}>{tr('page.app')}</a>
+      <a class="btn" href={PLAY_URL} {...EXTERNAL}>{tr('page.app')}</a>
       {target && (
         <a
           class="btn outline"
           id="directions"
           data-target={target}
           href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target)}`}
-          rel="noopener"
+          {...EXTERNAL}
         >{tr('site.directions')}</a>
       )}
-      {e.externalUrl && <a class="btn outline" href={e.externalUrl} rel="nofollow ugc noopener">{tr('site.website')}</a>}
+      {e.externalUrl && <a class="btn outline" href={e.externalUrl} target={EXTERNAL.target} rel={`nofollow ugc ${EXTERNAL.rel}`}>{tr('site.website')}</a>}
     </div>
+    {dates.length > 0 && (
+      <section>
+        <h2>{tr('page.otherDates')}</h2>
+        <ul class="other-dates">
+          {dates.map((x) => <li><a href={to(eventPath(x))}>{formatShort(x, BUILD_TIME, lang)}</a></li>)}
+        </ul>
+      </section>
+    )}
     {e.coords && (
       <section>
         <h2>{tr('page.location')}</h2>

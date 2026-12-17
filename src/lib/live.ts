@@ -35,6 +35,7 @@ const FIELDS = [
   'title', 'description', 'eventType', 'category', 'startAt', 'endAt', 'timezone', 'date', 'time', 'venueName', 'address',
   'city', 'citySlug', 'state', 'country', 'location', 'geoPoint', 'latitude', 'longitude', 'geoApproximate', 'price',
   'priceText', 'postalCode', 'imageUrl', 'externalUrl', 'status', 'source', 'reviewed', 'featuredUntil',
+  'organizerId',
 ];
 
 const filter = (fieldPath: string, op: string, value: object) => ({ fieldFilter: { field: { fieldPath }, op, value } });
@@ -70,7 +71,7 @@ async function ask(now: number, city: string | undefined): Promise<Live> {
   };
 }
 
-const keyOf = (city = '') => `live:${city}`;
+const keyOf = (city = '') => `live2:${city}`;
 
 function recall(now: number, city?: string): Live | null {
   try {

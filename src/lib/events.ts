@@ -55,6 +55,8 @@ export interface SiteEvent {
   reviewed: boolean;
   /** A paid place first in the lists, until then: src/lib/featured.ts. */
   featuredUntil: number | null;
+  /** The same for the dates of one event: src/lib/repeats.ts. Null when it cannot be told. */
+  series: string | null;
 }
 
 export interface FirestoreDocument {
@@ -129,6 +131,20 @@ function defaultZone(country: string, state: string | null): string {
   return state ? STATES[state].zones[0] : DEFAULT_TIMEZONE;
 }
 
+/**
+ * One event on several dates: the same title, place and origin. The origin is who posted it, or,
+ * for what an admin took from another website, that website.
+ */
+function seriesOf(title: string, place: string[], f: Record<string, unknown>): string | null {
+  const url = safeUrl(str(f.externalUrl));
+  const origin = f.source !== 'curated' ? str(f.organizerId) : url ? new URL(url).hostname : 'curated';
+  if (!origin || !place.some(Boolean)) return null;
+  const text = JSON.stringify([title, ...place, f.source === 'curated', origin].map((x) =>
+    typeof x === 'string' ? x.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim() : x));
+  // Two marks: one alone could be the same for two events.
+  return hash(text) + hash(`${text}.`);
+}
+
 /** Null when the document has no usable id or title. Check isVisible before showing it. */
 export function parseEventData(id: string, f: Record<string, unknown>): SiteEvent | null {
   const title = str(f.title);
@@ -140,6 +156,7 @@ export function parseEventData(id: string, f: Record<string, unknown>): SiteEven
   // Built from the city and the state, so that the URL always says what the page says.
   const citySlug = str(f.citySlug) && state ? citySlugOf(city, state, country) : '';
   const address = str(f.address);
+  const venueName = str(f.venueName);
   const tz = str(f.timezone);
   const startAt = instant(f.startAt);
   const endAt = instant(f.endAt);
@@ -156,7 +173,7 @@ export function parseEventData(id: string, f: Record<string, unknown>): SiteEven
     timezone: validTimezone(tz) ? tz : defaultZone(country, state),
     legacyDate: instant(f.date),
     legacyTime: str(f.time),
-    venueName: str(f.venueName),
+    venueName,
     address,
     city,
     citySlug: citySlug || null,
@@ -175,6 +192,7 @@ export function parseEventData(id: string, f: Record<string, unknown>): SiteEven
     curated: f.source === 'curated',
     reviewed: f.reviewed === true,
     featuredUntil: instant(f.featuredUntil),
+    series: seriesOf(title, venueName || address ? [venueName, address, citySlug || city] : [str(f.location)], f),
   };
 }
 

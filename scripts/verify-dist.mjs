@@ -86,6 +86,12 @@ for (const f of files) {
     if (!href.startsWith('/es/') && !tag.includes('data-language') && !tag.includes('download')) problems.push(`${path}: links to ${href}`);
   }
 }
+// What leaves the website opens in another tab, and does not say where the person comes from. The rest stays.
+for (const f of files) for (const [tag] of read(f).matchAll(/<a\b[^>]*>/g)) {
+  const leaves = /\shref="https?:/.test(tag) && !tag.includes(`href="${SITE}`);
+  const marked = /\starget="_blank"/.test(tag) && /\srel="[^"]*\bnoopener noreferrer\b/.test(tag);
+  if (leaves !== marked && !tag.includes('id="pay"')) problems.push(`${toPath(f)}: ${leaves ? 'leaves in the same tab' : 'stays in another tab'}: ${tag}`);
+}
 if (!indexable.includes('/flyer-maker/')) problems.push('/flyer-maker/: must be indexable');
 const fontNames = readdirSync(join(dist, 'fonts')).filter((f) => f.endsWith('.woff2')).map((f) => f.replace('.woff2', ''));
 for (const f of fontNames) if (!existsSync(join(dist, `fonts/${f}-LICENSE.txt`))) problems.push(`font ${f} without its license`);
