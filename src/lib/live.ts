@@ -79,34 +79,67 @@ async function ask(now: number, city: string | undefined): Promise<Live> {
   };
 }
 
-const keyOf = (city = '') => `live3:${city}`;
+const keyOf = (city = '') => `live4:${city}`;
 
-function recall(now: number, city?: string): Live | null {
+/** When somebody here last changed an event, with something that no other change has. All the tabs share it. */
+const CHANGED = 'events-changed';
+/** The pages of the website are built again within this time. */
+const BUILD_MS = 2 * 3_600_000;
+let lastHere = '';
+
+/** It is different after each change of an event in this browser. Empty when there was none. */
+export function changeMark(): string {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(keyOf(city)) ?? 'null') as (Live & { at: number }) | null;
-    return saved && now - saved.at < KEEP_MS && now >= saved.at ? saved : null;
+    return localStorage.getItem(CHANGED) ?? lastHere;
+  } catch {
+    return lastHere; // Without storage, only this page knows it.
+  }
+}
+
+/** The pages may not have been built since that change: this visitor has to see it all the same. */
+export const changedLately = (now: number): boolean => now - (parseInt(changeMark(), 10) || 0) < BUILD_MS;
+
+/** When an event changed in another tab, or before coming back to this page. */
+export function onChange(run: () => void): void {
+  let seen = changeMark();
+  const look = () => {
+    if (changeMark() === seen) return;
+    seen = changeMark();
+    run();
+  };
+  addEventListener('storage', look);
+  addEventListener('pageshow', look); // The browser kept the whole page, which did not hear anything meanwhile.
+  document.addEventListener('visibilitychange', look);
+}
+
+function recall(now: number, mark: string, city?: string): Live | null {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(keyOf(city)) ?? 'null') as (Live & { at: number; mark: string }) | null;
+    return saved && saved.mark === mark && now - saved.at < KEEP_MS && now >= saved.at ? saved : null;
   } catch {
     return null; // Without storage, or with something else in it.
   }
 }
 
-/** After a change of this visitor, so that they see it at once. */
+/** After a change of this visitor: no tab uses the copy that it has, nor an answer asked for before. */
 export function forgetLive(): void {
+  lastHere = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   try {
-    for (const key of Object.keys(sessionStorage)) if (key.startsWith(keyOf())) sessionStorage.removeItem(key);
+    localStorage.setItem(CHANGED, lastHere);
   } catch {
-    // Without storage there is nothing to forget.
+    // Without storage, each page asks.
   }
 }
 
 /** Every upcoming event up to the limit, or those of a city. */
 export async function loadUpcoming(now: number, city?: string): Promise<Live> {
-  const all = recall(now);
-  let found = (city && all?.until === null ? all : null) ?? recall(now, city);
+  const mark = changeMark(); // Before asking: the answer may be older than a change.
+  const all = recall(now, mark);
+  let found = (city && all?.until === null ? all : null) ?? recall(now, mark, city);
   if (!found) {
     found = await ask(now, city);
     try {
-      sessionStorage.setItem(keyOf(city), JSON.stringify({ ...found, at: now }));
+      sessionStorage.setItem(keyOf(city), JSON.stringify({ ...found, at: now, mark }));
     } catch {
       // Without storage, every page asks.
     }

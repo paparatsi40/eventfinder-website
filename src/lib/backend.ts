@@ -101,6 +101,8 @@ export const movePin = (id: string, { lat, lng }: Coords) =>
     geoPoint: new GeoPoint(lat, lng), latitude: lat, longitude: lng, geoApproximate: false,
   });
 export const cancelEvent = (id: string) => update(id, { status: 'cancelled' });
+/** Undoes it. The rules refuse it once the event is over, and together with any other change. */
+export const restoreEvent = (id: string) => update(id, { status: 'published' });
 export async function deleteEvent(id: string) {
   await deleteDoc(doc(events, id));
   forgetLive();

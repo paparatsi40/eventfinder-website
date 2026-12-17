@@ -58,6 +58,9 @@ import Base from '../../layouts/Base.astro';
               la dirección que escribes. La dirección se envía a OpenStreetMap y, cuando no se encuentra ahí, a Photon,
               para hallar su ubicación en el mapa
           </li>
+          <li><strong>Revisión de eventos:</strong> revisamos automáticamente el texto y los enlaces de los eventos y guardamos
+              una lista de cuentas bloqueadas para proteger a la comunidad
+          </li>
           <li><strong>Mapas:</strong> las imágenes de los mapas vienen de OpenStreetMap, que recibe tu dirección IP cuando
               se muestra un mapa y la petición de las imágenes de la zona que el mapa muestra
           </li>
@@ -95,10 +98,12 @@ import Base from '../../layouts/Base.astro';
               visita y si fue la segunda, para mostrar el aviso una vez, y que ya lo viste
           </li>
           <li><strong>Eventos ya cargados:</strong> la lista de eventos públicos, que se usa durante 5 minutos para no
-              pedirla otra vez y se borra cuando cierras la pestaña
+              pedirla otra vez y se borra cuando cierras la pestaña. También, cuándo publicaste o cambiaste un evento por
+              última vez, para pedir la lista de nuevo
           </li>
           <li><strong>Borradores de flyers:</strong> lo que escribes y eliges en el creador de flyers, y la foto que
-              agregas, para continuar después. "Empezar de nuevo" borra el borrador. Después de 30 días ya no se usa, y
+              agregas, para continuar después. Si eliges "Publicar este evento", también la imagen del flyer. Solo la
+              recibimos cuando publicas el evento. "Empezar de nuevo" borra el borrador. Después de 30 días ya no se usa, y
               se borra la próxima vez que abres el creador de flyers
           </li>
           <li><strong>Fotos de tus eventos:</strong> una copia de cada foto que subes con un evento, para usarla en su

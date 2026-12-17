@@ -8,7 +8,7 @@ import { isEventType, type EventType } from './event-types.ts';
 import { lift, watchFeatured } from './featured.ts';
 import { matches, type FeedEvent } from './feed.ts';
 import { card, updateCities, updateList } from './live-list.ts';
-import { loadUpcoming, mergeFeed, type Live } from './live.ts';
+import { changedLately, loadUpcoming, mergeFeed, onChange, type Live } from './live.ts';
 import {
   byDistance, cityNamed, distanceText, placeAt, radiusKm, radiusText, recallPlace, rememberPlace, toRemember, type Place,
 } from './near.ts';
@@ -132,8 +132,10 @@ export function setUpBrowse(): void {
     loading ??= loadUpcoming(Date.now(), city).then(
       async (answer) => {
         live = answer;
-        const waiting = updateList(answer, true, showTools);
-        updateCities(answer, true);
+        // Who has just changed an event expects to see it: nothing waits for a button.
+        const still = !changedLately(Date.now());
+        const waiting = updateList(answer, still, showTools);
+        updateCities(answer, still);
         showCities();
         watch();
         if (waiting > 0) return offer(waiting);
@@ -150,6 +152,19 @@ export function setUpBrowse(): void {
       (error) => console.warn('The live events are not available', error),
     );
     return loading;
+  }
+
+  /** An event changed here while the page was open: the list is asked for again. */
+  async function refresh() {
+    try {
+      live = await loadUpcoming(Date.now(), city);
+    } catch (error) {
+      return console.warn('The live events are not available', error);
+    }
+    el('news').replaceChildren();
+    updateList(live, false, showTools);
+    updateCities(live, false);
+    void update();
   }
 
   const liveOrLate = () => live ?? Promise.race([loadLive(), new Promise((done) => setTimeout(done, PATIENCE_MS))]);
@@ -502,6 +517,7 @@ export function setUpBrowse(): void {
     if ('requestIdleCallback' in window) requestIdleCallback(() => void loadLive(), { timeout: 2000 });
     else setTimeout(() => void loadLive(), 200);
   };
+  onChange(() => void refresh());
   if (document.readyState === 'complete') whenIdle();
   else addEventListener('load', whenIdle, { once: true });
 }

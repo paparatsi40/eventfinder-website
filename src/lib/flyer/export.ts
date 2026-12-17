@@ -48,7 +48,7 @@ export function pdfOf(jpeg: Uint8Array, width: number, height: number, title: st
   return all;
 }
 
-const blobOf = (canvas: HTMLCanvasElement, type: string, quality?: number) =>
+export const blobOf = (canvas: HTMLCanvasElement, type: string, quality?: number) =>
   new Promise<Blob>((resolve, reject) =>
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error(t('flyer.noMemory')))),

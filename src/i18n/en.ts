@@ -7,6 +7,7 @@ export const en = {
   },
   /** Cards, lists, search, maps and dates. */
   site: {
+    updateFlyer: 'Update your flyer with a QR code',
     free: 'Free',
     noDate: 'Date to be announced',
     oneEvent: '1 event',
@@ -62,6 +63,9 @@ export const en = {
   },
   /** Signing in, "My events" and the errors of saving. */
   account: {
+    restore: 'Undo the cancellation', nowRestored: 'The event is published again.',
+    sureRestore: 'Publish "{title}" again? It returns to the lists. People who said they were going will not get a notice, so tell them yourself.',
+    sureDeleteOrCancel: 'Delete "{title}"? Deleting removes it completely, without telling anybody, and cannot be undone. If it will not take place, choose “Cancel event” instead: its page stays with a notice, and people who said in the app that they were going are told.',
     stateReview: 'Under review', reviewHint: 'An automatic check hid this event. A person will look at it. If you think it is a mistake, write to {email}.',
     deleteConfirm: 'Check the box to confirm.', deleting: 'Deleting your account. Keep this page open…',
     accountDeleted: 'Your account was deleted. The pages of your events will be gone within an hour.',
@@ -85,7 +89,7 @@ export const en = {
     badImage: 'This image cannot be read. Use a JPG, PNG or WebP file.',
     bigImage: 'This image is too large.',
     view: 'View', edit: 'Edit', flyer: 'Create a flyer', cancel: 'Cancel event', delete: 'Delete',
-    sureCancel: 'Cancel "{title}"? This cannot be undone.',
+    sureCancel: 'Cancel "{title}"? Its page stays with a notice that it is cancelled, it leaves the lists and the map, and people who said in the app that they were going are told. You can undo it until the event is over.',
     sureDelete: 'Delete "{title}"? This cannot be undone.',
     nowCancelled: 'Event cancelled.', nowDeleted: 'Event deleted.',
     stateHidden: 'Hidden by EventFinder', stateCancelled: 'Cancelled', stateEnded: 'Ended', statePublished: 'Published',
@@ -93,6 +97,9 @@ export const en = {
   },
   /** The form to post an event, and its errors. */
   form: {
+    fromFlyer: 'This is what your flyer says. Complete what is missing and publish. Until then, your flyer stays in this browser.',
+    flyerLost: 'We could not find your flyer in this browser. Fill in the form, or go back to the flyer maker.',
+    flyerNoImage: 'We filled in what your flyer says, but could not bring its image. Download the flyer and choose it under “Image”.',
     blocked: 'Your account cannot post or edit events. If you think it is a mistake, write to',
     title: 'Title', description: 'Description', venue: 'Venue', address: 'Address', city: 'City', postalCode: 'Postal code', price: 'Price',
     required: '{label} is required.',
@@ -219,6 +226,7 @@ export const en = {
     how: 'To feature an event, open “My events” and choose “Feature this event”. If it is too early, you will see there from when you can.',
   },
   flyer: {
+    needsTitle: 'Write the name of the event first.', notKept: 'This browser could not keep your flyer. Download it, and choose it as the image when you post your event.',
     loadingEvent: 'Loading the event…', loadingTemplates: 'Loading the templates…',
     cancelled: 'This event has been cancelled, so it cannot have a flyer.',
     noFonts: 'The fonts of the templates did not load. Check your connection and reload the page.',
@@ -245,6 +253,9 @@ export const en = {
   offer: { text: 'EventFinder also speaks English.', link: 'See this page in English', close: 'Close' },
   /** Only for the build: they are in the HTML. */
   page: {
+    guidelines: 'Community guidelines', theGuidelines: 'community guidelines', the: 'the', publishAccept: 'By publishing you accept the',
+    publishThis: 'Publish this event', publishNote: 'Here you make the image. For your event to appear on EventFinder, you have to publish it.',
+    flyerImage: 'Your flyer will be the image of the event. If you change the title, the date or the place here, the flyer does not change.', changeFlyer: 'Go back to the flyer',
     blockedHeading: 'Blocked organizers', blockedHint: 'They cannot post or edit events, in the website or the app. Unblocking them does not show their events again.',
     deleteMyAccount: 'Delete my account', deleteNow: 'Delete your account now', deleteList: 'We will delete at once, and it cannot be undone:',
     deleteProfile: 'Your account, your profile and its photo, your favorites and your settings.',
@@ -329,12 +340,12 @@ export const en = {
     csvFile: 'CSV file',
     flyerTitle: 'Free event flyer maker - EventFinder',
     flyerDescription: 'Make a flyer for your yard sale, concert, market or school event in a minute. Ten templates, English or Spanish, ready to post, share or print. Free, no account.',
-    flyerIntro: 'Fill in your event, pick a template and download it. Free, without an account. Nothing is uploaded: the flyer is made in your browser.',
+    flyerIntro: 'Fill in your event, pick a template and download it. Free, without an account. The flyer is made in your browser, and nothing is uploaded unless you publish the event.',
     flyerNeedsJs: 'The flyer maker needs JavaScript.', flyer: 'Flyer', eventName: 'Name of the event', eventNameExample: 'Community Yard Sale',
     type: 'Type', starts: 'Starts', ends: 'Ends', place: 'Place', placeExample: 'Bucklin Park', streetAddress: 'Street address',
     streetExample: '123 Main St', cityExample: 'El Centro, CA',
     priceExample: 'Free, or 10', sentence: 'One short sentence', sentenceExample: 'Furniture, tools, toys and clothes.',
-    postFirst: 'first, and the flyer fills itself in and gets a QR code to its page.', flyerTemplate: 'Template', size: 'Size', colors: 'Colors',
+    flyerTemplate: 'Template', size: 'Size', colors: 'Colors',
     background: 'Background', picture: 'Picture', fromEvent: 'From the event', another: 'Another one', none: 'None', chooseFile: 'Choose a file',
     highlight: 'Highlight', phrase: 'Short phrase', flyerLanguage: 'Language of the flyer', notTranslated: 'Your own words are not translated.',
     download: 'Download PNG', share: 'Share',

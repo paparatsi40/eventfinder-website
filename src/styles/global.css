@@ -308,3 +308,6 @@ main:has(#browse) { flex: 1 0 auto; min-height: 100vh; }
 #first-event p { margin: 0 0 1rem; }
 .hero button.link { margin-top: var(--space-3); }
 #delete-password:not([hidden]) { display: grid; gap: 1rem; }
+#flyer-image { margin: 0; display: grid; gap: .5rem; }
+#flyer-image[hidden] { display: none; }
+#flyer-image img { width: 11rem; height: auto; border: var(--border); border-radius: var(--radius); }

@@ -1,6 +1,6 @@
 // Behavior of src/views/Flyer.astro. Nothing is sent anywhere: the draft stays in this browser (draft.ts).
 import { encode } from 'uqr';
-import { pageLang, t, type Key } from '../../i18n/index.ts';
+import { localPath, pageLang, t, type Key } from '../../i18n/index.ts';
 import { isEventType } from '../event-types.ts';
 import { isValidId, isVisible, slugify, type SiteEvent } from '../events.ts';
 import { loadEvent } from '../live.ts';
@@ -8,8 +8,8 @@ import { findPicture } from '../pictures.ts';
 import { el, node } from '../ui.ts';
 import { BACKGROUND_NAMES, type Background } from './backgrounds.ts';
 import { contentOf, factsOf, flyerUrl, SUGGESTIONS, type Facts, type Language } from './content.ts';
-import { dropDraft, findPhoto, keepPhoto, readDraft, writeDraft, type Draft } from './draft.ts';
-import { download, fileOf } from './export.ts';
+import { dropDraft, findPhoto, keepImage, keepPhoto, readDraft, writeDraft, type Draft } from './draft.ts';
+import { blobOf, download, fileOf } from './export.ts';
 import { FITS, MAX_ZOOM, moved, zoomed, type Fit, type Framing } from './framing.ts';
 import { loadFonts, WIDTH } from './layout.ts';
 import { FIRST, FORMATS, paletteFor, render, TEMPLATES, type Choice, type Format, type Result, type Template, type TemplateId } from './templates.ts';
@@ -77,7 +77,9 @@ function askToContinue(): Promise<boolean> {
 }
 
 async function start(): Promise<void> {
-  const id = new URLSearchParams(location.search).get('id');
+  const asked = new URLSearchParams(location.search);
+  const id = asked.get('id');
+  el('publish-note').hidden = el('flyer-publish').hidden = id !== null;
   let event: SiteEvent | null = null;
   if (id !== null) {
     say(t('flyer.loadingEvent'));
@@ -98,7 +100,8 @@ async function start(): Promise<void> {
   if (event) el('flyer-intro').textContent = t('flyer.forEvent', { title: event.title });
   details.hidden = event !== null;
   let draft: Draft | null = readDraft(id);
-  if (draft) {
+  // Who comes from the event just posted, or from its form, wants that flyer.
+  if (draft && !asked.has('draft')) {
     say('');
     if (!(await askToContinue())) {
       draft = null;
@@ -108,7 +111,7 @@ async function start(): Promise<void> {
 
   /** The code opens the page of the event in the language of the flyer. */
   const codes = event && { en: qrOf(flyerUrl(event.id, 'en')), es: qrOf(flyerUrl(event.id, 'es')) };
-  const ownPicture = event?.imageUrl ?? null;
+  const ownPicture = draft?.isPicture ? null : (event?.imageUrl ?? null);
   let eventImage: ImageBitmap | null = null;
   let uploaded: ImageBitmap | null = null;
   const framing: Record<'event' | 'upload', Framing | null> = { event: null, upload: null, ...draft?.framing };
@@ -197,7 +200,7 @@ async function start(): Promise<void> {
   let saving: ReturnType<typeof setTimeout>;
   const saveDraft = () => {
     clearTimeout(saving);
-    writeDraft(id, { details: event ? {} : textsIn(details), choices: textsIn(form), framing, fits, photo: uploaded !== null });
+    writeDraft(id, { details: event ? {} : textsIn(details), choices: textsIn(form), framing, fits, photo: uploaded !== null, isPicture: draft?.isPicture });
   };
   function changed() {
     version++;
@@ -360,6 +363,40 @@ async function start(): Promise<void> {
     full.width = full.height = 0; // Phones are short of memory for canvases.
     return file;
   }
+  // ---------- from the flyer to the event
+  /** Leaves the flyer and its facts in this browser, for the form. Nothing is uploaded until the person posts the event there. */
+  async function publish() {
+    if (!latest.title) {
+      say(t('flyer.needsTitle'));
+      return (details.elements.namedItem('title') as HTMLInputElement).focus();
+    }
+    buttons.forEach((b) => (b.disabled = true));
+    say(t('flyer.preparing'));
+    try {
+      const full = document.createElement('canvas');
+      render(full, { ...choiceNow(), format: 'portrait' }, contentNow(), extras(templateNow()));
+      await keepImage(await blobOf(full, 'image/jpeg', 0.95));
+      full.width = full.height = 0;
+      saveDraft();
+      if (!readDraft(null)) throw new Error('The draft was not kept');
+      const before = inFile;
+      inFile = version; // It is safe in the draft: the browser does not ask.
+      addEventListener('pageshow', () => (inFile = before), { once: true });
+      say('');
+      location.assign(localPath('/post-your-event/?from=flyer'));
+    } catch (error) {
+      console.error(error);
+      say(t('flyer.notKept'));
+    } finally {
+      buttons.forEach((b) => (b.disabled = false));
+    }
+  }
+  el('flyer-publish').addEventListener('click', () => void publish());
+  el('publish-link').addEventListener('click', (e) => {
+    e.preventDefault();
+    void publish();
+  });
+
   let delivered = true;
   async function run(action: (file: File) => Promise<void> | void) {
     const at = version;

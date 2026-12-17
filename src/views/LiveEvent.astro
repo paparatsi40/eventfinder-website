@@ -163,7 +163,10 @@ const to = (path: string) => localPath(path, lang);
       const saved = SAVED[new URLSearchParams(location.search).get('saved') ?? ''];
       if (saved) {
         el('saved-text').textContent = t(saved);
-        el<HTMLAnchorElement>('flyer-link').href = localPath(`/flyer-maker/?id=${id}`);
+        // It was posted with a flyer, which now can have the code that opens this page.
+        const flyer = new URLSearchParams(location.search).has('flyer');
+        if (flyer) el('flyer-link').textContent = t('site.updateFlyer');
+        el<HTMLAnchorElement>('flyer-link').href = localPath(`/flyer-maker/?id=${id}${flyer ? '&draft=1' : ''}`);
         el('saved').hidden = false;
       }
     } catch {

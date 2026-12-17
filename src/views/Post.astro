@@ -33,6 +33,7 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
     <p id="page-intro">{tr('page.postIntro')}</p>
     <AuthGate lang={lang} reason={tr('page.postReason')}>
       <p><a href={to('/my-events/')}>{tr('page.myEvents')}</a></p>
+      <p class="notice" id="from-flyer" hidden></p>
       <p class="error" id="load-error" role="alert" hidden></p>
       <form id="event-form" class="form" novalidate>
         <label>{tr('page.titleField')} <input name="title" maxlength={LIMITS.title} required /></label>
@@ -108,6 +109,10 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
           </label>
         </fieldset>
         <label>{tr('page.image')} <span class="hint">{tr('page.optional')}</span> <input type="file" name="image" accept="image/*" /></label>
+        <figure id="flyer-image" hidden>
+          <img alt={tr('page.flyer')} width="1080" height="1350" />
+          <figcaption class="hint">{tr('page.flyerImage')} <a href={to('/flyer-maker/?draft=1')}>{tr('page.changeFlyer')}</a></figcaption>
+        </figure>
         <label class="inline" id="keep-image" hidden>
           <input type="checkbox" name="removeImage" /> {tr('page.removeImage')}
         </label>
@@ -119,6 +124,7 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
         <p class="hint" id="review-hint" hidden>
           {tr('page.reviewHint')}
         </p>
+        <p class="hint">{tr('page.publishAccept')} <a href={to('/community-guidelines')}>{tr('page.theGuidelines')}</a>.</p>
         <div class="actions"><button class="btn" id="submit">{tr('page.publish')}</button></div>
       </form>
     </AuthGate>
@@ -133,6 +139,8 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
   import { COUNTRIES, countryIn, isActive, type CountryCode } from '../lib/countries.ts';
   import { daysExplained, toRaw, validateEvent } from '../lib/event-input.ts';
   import { isValidId } from '../lib/events.ts';
+  import { findImage, giveDraft, readDraft } from '../lib/flyer/draft.ts';
+  import { fieldsOf, placeOf, priceOf } from '../lib/flyer/to-event.ts';
   import { compressImage } from '../lib/image.ts';
   import { lookUp, type Coords, type Location, type Place } from '../lib/geocode.ts';
   import { recallPlace, rememberPlace } from '../lib/near.ts';
@@ -366,6 +374,41 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
     searching = { key, done };
   }
 
+  /** The flyer of the person, which is the image unless they choose another. */
+  let flyer: File | null = null;
+
+  /** Puts in what the flyer says. The address, the country and the map are completed here, as always. */
+  async function startWithFlyer(): Promise<void> {
+    const details = readDraft(null)?.details;
+    el('from-flyer').textContent = t(details ? 'form.fromFlyer' : 'form.flyerLost');
+    el('from-flyer').hidden = false;
+    if (!details) return;
+    for (const [name, value] of Object.entries(fieldsOf(details))) field(name).value = value;
+    const price = priceOf(details);
+    form.querySelector<HTMLInputElement>(`[name=cost][value=${price ? 'paid' : 'free'}]`)!.checked = true;
+    field('price').value = price;
+    showPrice();
+    showDays();
+    if (details.city?.trim()) {
+      const place = placeOf(details.city, countryNow());
+      startWith(place);
+      if (!place.state) completePlace(field('city'));
+    }
+    locate(false);
+    flyer = await findImage();
+    if (!flyer) return void (el('from-flyer').textContent = t('form.flyerNoImage'));
+    el('flyer-image').querySelector('img')!.src = URL.createObjectURL(flyer);
+    showFlyer();
+  }
+
+  /** Another file takes its place. */
+  function showFlyer() {
+    if (!flyer) return;
+    const other = Boolean(field('image').files?.length);
+    el('flyer-image').hidden = other || field('removeImage').checked;
+    el('keep-image').hidden = other;
+  }
+
   async function loadForEdit(id: string, user: User): Promise<OwnedEvent> {
     const event = isValidId(id) ? await getEvent(id) : null;
     if (!event || event.organizerId !== user.uid) throw new Error(t('form.notYours'));
@@ -440,10 +483,12 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
       const mine = recallPlace();
       if (asked.get('city')) startWith({ country: asked.get('country') ?? 'US', state: asked.get('state') ?? '', city: asked.get('city')! });
       else if (mine?.name) startWith({ country: mine.country, ...partsOf(mine) });
+      if (asked.get('from') === 'flyer') await startWithFlyer();
     }
     form.addEventListener('change', (event) => {
       showPrice();
       showDays();
+      showFlyer();
       completePlace(event.target);
       if (event.target === field('timezone')) ownZone = cityKey();
       if (['venueName', 'address', 'city', 'state', 'country', 'postalCode'].some((name) => event.target === field(name))) locate(false);
@@ -452,7 +497,7 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
     // Kept between attempts, so that a retry does not upload the picture twice.
     let uploaded: { file: File; url: string } | null = null;
     const imageUrl = async () => {
-      const file = field('image').files?.[0];
+      const file = field('image').files?.[0] ?? (field('removeImage').checked ? null : flyer);
       if (!file) return editing?.imageUrl && !field('removeImage').checked ? editing.imageUrl : '';
       if (uploaded?.file !== file) uploaded = { file, url: await uploadImage(await compressImage(file)) };
       return uploaded.url;
@@ -528,7 +573,8 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
           const [lat, lng] = [center.lat, center.lng].map((n) => Number(n.toFixed(2)));
           rememberPlace({ lat, lng, name: `${input.city}, ${input.state}`, country: input.country, by: 'city' });
         }
-        location.assign(localPath(`/e/?id=${id}&saved=${editing ? 'edit' : 'new'}`));
+        if (flyer) await giveDraft(id!);
+        location.assign(localPath(`/e/?id=${id}&saved=${editing ? 'edit' : 'new'}${flyer ? '&flyer=1' : ''}`));
       } catch (error) {
         if ((error as { code?: string }).code === 'permission-denied' && (await checkBlocked(user))) return showBlocked();
         showErrors([messageFor(error)]);

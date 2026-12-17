@@ -18,6 +18,7 @@ export const GET: APIRoute = async () => {
     ...(SALES_LINK ? ['/feature/help/'] : []),
     '/privacy',
     '/terms',
+    '/community-guidelines',
     '/delete-account',
   ];
   // Each page in both languages; each one names both, as Google asks for.

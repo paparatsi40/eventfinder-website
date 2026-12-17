@@ -64,6 +64,18 @@ Events are published at once. The Cloud Functions, in the private repository, do
 An admin blocks an organizer in `/admin/`. That is a document in `blocked_organizers`, and the rules of Firestore refuse what
 that account tries to post or edit.
 
+## From a flyer to an event
+
+"Publish this event" in the flyer maker takes what was typed there to the form to post an event: `src/lib/flyer/to-event.ts`.
+The flyer, in 4:5, waits in the browser (`keepImage` in `draft.ts`) and is uploaded only when the person publishes. Then the
+draft goes to the new event (`giveDraft`), so that the maker opens with the same choices and the QR code.
+
+## Seeing one's own changes
+
+`forgetLive` in `src/lib/live.ts` runs after every change of an event. It leaves a mark in `localStorage`, which all the tabs
+share: no copy of the events from before that mark is used, the lists that are open ask again (`onChange`), and for two hours the
+lists show what changed without waiting for a button.
+
 ## The installed website
 
 The website can be installed on a phone or a computer. `src/lib/manifest.ts` is what the browser reads, one for each language

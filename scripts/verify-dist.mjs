@@ -16,10 +16,10 @@ const required = [
   'es/site.webmanifest', 'icon-maskable-192.png', 'icon-maskable-512.png', 'sw.js', 'offline.html', 'es/offline.html',
   'fonts/anton.woff2', 'fonts/inter.woff2', 'fonts/anton-LICENSE.txt', 'fonts/inter-LICENSE.txt',
   // GitHub Pages serves name.html at both /name and /name.html.
-  'privacy.html', 'terms.html', 'delete-account.html',
+  'privacy.html', 'terms.html', 'delete-account.html', 'community-guidelines.html',
   'e/index.html', 'post-your-event/index.html', 'my-events/index.html', 'admin/index.html', 'flyer-maker/index.html', 'events-template.csv', 'events.json', 'elsewhere.json',
   ...pilot.map((c) => `${c}/index.html`),
-  'es/index.html', 'es/404.html', 'es/privacy.html', 'es/terms.html', 'es/delete-account.html', 'es/events.json',
+  'es/index.html', 'es/404.html', 'es/privacy.html', 'es/terms.html', 'es/delete-account.html', 'es/community-guidelines.html', 'es/events.json',
   ...['e', 'post-your-event', 'my-events', 'admin', 'flyer-maker'].map((p) => `es/${p}/index.html`),
 ];
 // While featured places are not sold, there is nothing to buy anywhere.
@@ -27,7 +27,7 @@ const shop = ['', 'es/'].flatMap((l) => ['', 'thanks/', 'help/'].map((p) => `${l
 if (SALES_LINK) required.push(...shop);
 for (const f of required) if (!existsSync(join(dist, f))) problems.push(`missing ${f}`);
 // A folder with the same name would turn /privacy into a redirect to /privacy/.
-for (const d of ['privacy', 'terms', 'delete-account'])
+for (const d of ['privacy', 'terms', 'delete-account', 'community-guidelines'])
   if (existsSync(join(dist, d))) problems.push(`folder ${d}/ collides with ${d}.html`);
 if (problems.length === 0) {
   if (read('CNAME').trim() !== 'geteventfinder.com') problems.push('wrong CNAME');

@@ -58,6 +58,9 @@ import Base from '../layouts/Base.astro';
               show the venue and address you enter. The address is sent to OpenStreetMap and,
               when it is not found there, to Photon, to find its location on the map
           </li>
+          <li><strong>Review of events:</strong> We automatically review the text and links of events, and we keep a list
+              of blocked accounts, to protect the community
+          </li>
           <li><strong>Maps:</strong> The map images come from OpenStreetMap, which receives your IP
               address when a map is shown, and is asked for the images of the area that the map shows
           </li>
@@ -96,10 +99,12 @@ import Base from '../layouts/Base.astro';
               and whether it was a second visit, to show the notice once, and that you already saw it
           </li>
           <li><strong>Events already loaded:</strong> The list of public events, which is used for 5 minutes so that it
-              is not requested again, and is deleted when you close the tab
+              is not requested again, and is deleted when you close the tab. Also, when you last posted or changed an event,
+              so that the list is requested again
           </li>
           <li><strong>Flyer drafts:</strong> What you type and choose in the flyer maker, and the photo you add, to
-              continue later. "Start over" deletes the draft. After 30 days it is no longer used, and it is deleted the
+              continue later. If you choose "Publish this event", also the image of the flyer. We receive it only when you
+              publish the event. "Start over" deletes the draft. After 30 days it is no longer used, and it is deleted the
               next time you open the flyer maker
           </li>
           <li><strong>Pictures of your events:</strong> A copy of each picture you upload with an event, to use it in

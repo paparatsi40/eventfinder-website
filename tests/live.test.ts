@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import '../src/i18n/all.ts';
 import { parseEvent } from '../src/lib/events.ts';
 import { toFeed } from '../src/lib/feed.ts';
-import { forgetLive, loadUpcoming, MAX_READ, mergeFeed } from '../src/lib/live.ts';
+import { changedLately, changeMark, forgetLive, loadUpcoming, MAX_READ, mergeFeed } from '../src/lib/live.ts';
 
 const NOW = Date.parse('2026-12-15T20:00:00Z');
 const DAY = 86_400_000;
@@ -114,4 +114,60 @@ test('live events: a city asks only for its own, and answers are kept five minut
   forgetLive();
   await ids(NOW + 11.5 * 60_000);
   assert.equal(asked.length, 4);
+});
+
+test('live events: publishing and deleting are seen at once, in every tab', async () => {
+  const storage = () => {
+    const kept = new Map<string, string>();
+    return { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) } as unknown as Storage;
+  };
+  const before = [globalThis.sessionStorage, Object.getOwnPropertyDescriptor(globalThis, 'localStorage')] as const;
+  const shared = storage();
+  Object.defineProperty(globalThis, 'localStorage', { value: shared, configurable: true });
+  const tabs = [storage(), storage()];
+  let there = ['a', 'b'];
+  let asked = 0;
+  globalThis.fetch = async (_url, init) => {
+    if (isLong(init)) return Response.json([{ readTime: 'x' }]);
+    asked++;
+    return Response.json([{ readTime: 'x' }, ...there.map((id, i) => row(doc(id, i + 1)))]);
+  };
+  const seenIn = async (tab: Storage) => {
+    globalThis.sessionStorage = tab;
+    return (await loadUpcoming(NOW)).events.map((e) => e.id);
+  };
+  for (const tab of [...tabs, ...tabs]) assert.deepEqual(await seenIn(tab), ['a', 'b']);
+  assert.equal(asked, 2); // Once in each tab.
+
+  globalThis.sessionStorage = tabs[0];
+  there = ['b'];
+  forgetLive(); // Deleted in the first tab.
+  for (const tab of [...tabs, ...tabs]) assert.deepEqual(await seenIn(tab), ['b']);
+  assert.equal(asked, 4);
+  there = ['b', 'new'];
+  forgetLive(); // Published.
+  for (const tab of [...tabs, ...tabs]) assert.deepEqual(await seenIn(tab), ['b', 'new']);
+  assert.equal(asked, 6);
+
+  // An answer that was on its way during the change is not kept.
+  forgetLive();
+  const answered = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const old = await answered(url, init);
+    if (!isLong(init)) {
+      globalThis.fetch = answered;
+      there = ['new'];
+      forgetLive();
+    }
+    return old;
+  };
+  await seenIn(tabs[0]);
+  assert.deepEqual(await seenIn(tabs[0]), ['new']);
+
+  assert.ok(changedLately(Date.now()) && !changedLately(Date.now() + 3 * 3_600_000));
+  const marks = [changeMark(), (forgetLive(), changeMark())];
+  assert.notEqual(marks[0], marks[1]); // Also within the same millisecond.
+  globalThis.sessionStorage = before[0];
+  if (before[1]) Object.defineProperty(globalThis, 'localStorage', before[1]);
+  else delete (globalThis as { localStorage?: Storage }).localStorage;
 });

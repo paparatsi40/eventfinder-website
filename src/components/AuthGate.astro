@@ -27,8 +27,9 @@ const tr = textsOf(lang);
     </div>
   </form>
   <p class="hint">
-    {tr('page.accept')} <a href={localPath('/terms', lang)}>{tr('page.terms')}</a> {tr('page.and')}{' '}
-    <a href={localPath('/privacy', lang)}>{tr('page.privacy')}</a>.
+    {tr('page.accept')} <a href={localPath('/terms', lang)}>{tr('page.terms')}</a>, {tr('page.the')}{' '}
+    <a href={localPath('/privacy', lang)}>{tr('page.privacy')}</a> {tr('page.and')}{' '}
+    <a href={localPath('/community-guidelines', lang)}>{tr('page.theGuidelines')}</a>.
   </p>
 </section>
 <div id="auth-app" hidden>

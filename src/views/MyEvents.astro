@@ -35,7 +35,7 @@ const to = (path: string) => localPath(path, lang);
 <script>
   import { localPath, t } from '../i18n/index.ts';
   import { withUser } from '../lib/auth-gate.ts';
-  import { cancelEvent, deleteEvent, listEventsOf, type OwnedEvent } from '../lib/backend.ts';
+  import { cancelEvent, deleteEvent, listEventsOf, restoreEvent, type OwnedEvent } from '../lib/backend.ts';
   import { formatDate, formatPlace, formatTime, isPast, livePath, startsAt } from '../lib/events.ts';
   import { momentText, onSaleFrom, priceText, whyNot } from '../lib/featured.ts';
   import { SALES_LINK } from '../lib/featured-config.ts';
@@ -89,7 +89,13 @@ const to = (path: string) => localPath(path, lang);
           action(t('account.cancel'), t('account.sureCancel', { title: e.title }), t('account.nowCancelled'), () => cancelEvent(e.id)),
         );
       }
-      links.append(action(t('account.delete'), t('account.sureDelete', { title: e.title }), t('account.nowDeleted'), () => deleteEvent(e.id)));
+      if (e.status === 'cancelled' && !isPast(e, Date.now())) {
+        links.append(
+          action(t('account.restore'), t('account.sureRestore', { title: e.title }), t('account.nowRestored'), () => restoreEvent(e.id)),
+        );
+      }
+      const question = e.status === 'published' && !isPast(e, Date.now()) ? 'account.sureDeleteOrCancel' : 'account.sureDelete';
+      links.append(action(t('account.delete'), t(question, { title: e.title }), t('account.nowDeleted'), () => deleteEvent(e.id)));
       const place = SALES_LINK ? whyNot(e, Date.now()) : null;
       const about =
         place === 'already' ? t('feature.until', { date: momentText(e.featuredUntil!, e) })
