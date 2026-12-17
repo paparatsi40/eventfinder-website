@@ -2,8 +2,9 @@
 //
 // A query gives all the events of a page instead of only the ones changed since
 // the build: the app does not save when an event changed, and a deleted event
-// leaves no trace. It filters by "date", which both the app and the website always write.
-import { byStart, FIRESTORE_EVENTS, isUpcoming, livePath, parseEvent, type FirestoreDocument, type SiteEvent } from './events.ts';
+// leaves no trace. It filters by "date", which both the app and the website always write, and
+// another one finds the events of several days that began before, by "endDate".
+import { byDate, FIRESTORE_EVENTS, isUpcoming, livePath, parseEvent, type FirestoreDocument, type SiteEvent } from './events.ts';
 import { toFeed, type FeedEvent } from './feed.ts';
 
 // Set only for local tests; Vite drops it from the real build.
@@ -16,8 +17,8 @@ const DOCUMENTS =
 const MARGIN = 3 * 86_400_000;
 
 /**
- * The most documents that a page reads, and so the most that a visit costs. The
- * home page lists 24 events: this leaves room for those of the margin, hidden or cancelled.
+ * The most documents that each question reads, and there are two in a visit. The home page
+ * lists 24 events: this leaves room for those of the margin, hidden or cancelled.
  */
 export const MAX_READ = 60;
 
@@ -41,10 +42,8 @@ const FIELDS = [
 const filter = (fieldPath: string, op: string, value: object) => ({ fieldFilter: { field: { fieldPath }, op, value } });
 
 /** Throws unless the whole answer arrived: a missing event would look like a deleted one. */
-async function ask(now: number, city: string | undefined): Promise<Live> {
-  const recent = filter('date', 'GREATER_THAN_OR_EQUAL', { integerValue: String(now - MARGIN) });
-  // Events from before cities had the state in their URL hold "el-centro" instead of "el-centro-ca".
-  const slugs = city && [city, ...(city.includes('/') ? [] : [city.replace(/-[a-z]{2}$/, '')])].map((stringValue) => ({ stringValue }));
+async function query(field: string, since: number, slugs?: object[]): Promise<FirestoreDocument[]> {
+  const recent = filter(field, 'GREATER_THAN_OR_EQUAL', { integerValue: String(since) });
   const res = await fetch(`${DOCUMENTS}:runQuery`, {
     method: 'POST',
     body: JSON.stringify({
@@ -54,7 +53,7 @@ async function ask(now: number, city: string | undefined): Promise<Live> {
         where: slugs
           ? { compositeFilter: { op: 'AND', filters: [filter('citySlug', 'IN', { arrayValue: { values: slugs } }), recent] } }
           : recent,
-        orderBy: [{ field: { fieldPath: 'date' }, direction: 'ASCENDING' }],
+        orderBy: [{ field: { fieldPath: field }, direction: 'ASCENDING' }],
         limit: MAX_READ,
       },
     }),
@@ -63,15 +62,24 @@ async function ask(now: number, city: string | undefined): Promise<Live> {
   if (!res.ok) throw new Error(`Firestore answered ${res.status}`);
   const rows = (await res.json()) as { document?: FirestoreDocument; error?: unknown }[];
   if (!Array.isArray(rows) || rows.some((r) => r.error)) throw new Error('Firestore sent an incomplete answer');
-  const documents = rows.flatMap((r) => (r.document ? [r.document] : []));
+  return rows.flatMap((r) => (r.document ? [r.document] : []));
+}
+
+async function ask(now: number, city: string | undefined): Promise<Live> {
+  // Events from before cities had the state in their URL hold "el-centro" instead of "el-centro-ca".
+  const slugs = city ? [city, ...(city.includes('/') ? [] : [city.replace(/-[a-z]{2}$/, '')])].map((stringValue) => ({ stringValue })) : undefined;
+  // Few events last several days: all of them are asked for, also for a city, which would need an index.
+  const [documents, long] = await Promise.all([query('date', now - MARGIN, slugs), query('endDate', now - MARGIN)]);
   const last = documents.at(-1)?.fields?.date;
+  const known = new Set(documents.map((d) => d.name));
   return {
-    events: documents.map(parseEvent).filter((e) => e !== null),
-    until: documents.length < MAX_READ ? null : Number(last?.integerValue ?? last?.doubleValue ?? 0),
+    events: [...documents, ...long.filter((d) => !known.has(d.name))].map(parseEvent).filter((e) => e !== null),
+    // Without all the long ones, which may have begun any day, nothing is taken for deleted.
+    until: long.length >= MAX_READ ? 0 : documents.length < MAX_READ ? null : Number(last?.integerValue ?? last?.doubleValue ?? 0),
   };
 }
 
-const keyOf = (city = '') => `live2:${city}`;
+const keyOf = (city = '') => `live3:${city}`;
 
 function recall(now: number, city?: string): Live | null {
   try {
@@ -103,7 +111,7 @@ export async function loadUpcoming(now: number, city?: string): Promise<Live> {
       // Without storage, every page asks.
     }
   }
-  const events = found.events.filter((e) => isUpcoming(e, now) && (!city || e.citySlug === city)).sort(byStart);
+  const events = found.events.filter((e) => isUpcoming(e, now) && (!city || e.citySlug === city)).sort(byDate(now));
   return { events, until: found.until };
 }
 

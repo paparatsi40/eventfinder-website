@@ -17,7 +17,7 @@ import { SAME_CLOCK, zoneAt, zoneIn, zoneLabel } from '../src/lib/timezones.ts';
 const NOW = Date.parse('2026-12-15T20:00:00Z');
 const ALL = Object.keys(COUNTRIES) as CountryCode[];
 const raw = (more: Partial<RawEvent>): RawEvent => ({
-  title: 'Concierto', description: '', eventType: 'music', date: '2026-12-18', startTime: '19:00', endTime: '22:00',
+  title: 'Concierto', description: '', eventType: 'music', date: '2026-12-18', endDate: '', startTime: '19:00', endTime: '22:00',
   country: 'MX', city: 'Mexicali', state: 'BC', postalCode: '21100', timezone: '', venueName: 'Casa de la Cultura',
   address: 'Av. Reforma 123', price: '', ...more,
 });

@@ -9,6 +9,7 @@ import {
   formatShort, isIndexable, isPast, isUpcoming, mapTarget, type SiteEvent,
 } from '../lib/events.ts';
 import { isFeatured } from '../lib/featured.ts';
+import { flyerSvg } from '../lib/flyer/cover.ts';
 import { BUILD_TIME, loadEvents, loadPicture } from '../lib/load-events.ts';
 import { otherDates } from '../lib/repeats.ts';
 import { EXTERNAL, PLAY_URL, SITE_URL } from '../lib/site.ts';
@@ -59,6 +60,8 @@ const description = text ? `${summary}. ${text}`.slice(0, 160) : summary;
         style={picture && `--ratio: ${picture.ratio.toFixed(4)}`}
       />
     )}
+    {!e.imageUrl && <div class="flyer" aria-hidden="true" set:html={flyerSvg(e, lang, BUILD_TIME)} />}
+    {!e.imageUrl && e.status !== 'cancelled' && <p><a class="btn outline" href={to(`/flyer-maker/?id=${e.id}`)}>{tr('page.customizeFlyer')}</a></p>}
     <dl class="facts">
       <dt>{tr('site.date')}</dt><dd>{formatDate(e, lang)}</dd>
       {time && <><dt>{tr('site.time')}</dt><dd>{time}</dd></>}

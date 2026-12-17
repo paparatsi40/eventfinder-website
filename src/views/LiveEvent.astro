@@ -32,6 +32,8 @@ const to = (path: string) => localPath(path, lang);
       <p class="notice" id="notice" hidden></p>
       <h1 id="title"></h1>
       <img class="photo" id="photo" alt="" referrerpolicy="no-referrer" hidden />
+      <div class="flyer" id="auto-flyer" aria-hidden="true" hidden></div>
+      <p id="customize" hidden><a class="btn outline" href={to('/flyer-maker/')}>{tr('page.customizeFlyer')}</a></p>
       <dl class="facts" id="facts"></dl>
       <p class="description" id="description"></p>
       <div class="actions" id="actions"><a class="btn" href={PLAY_URL} {...EXTERNAL}>{tr('page.app')}</a></div>
@@ -51,12 +53,14 @@ const to = (path: string) => localPath(path, lang);
 
 <script>
   import { localPath, t, type Key } from '../i18n/index.ts';
+  import { fillFlyer } from '../lib/cover-slot.ts';
   import {
     formatDate, formatPlace, formatPrice, formatShort, formatTime, isPast, isValidId, isVisible, livePath,
     mapTarget, type SiteEvent,
   } from '../lib/events.ts';
   import { featuredLabel, isFeatured, watchFeatured } from '../lib/featured.ts';
   import { loadEvent, loadUpcoming } from '../lib/live.ts';
+  import { MOVED } from '../lib/moved.ts';
   import { directionsUrl, showMapWhenSeen } from '../lib/place-view.ts';
   import { otherDates } from '../lib/repeats.ts';
   import { EXTERNAL } from '../lib/site.ts';
@@ -118,6 +122,11 @@ const to = (path: string) => localPath(path, lang);
       const photo = el<HTMLImageElement>('photo');
       photo.src = e.imageUrl;
       photo.hidden = false;
+    } else {
+      el('auto-flyer').hidden = false;
+      void fillFlyer(el('auto-flyer'), e);
+      el('customize').hidden = e.status === 'cancelled';
+      el('customize').querySelector('a')!.href = localPath(`/flyer-maker/?id=${e.id}`);
     }
     const target = mapTarget(e);
     if (target) link(t('site.directions'), directionsUrl(target));
@@ -140,6 +149,7 @@ const to = (path: string) => localPath(path, lang);
   async function main() {
     const notFound = t('site.notFound');
     const id = new URLSearchParams(location.search).get('id') ?? '';
+    if (MOVED[id]) return location.replace(livePath(MOVED[id]));
     if (!isValidId(id)) return void (el('status').textContent = notFound);
     try {
       const event = await loadEvent(id);

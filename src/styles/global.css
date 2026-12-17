@@ -87,9 +87,23 @@ button.link { background: none; border: 0; padding: .375rem 0; font: inherit; fo
 
 .events { list-style: none; padding: 0; margin: 0; display: grid; gap: 1.125rem; grid-template-columns: repeat(auto-fill, minmax(min(16.25rem, 100%), 1fr)); }
 .event-card { height: 100%; background: var(--white); border: var(--border); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; position: relative; }
-.event-card img, .noimg { width: 100%; height: auto; aspect-ratio: 16 / 9; border-bottom: var(--border); }
+.event-card img, .cover { width: 100%; height: auto; aspect-ratio: 16 / 9; border-bottom: var(--border); }
 .event-card img { object-fit: cover; object-position: top; background: var(--soft); } /* Flyers have the title at the top. */
-.noimg { display: flex; align-items: center; padding: 0 1.25rem; font: 400 2.5rem/.95 var(--font-display); text-transform: uppercase; }
+/* The flyer of an event without a picture: src/lib/flyer/cover.ts. Far from the screen it is not
+   laid out, and so its font is not asked for. Without "overflow", it would be a little higher
+   once it is drawn. */
+.cover { content-visibility: auto; overflow: hidden; background: var(--soft); }
+.cover svg, .flyer svg { display: block; width: 100%; height: 100%; }
+.flyer { width: min(100%, 30rem); aspect-ratio: 4 / 5; margin: 1.25rem 0 1rem; border: var(--border); border-radius: var(--radius); overflow: hidden; background: var(--soft); }
+@font-face { font-family: flyer-bebas; src: url(/fonts/bebas-neue.woff2) format('woff2'); font-display: block; font-weight: 100 900; }
+@font-face { font-family: flyer-grotesk; src: url(/fonts/space-grotesk.woff2) format('woff2'); font-display: block; font-weight: 100 900; }
+@font-face { font-family: flyer-serif; src: url(/fonts/dm-serif-display.woff2) format('woff2'); font-display: block; font-weight: 100 900; }
+@font-face { font-family: flyer-baloo; src: url(/fonts/baloo-2.woff2) format('woff2'); font-display: block; font-weight: 100 900; }
+@font-face { font-family: flyer-cormorant; src: url(/fonts/cormorant-garamond.woff2) format('woff2'); font-display: block; font-weight: 100 900; }
+@font-face { font-family: flyer-archivo; src: url(/fonts/archivo-black.woff2) format('woff2'); font-display: block; font-weight: 100 900; }
+@font-face { font-family: flyer-lilita; src: url(/fonts/lilita-one.woff2) format('woff2'); font-display: block; font-weight: 100 900; }
+@font-face { font-family: flyer-anton; src: url(/fonts/anton.woff2) format('woff2'); font-display: block; font-weight: 100 900; }
+@font-face { font-family: flyer-barlow; src: url(/fonts/barlow-condensed.woff2) format('woff2'); font-display: block; font-style: italic; font-weight: 100 900; }
 .event-card .body { flex: 1; display: flex; flex-direction: column; gap: .375rem; padding: 1rem 1.125rem 1.125rem; overflow-wrap: anywhere; }
 .event-card h3 { margin: 0; }
 .event-card h3 a { text-decoration: none; }

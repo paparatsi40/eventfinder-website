@@ -1,9 +1,10 @@
 // Validation and Firestore shape of an event typed in the form or imported from CSV.
 // No DOM and no Firebase here.
 import { pageLang, t, type Key } from '../i18n/index.ts';
+import { DAY, dayText, dayUtc, endDay, spanOf, toLocal, zonedToUtc } from './clock.ts';
 import { COUNTRIES, countryName, isActive, type CountryCode } from './countries.ts';
 import { EVENT_TYPES, isEventType, type EventType } from './event-types.ts';
-import type { SiteEvent } from './events.ts';
+import { formatShort, parseEventData, type SiteEvent } from './events.ts';
 import type { Location } from './geocode.ts';
 import { citySlugOf, cleanCity, splitAddress } from './places.ts';
 import { regionOf, regionsOf } from './regions.ts';
@@ -13,7 +14,8 @@ import { onlyZone } from './timezones.ts';
 export const LIMITS = { title: 200, description: 5000, venueName: 200, address: 200, city: 60, postalCode: 12, price: 60 } as const;
 const MAX_CITY_SLUG = 100;
 
-const DAY = 86_400_000;
+/** The longest event, from its first day to the last one. */
+const MAX_DAYS = 366;
 
 export interface RawEvent {
   title: string;
@@ -22,9 +24,11 @@ export interface RawEvent {
   eventType: string;
   /** YYYY-MM-DD */
   date: string;
+  /** YYYY-MM-DD, the last day it opens. Empty, or the same as the date: it lasts one day. */
+  endDate: string;
   /** HH:MM, 24 hours */
   startTime: string;
-  /** HH:MM or empty. Not later than the start means the next day. */
+  /** HH:MM or empty. Not later than the start means the next day: endDay in clock.ts. */
   endTime: string;
   /** Two letters. */
   country: string;
@@ -66,43 +70,20 @@ export function readPrice(text: string, country: string): { price: number; price
   return { price: Number(`${whole.replace(/[.,]/g, '')}.${decimals || 0}`) || 0, priceText: clean };
 }
 
-/** Local date and time in a time zone. */
-export function toLocal(ms: number, timeZone: string): { date: string; time: string } {
-  const p = Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', {
-      timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
-    }).formatToParts(ms).map((x) => [x.type, x.value]),
-  );
-  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
-}
-
-/** UTC midnight of a calendar day, or null when the day does not exist. */
-function dayUtc(date: string): number | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
-  const ms = Date.parse(`${date}T00:00:00Z`);
-  return Number.isFinite(ms) && new Date(ms).toISOString().startsWith(date) ? ms : null;
-}
-
-/** The instant of a local time, or null when it does not exist (spring clock change). */
-export function zonedToUtc(date: string, time: string, timeZone: string): number | null {
-  const day = dayUtc(date);
-  if (day === null || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
-  const wanted = Date.parse(`${date}T${time}:00Z`);
-  let guess = wanted;
-  for (let i = 0; i < 2; i++) {
-    const local = toLocal(guess, timeZone);
-    guess += wanted - Date.parse(`${local.date}T${local.time}:00Z`);
-  }
-  const check = toLocal(guess, timeZone);
-  return check.date === date && check.time === time ? guess : null;
-}
+type When = Pick<RawEvent, 'date' | 'endDate' | 'startTime' | 'endTime'>;
 
 /** Start and end of the local times in a time zone. Null when a time does not exist. */
-function instants(e: { date: string; startTime: string; endTime: string }, zone: string) {
+function instants(e: When, zone: string) {
   const startAt = zonedToUtc(e.date, e.startTime, zone);
   if (startAt === null || !e.endTime) return { startAt, endAt: null };
-  const endDate = e.endTime > e.startTime ? e.date : new Date(dayUtc(e.date)! + DAY).toISOString().slice(0, 10);
-  return { startAt, endAt: zonedToUtc(endDate, e.endTime, zone) };
+  return { startAt, endAt: zonedToUtc(endDay(e.date, e.endDate, e.startTime, e.endTime), e.endTime, zone) };
+}
+
+/** How an event of several days is understood: open every day, or without a break. Empty for one day. */
+export function daysExplained(when: When, country: string): string {
+  const { startAt, endAt } = instants(when, 'UTC');
+  const e = parseEventData('preview', { title: '-', startAt, endAt, timezone: 'UTC', country });
+  return e?.span ? t(e.span.daily ? 'form.daily' : 'form.nonstop', { when: formatShort(e, startAt!) }) : '';
 }
 
 /**
@@ -149,18 +130,24 @@ export function validateEvent(
   const zone = zones.includes(timezone) ? timezone : (zones[0] ?? 'UTC'); // Only to check the date below.
 
   const { startAt, endAt } = instants(raw, zone);
+  const [first, last] = [dayUtc(raw.date), dayUtc(raw.endDate)];
+  const several = first !== null && last !== null && last > first;
   if (startAt === null) add('form.badStart');
-  else if (!allowPast && startAt <= now - (timezone ? 0 : DAY / 2)) add('form.pastStart');
+  // What lasts several days can be published while it lasts.
+  else if (!allowPast && ((several && endAt) || startAt) <= now - (timezone ? 0 : DAY / 2)) add('form.pastStart');
   else if (startAt > now + 730 * DAY) add('form.farStart');
   if (startAt !== null && raw.endTime && endAt === null) add('form.badEnd');
+  if (raw.endDate && first !== null && (last === null || last < first || last > first + MAX_DAYS * DAY)) add('form.badEndDate');
+  else if (several && !raw.endTime) add('form.noEndTime');
 
   if (errors.length > 0 || startAt === null || !country || !state || !isEventType(eventType)) return { errors, value: null };
   const { date, startTime, endTime } = raw;
+  const endDate = several ? raw.endDate : '';
   return {
     errors,
     value: {
-      title, description, eventType, date, startTime, endTime, country, city, state, postalCode, citySlug, timezone, venueName,
-      address, startAt, endAt, ...readPrice(raw.price, country),
+      title, description, eventType, date, endDate, startTime, endTime, country, city, state, postalCode, citySlug, timezone,
+      venueName, address, startAt, endAt, ...readPrice(raw.price, country),
     },
   };
 }
@@ -207,6 +194,8 @@ export function eventFields(e: EventInput, { coords, approximate }: Location): R
     venueName: e.venueName,
     address: e.address,
     date: dayUtc(e.date),
+    // Only for several days. The lists ask for it to find the events that began before: src/lib/live.ts.
+    endDate: e.endAt !== null ? (spanOf(e.startAt, e.endAt, e.timezone)?.last ?? null) : null,
     time: e.startTime,
     location: `${e.venueName}, ${written.street}, ${e.city}, ${e.state} ${postalCode}`.trim() + country,
     latitude: coords?.lat ?? 0,
@@ -243,6 +232,7 @@ export function toRaw(e: SiteEvent): RawEvent {
     description: e.description,
     eventType: e.eventType,
     date: start?.date ?? (e.legacyDate !== null ? new Date(e.legacyDate).toISOString().slice(0, 10) : ''),
+    endDate: e.span ? dayText(e.span.last) : '',
     startTime: start?.time ?? (/^\d{2}:\d{2}$/.test(e.legacyTime) ? e.legacyTime : ''),
     endTime: e.endAt !== null ? toLocal(e.endAt, e.timezone).time : '',
     country: e.country,

@@ -3,6 +3,7 @@
 // title takes the largest size that fits between them.
 import { TYPE_LOOKS } from '../brand.ts';
 import type { EventType } from '../event-types.ts';
+import { mark } from '../events.ts';
 import { pattern, patternColor, type Background } from './backgrounds.ts';
 import type { Content } from './content.ts';
 import type { Fit, Framing } from './framing.ts';
@@ -63,6 +64,8 @@ interface Layout {
 
 export interface Template {
   name: string;
+  /** The letters of the title. The color is one of the palette. */
+  face: Omit<TextStyle, 'size' | 'color'> & { color: 'ink' | 'accent' | 'onAccent' };
   /** Original size of the title. */
   title: number;
   /** It has a place for a picture: what it does with it when nobody chose. */
@@ -82,18 +85,20 @@ const inter = (size: number, weight: number, color: string, more: Partial<TextSt
   font: 'inter', size, weight, color, line: 1.2, ...more,
 });
 
+export const faceOf = ({ face }: Template, p: Palette, size: number): TextStyle => ({ ...face, size, color: p[face.color] });
+
 /** Small words in capitals. */
 const small = (size: number, color: string, spacing: number, more: Partial<TextStyle> = {}) =>
   inter(size, 800, color, { spacing, upper: true, ...more });
 
 /** The background that was chosen, over a plain color. */
-function surface(pen: Pen, s: Sheet, x = 0, y = 0, w = WIDTH, h = s.height) {
+export function surface(pen: Pen, s: Pick<Sheet, 'p' | 'background' | 'height'>, x = 0, y = 0, w = WIDTH, h = s.height) {
   pen.ctx.fillStyle = s.p.back;
   pen.ctx.fillRect(x, y, w, h);
   pattern(pen.ctx, s.background, patternColor(s.p), x, y, w, h);
 }
 
-function disc({ ctx }: Pen, x: number, y: number, radius: number, color: string) {
+export function disc({ ctx }: Pen, x: number, y: number, radius: number, color: string) {
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.arc(x, y, radius, 0, Math.PI * 2);
@@ -143,6 +148,7 @@ function stacked(s: Sheet, top: Block | null, bottom: Block | null, x: number, f
 }
 
 const bold: Template = {
+  face: { font: 'anton', color: 'ink', line: 0.96, spacing: 0.01, upper: true },
   name: 'Bold', title: 96, backgrounds: ['plain', 'dots', 'rays'],
   palettes: [
     palette('Yellow', '#FFD60A', '#111111', '#111111', '#111111', '#FFFFFF', '#FFFFFF'),
@@ -153,7 +159,7 @@ const bold: Template = {
   build(s) {
     const { c, p, k } = s;
     const w = WIDTH - 80;
-    const heading = title(c.title, { font: 'anton', size: s.size, color: p.ink, line: 0.96, spacing: 0.01, upper: true }, w, s.breakWords);
+    const heading = title(c.title, faceOf(bold, p, s.size), w, s.breakWords);
     if (!heading) return null;
     const top = column(20 * k, [
       labels(
@@ -186,6 +192,7 @@ const bold: Template = {
 };
 
 const night: Template = {
+  face: { font: 'bebas', color: 'ink', line: 0.86, spacing: 0.01, upper: true },
   name: 'Night', title: 132, backgrounds: ['plain', 'rays', 'dots'],
   palettes: [
     palette('Orange', '#14121F', '#FFFFFF', '#D7D3EA', '#FF5C39', '#14121F', '#14121F'),
@@ -196,7 +203,7 @@ const night: Template = {
   build(s) {
     const { c, p, k } = s;
     const w = WIDTH - 80;
-    const heading = title(c.title, { font: 'bebas', size: s.size, color: p.ink, line: 0.86, spacing: 0.01, upper: true }, w, s.breakWords);
+    const heading = title(c.title, faceOf(night, p, s.size), w, s.breakWords);
     if (!heading) return null;
     const top = column(0, [
       text(c.label, small(14 * k, p.ink, 0.18), w / 2 - 20, 2),
@@ -225,6 +232,7 @@ const night: Template = {
 };
 
 const photo: Template = {
+  face: { font: 'grotesk', color: 'ink', line: 1.05, spacing: -0.02 },
   name: 'Photo', title: 50,
   // Of a tall picture, the upper part is usually what matters.
   photo: { fit: 'fill', framing: { x: 0.5, y: 0.25, zoom: 1 } },
@@ -238,7 +246,7 @@ const photo: Template = {
   build(s) {
     const { c, p, k } = s;
     const w = WIDTH - 64;
-    const heading = title(c.title, { font: 'grotesk', size: s.size, color: p.ink, line: 1.05, spacing: -0.02 }, w, s.breakWords);
+    const heading = title(c.title, faceOf(photo, p, s.size), w, s.breakWords);
     if (!heading) return null;
     const high = s.height * (s.story ? 0.5 : s.square ? 0.34 : 0.444);
     const top = column(10 * k, [heading, s.details && text(c.details, inter(17 * k, 500, p.soft), w, 3)]);
@@ -282,6 +290,7 @@ const photo: Template = {
 };
 
 const fresh: Template = {
+  face: { font: 'serif', color: 'ink', line: 1 },
   name: 'Fresh', title: 74, backgrounds: ['plain', 'dots', 'stripes'],
   palettes: [
     palette('Green', '#E9F5DB', '#1B4332', '#2D4A3A', '#BC3D0A', '#FFFFFF', '#1B4332'),
@@ -292,7 +301,7 @@ const fresh: Template = {
   build(s) {
     const { c, p, k } = s;
     const w = WIDTH - 96;
-    const heading = title(c.title, { font: 'serif', size: s.size, color: p.ink, line: 1 }, w, s.breakWords);
+    const heading = title(c.title, faceOf(fresh, p, s.size), w, s.breakWords);
     if (!heading) return null;
     const badge = box(text(c.badge, small(13 * k, p.onAccent, 0.1), w * 0.55, 2), { fill: p.accent, padX: 12, padY: 7 * k, radius: 20 });
     const top = column(16 * k, [
@@ -325,7 +334,20 @@ const fresh: Template = {
   },
 };
 
+/** A wide stripe across the flyer, going up. */
+export function band({ ctx }: Pen, middle: number, half: number, color: string) {
+  const slope = Math.tan((8 * Math.PI) / 180) * (WIDTH / 2);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, middle - half + slope);
+  ctx.lineTo(WIDTH, middle - half - slope);
+  ctx.lineTo(WIDTH, middle + half - slope);
+  ctx.lineTo(0, middle + half + slope);
+  ctx.fill();
+}
+
 const sports: Template = {
+  face: { font: 'barlow', color: 'ink', line: 0.92, upper: true },
   name: 'Sports', title: 88, backgrounds: ['band', 'stripes', 'plain'],
   palettes: [
     palette('Navy', '#0A2540', '#FFFFFF', '#D5E3F2', '#C6F432', '#0A2540', '#123A63'),
@@ -336,7 +358,7 @@ const sports: Template = {
   build(s) {
     const { c, p, k } = s;
     const w = WIDTH - 80;
-    const heading = title(c.title, { font: 'barlow', size: s.size, color: p.ink, line: 0.92, upper: true }, w - 8, s.breakWords);
+    const heading = title(c.title, faceOf(sports, p, s.size), w - 8, s.breakWords);
     if (!heading) return null;
     const top = column(20 * k, [
       box(text(c.label, small(14 * k, p.onAccent, 0.14), w - 28, 1), { fill: p.accent, padX: 14, padY: 8 * k, skew: -10 }),
@@ -357,15 +379,7 @@ const sports: Template = {
     );
     return stacked(s, top, bottom, 40, 40 + edge(s), s.height - 40 - edge(s), (pen) => {
       surface(pen, s);
-      if (s.background !== 'band') return;
-      const [middle, slope] = [s.height * 0.555, Math.tan((8 * Math.PI) / 180) * (WIDTH / 2)];
-      pen.ctx.fillStyle = p.panel;
-      pen.ctx.beginPath();
-      pen.ctx.moveTo(0, middle - 75 + slope);
-      pen.ctx.lineTo(WIDTH, middle - 75 - slope);
-      pen.ctx.lineTo(WIDTH, middle + 75 - slope);
-      pen.ctx.lineTo(0, middle + 75 + slope);
-      pen.ctx.fill();
+      if (s.background === 'band') band(pen, s.height * 0.555, 75, p.panel);
     });
   },
 };
@@ -374,6 +388,7 @@ const DARK = '#101828';
 const GRAY = '#475467';
 
 const school: Template = {
+  face: { font: 'baloo', color: 'ink', line: 0.95 },
   name: 'School', title: 82, backgrounds: ['plain', 'confetti', 'grid'],
   palettes: [
     palette('Blue', '#1D4ED8', '#FFFFFF', '#E0EAFF', '#FFD23F', DARK, '#1D4ED8'),
@@ -384,7 +399,7 @@ const school: Template = {
   build(s) {
     const { c, p, k } = s;
     const w = WIDTH - 72;
-    const heading = title(c.title, { font: 'baloo', size: s.size, color: p.ink, line: 0.95 }, w, s.breakWords);
+    const heading = title(c.title, faceOf(school, p, s.size), w, s.breakWords);
     if (!heading) return null;
     // The title starts under the circle: white letters on it could not be read.
     const radius = s.square ? 82 : 120;
@@ -420,6 +435,7 @@ const school: Template = {
 };
 
 const faith: Template = {
+  face: { font: 'cormorant', color: 'ink', line: 1, align: 'center' },
   name: 'Faith', title: 60, backgrounds: ['plain', 'rays', 'dots'],
   palettes: [
     palette('Purple', '#2E2150', '#FFFFFF', '#E4DCF5', '#E9C46A', '#2E2150', '#2E2150'),
@@ -430,7 +446,7 @@ const faith: Template = {
   build(s) {
     const { c, p, k } = s;
     const w = 400;
-    const heading = title(c.title, { font: 'cormorant', size: s.size, color: p.ink, line: 1, align: 'center' }, w, s.breakWords);
+    const heading = title(c.title, faceOf(faith, p, s.size), w, s.breakWords);
     if (!heading) return null;
     const y = 20 + edge(s) * 0.5;
     const from = (s.square ? 54 : 86) + edge(s) * 0.8;
@@ -472,6 +488,7 @@ const faith: Template = {
 };
 
 const opening: Template = {
+  face: { font: 'archivo', color: 'onAccent', line: 0.95, upper: true },
   name: 'Opening', title: 84, photo: { fit: 'fit', framing: { x: 0.5, y: 0.5, zoom: 1 } }, backgrounds: ['plain', 'dots', 'stripes'],
   palettes: [
     palette('Red', '#FFFFFF', '#111111', GRAY, '#D3183F', '#FFFFFF', '#F2F4F7'),
@@ -482,7 +499,7 @@ const opening: Template = {
   build(s) {
     const { c, p, k } = s;
     const w = WIDTH - 72;
-    const heading = title(c.title, { font: 'archivo', size: s.size, color: p.onAccent, line: 0.95, upper: true }, w, s.breakWords);
+    const heading = title(c.title, faceOf(opening, p, s.size), w, s.breakWords);
     if (!heading) return null;
     const head = column(12 * k, [text(joined(c.label, c.city), small(14 * k, p.onAccent, 0.16), w, 2), heading])!;
     const from = 34 + edge(s);
@@ -543,7 +560,23 @@ const opening: Template = {
   },
 };
 
+/** A string of paper flags along the top. */
+export function flags({ ctx }: Pen, p: Palette, height: number) {
+  const colors = [p.accent, p.panel, '#FFFFFF', '#FF922B'];
+  const each = (WIDTH - 20 - 8 * 6) / 9;
+  for (let i = 0; i < 9; i++) {
+    const x = 10 + i * (each + 6);
+    ctx.fillStyle = colors[i % 4];
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + each, 0);
+    ctx.lineTo(x + each / 2, height);
+    ctx.fill();
+  }
+}
+
 const fiesta: Template = {
+  face: { font: 'lilita', color: 'accent', line: 0.92, upper: true },
   name: 'Fiesta', title: 108, backgrounds: ['plain', 'confetti', 'rays'],
   palettes: [
     palette('Pink', '#A61E4D', '#FFFFFF', '#FBD5E3', '#FFD43B', '#A61E4D', '#22B8CF'),
@@ -554,7 +587,7 @@ const fiesta: Template = {
   build(s) {
     const { c, p, k } = s;
     const w = WIDTH - 80;
-    const heading = title(c.title, { font: 'lilita', size: s.size, color: p.accent, line: 0.92, upper: true }, w, s.breakWords);
+    const heading = title(c.title, faceOf(fiesta, p, s.size), w, s.breakWords);
     if (!heading) return null;
     const top = column(14 * k, [
       text(joined(c.label, c.city), small(14 * k, p.ink, 0.16), w, 2),
@@ -576,22 +609,13 @@ const fiesta: Template = {
     );
     return stacked(s, top, bottom, 40, (s.square ? 62 : 72) + edge(s) * 0.8, s.height - 34 - edge(s), (pen) => {
       surface(pen, s);
-      const flags = [p.accent, p.panel, '#FFFFFF', '#FF922B'];
-      const each = (WIDTH - 20 - 8 * 6) / 9;
-      for (let i = 0; i < 9; i++) {
-        const x = 10 + i * (each + 6);
-        pen.ctx.fillStyle = flags[i % 4];
-        pen.ctx.beginPath();
-        pen.ctx.moveTo(x, 0);
-        pen.ctx.lineTo(x + each, 0);
-        pen.ctx.lineTo(x + each / 2, 46);
-        pen.ctx.fill();
-      }
+      flags(pen, p, 46);
     });
   },
 };
 
 const classic: Template = {
+  face: { font: 'inter', weight: 800, color: 'ink', line: 1.04, spacing: -0.03 },
   name: 'Classic', title: 52, backgrounds: ['plain', 'grid', 'dots'],
   palettes: [
     palette('Blue', '#FFFFFF', DARK, GRAY, '#2563EB', '#FFFFFF', '#FFFFFF'),
@@ -602,7 +626,7 @@ const classic: Template = {
   build(s) {
     const { c, p, k } = s;
     const w = WIDTH - 88;
-    const heading = title(c.title, inter(s.size, 800, p.ink, { line: 1.04, spacing: -0.03 }), w, s.breakWords);
+    const heading = title(c.title, faceOf(classic, p, s.size), w, s.breakWords);
     if (!heading) return null;
     const date = c.day
       ? column(8 * k, [
@@ -644,6 +668,9 @@ export const FIRST: Record<EventType, TemplateId> = {
   food: 'fresh', sports: 'sports', arts: 'classic', business: 'opening', festival: 'fiesta', other: 'classic',
 };
 
+/** The colors that an event gets on its own: always the same ones for the same event. */
+export const paletteFor = (id: string, template: TemplateId): number => (mark(id) >>> 20) % TEMPLATES[template].palettes.length;
+
 export interface Choice {
   template: TemplateId;
   palette: number;
@@ -671,13 +698,10 @@ interface Extras {
   type: EventType;
 }
 
-/** Draws a flyer. The canvas gets the given width in pixels, or that of the file. */
-export function render(canvas: HTMLCanvasElement, choice: Choice, c: Content, extras: Extras, pixels?: number): Result {
+/** Where everything goes in a flyer. */
+export function compose(choice: Choice, c: Content, extras: Extras) {
   const template: Template = TEMPLATES[choice.template];
   const { width, height } = FORMATS[choice.format];
-  const scale = (pixels ?? width) / WIDTH;
-  canvas.width = Math.round(WIDTH * scale);
-  canvas.height = Math.round((canvas.width * height) / width);
   const story = choice.format === 'story';
   const sheet = {
     ...extras, c, p: template.palettes[choice.palette], height: (WIDTH * height) / width, story,
@@ -731,13 +755,27 @@ export function render(canvas: HTMLCanvasElement, choice: Choice, c: Content, ex
     size: smallest,
   };
 
+  return { ...best, fits, height: sheet.height };
+}
+
+export function drawOn(pen: Pen, layout: Layout) {
+  layout.under(pen);
+  for (const { block, x, y } of layout.blocks) block.draw(pen, x, y);
+}
+
+/** Draws a flyer. The canvas gets the given width in pixels, or that of the file. */
+export function render(canvas: HTMLCanvasElement, choice: Choice, c: Content, extras: Extras, pixels?: number): Result {
+  const { width, height } = FORMATS[choice.format];
+  const scale = (pixels ?? width) / WIDTH;
+  canvas.width = Math.round(WIDTH * scale);
+  canvas.height = Math.round((canvas.width * height) / width);
+  const best = compose(choice, c, extras);
   const ctx = canvas.getContext('2d')!;
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   const pen: Pen = { ctx, scale, drawn: [] };
-  best.layout.under(pen);
-  for (const { block, x, y } of best.layout.blocks) block.draw(pen, x, y);
+  drawOn(pen, best.layout);
   return {
-    photo: pen.photo, drawn: pen.drawn, titleSize: best.size, fits,
+    photo: pen.photo, drawn: pen.drawn, titleSize: best.size, fits: best.fits,
     blocks: best.layout.blocks.map(({ block, x, y }) => ({ x, y, width: block.width, height: block.height })),
   };
 }

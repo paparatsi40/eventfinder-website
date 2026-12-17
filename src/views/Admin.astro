@@ -94,7 +94,8 @@ const tr = textsOf(lang);
   } from '../lib/backend.ts';
   import { duplicateKey, readImport, type ImportRow } from '../lib/csv-import.ts';
   import { COUNTRIES, countryName, isCountry } from '../lib/countries.ts';
-  import { moveTo, toLocal, withZone, zonedToUtc, type EventInput } from '../lib/event-input.ts';
+  import { toLocal, zonedToUtc } from '../lib/clock.ts';
+  import { daysExplained, moveTo, withZone, type EventInput } from '../lib/event-input.ts';
   import { formatDate, formatPlace, formatTime, isPast, livePath, startsAt } from '../lib/events.ts';
   import { featuredLimit, momentText } from '../lib/featured.ts';
   import { FEATURED_MAX_DAYS } from '../lib/featured-config.ts';
@@ -384,6 +385,7 @@ const tr = textsOf(lang);
     li.append(
       node('strong', t('admin.row', { line: r.line, title: r.title || t('admin.noTitle') })),
       node('p', state, { className: 'tag' }),
+      ...(r.value?.endDate ? [node('p', daysExplained(r.value, r.value.country))] : []),
       ...r.errors.map((e) => node('p', e, { className: 'error' })),
     );
     return li;

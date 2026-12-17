@@ -1,4 +1,5 @@
 // Puts the live events into the list of the HTML without moving what is on screen.
+import { fillCover } from './cover-slot.ts';
 import { countryName } from './countries.ts';
 import { countText, localPath, pageLang, t } from '../i18n/index.ts';
 import { formatCity, isThisWeekend, livePath, type SiteEvent } from './events.ts';
@@ -25,10 +26,10 @@ export function card(e: FeedEvent): HTMLLIElement {
   if (e.distance) body.append(node('p', e.distance, { className: 'distance' }));
   body.append(tags);
   const article = node('article', '', { className: 'event-card' });
+  const cover = e.image ? null : node('div', '', { className: 'cover', ariaHidden: 'true' });
+  if (cover) void fillCover(cover, e);
   article.append(
-    e.image
-      ? node('img', '', { referrerPolicy: 'no-referrer', loading: 'lazy', alt: '', width: 640, height: 360, src: e.image })
-      : node('div', type, { className: `noimg type-${e.type}`, ariaHidden: 'true' }),
+    cover ?? node('img', '', { referrerPolicy: 'no-referrer', loading: 'lazy', alt: '', width: 640, height: 360, src: e.image! }),
     body,
   );
   const item = node('li');

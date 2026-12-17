@@ -1,12 +1,10 @@
 ---
-import { eventSlug, type SiteEvent } from '../../../lib/events.ts';
-import { loadEvents } from '../../../lib/load-events.ts';
+import Moved from '../../../components/Moved.astro';
+import { eventPages, type EventPage } from '../../../lib/event-pages.ts';
 import Event from '../../../views/Event.astro';
 
-export async function getStaticPaths() {
-  return (await loadEvents()).map((event) => ({ params: { slug: eventSlug(event) }, props: { event } }));
-}
-const { event } = Astro.props as { event: SiteEvent };
+export const getStaticPaths = () => eventPages('en');
+const props = Astro.props as EventPage;
 ---
 
-<Event lang="en" event={event} />
+{'event' in props ? <Event lang="en" event={props.event} /> : <Moved to={props.to} exists />}

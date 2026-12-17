@@ -12,7 +12,7 @@ import { dropDraft, findPhoto, keepPhoto, readDraft, writeDraft, type Draft } fr
 import { download, fileOf } from './export.ts';
 import { FITS, MAX_ZOOM, moved, zoomed, type Fit, type Framing } from './framing.ts';
 import { loadFonts, WIDTH } from './layout.ts';
-import { FIRST, FORMATS, render, TEMPLATES, type Choice, type Format, type Result, type Template, type TemplateId } from './templates.ts';
+import { FIRST, FORMATS, paletteFor, render, TEMPLATES, type Choice, type Format, type Result, type Template, type TemplateId } from './templates.ts';
 
 /** The preview of a page to print is smaller than its file; both have the same layout. */
 const PREVIEW = 1080;
@@ -141,6 +141,8 @@ async function start(): Promise<void> {
 
   function showColors() {
     const template = templateOf(templateNow());
+    // The same colors as the flyer that its page shows.
+    const start = event && templateNow() === first ? paletteFor(event.id, first) : 0;
     el('flyer-colors').replaceChildren(
       ...template.palettes.map((p, i) => {
         const sample = node('span', '', { className: 'sample' });
@@ -149,7 +151,7 @@ async function start(): Promise<void> {
           part.style.background = color;
           return part;
         }));
-        return option('palette', String(i), i === 0, sample, node('span', nameOf(p.name)));
+        return option('palette', String(i), i === start, sample, node('span', nameOf(p.name)));
       }),
     );
     el('flyer-backgrounds').replaceChildren(

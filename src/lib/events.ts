@@ -1,6 +1,7 @@
 // Event model shared by the build and by the browser page /e/.
 // No DOM and no Node APIs here.
-import { localPath, pageLang, t } from '../i18n/index.ts';
+import { localPath, pageLang, t, type Lang } from '../i18n/index.ts';
+import { nextOpening, spanOf, type Span } from './clock.ts';
 import { countryName, countryOf, COUNTRIES, isActive, isCountry, localeOf } from './countries.ts';
 import { isEventType, typeFromCategory, type EventType } from './event-types.ts';
 import { citySlugOf, DEFAULT_TIMEZONE, slugBase, splitAddress, stateCode, STATES } from './places.ts';
@@ -23,7 +24,10 @@ export interface SiteEvent {
   eventType: EventType;
   /** Real instant, ms UTC. Null in old documents. */
   startAt: number | null;
+  /** With several days, the end of the last one. */
   endAt: number | null;
+  /** Null when it lasts one day. */
+  span: Span | null;
   timezone: string;
   /** Calendar day at UTC midnight. The only date of old documents. */
   legacyDate: number | null;
@@ -159,7 +163,9 @@ export function parseEventData(id: string, f: Record<string, unknown>): SiteEven
   const venueName = str(f.venueName);
   const tz = str(f.timezone);
   const startAt = instant(f.startAt);
-  const endAt = instant(f.endAt);
+  const end = instant(f.endAt);
+  const endAt = startAt !== null && end !== null && end > startAt ? end : null;
+  const timezone = validTimezone(tz) ? tz : defaultZone(country, state);
   const eventType = str(f.eventType);
   const price = num(f.price);
 
@@ -169,8 +175,9 @@ export function parseEventData(id: string, f: Record<string, unknown>): SiteEven
     description: str(f.description),
     eventType: isEventType(eventType) ? eventType : typeFromCategory(str(f.category).toUpperCase()),
     startAt,
-    endAt: startAt !== null && endAt !== null && endAt > startAt ? endAt : null,
-    timezone: validTimezone(tz) ? tz : defaultZone(country, state),
+    endAt,
+    span: startAt !== null && endAt !== null ? spanOf(startAt, endAt, timezone) : null,
+    timezone,
     legacyDate: instant(f.date),
     legacyTime: str(f.time),
     venueName,
@@ -209,7 +216,7 @@ export function slugify(text: string): string {
 export const eventSlug = (e: SiteEvent): string => `${slugify(e.title)}-${e.id}`;
 export const eventPath = (e: SiteEvent): string => `/event/${eventSlug(e)}/`;
 
-/** Sort key and the moment the event starts, as well as we know it. */
+/** The moment the event starts, as well as we know it. */
 export const startsAt = (e: SiteEvent): number | null => e.startAt ?? e.legacyDate;
 
 export function endsAt(e: SiteEvent): number | null {
@@ -230,8 +237,16 @@ export const isUpcoming = (e: SiteEvent, now: number): boolean =>
 export const isIndexable = (e: SiteEvent, now: number): boolean =>
   e.startAt !== null && e.citySlug !== null && isUpcoming(e, now) && (e.curated || e.reviewed);
 
-export const byStart = (a: SiteEvent, b: SiteEvent): number =>
-  (startsAt(a) ?? Infinity) - (startsAt(b) ?? Infinity);
+/** Where it goes in a list: its start or, once an event of several days has begun, the next time it opens. */
+export function comesAt(e: SiteEvent, now: number): number {
+  if (!e.span || now < e.startAt!) return startsAt(e) ?? Infinity;
+  return (e.span.daily ? nextOpening(e.startAt!, e.endAt!, e.timezone, now) : null) ?? now;
+}
+
+export const byDate = (now: number) => (a: SiteEvent, b: SiteEvent): number => {
+  const [x, y] = [comesAt(a, now), comesAt(b, now)];
+  return x === y ? 0 : x - y;
+};
 
 /** "Sat, Jan 16, 2027" or "sáb, 16 ene 2027". */
 function dayText(e: SiteEvent, ms: number, lang: string, options: Intl.DateTimeFormatOptions): string {
@@ -244,18 +259,27 @@ function dayText(e: SiteEvent, ms: number, lang: string, options: Intl.DateTimeF
   return [p.weekday && `${p.weekday},`, p.day, p.month, p.year].filter(Boolean).join(' ');
 }
 
+/** "Dec 11 – Jan 6" for several days. */
+function daysText(e: SiteEvent, ms: number, lang: string, options: Intl.DateTimeFormatOptions): string {
+  const first = dayText(e, ms, lang, options);
+  return e.span ? `${first} – ${dayText(e, e.span.last, lang, { ...options, timeZone: 'UTC' })}` : first;
+}
+
 export function formatDate(e: SiteEvent, lang = pageLang()): string {
   const ms = startsAt(e);
-  return ms === null ? t('site.noDate', {}, lang) : dayText(e, ms, lang, { weekday: 'short', year: 'numeric' });
+  return ms === null ? t('site.noDate', {}, lang) : daysText(e, ms, lang, { weekday: 'short', year: 'numeric' });
 }
 
 /** "Sat, Jan 16 · 7 AM": enough for a card. The year is there only when it is not obvious. */
 export function formatShort(e: SiteEvent, now: number, lang = pageLang()): string {
   const ms = startsAt(e);
   if (ms === null) return formatDate(e, lang);
-  const date = dayText(e, ms, lang, { weekday: 'short', ...(Math.abs(ms - now) > 300 * 24 * HOUR && { year: 'numeric' }) });
+  const date = daysText(e, ms, lang, {
+    ...(!e.span && { weekday: 'short' }), ...(Math.abs(ms - now) > 300 * 24 * HOUR && { year: 'numeric' }),
+  });
   // "7 PM", but never "19" where the day has 24 hours.
-  const time = e.startAt === null ? formatTime(e, lang) : clockText(e, ms, lang).replace(/:00(?=\s?[ap]\.?\s?m)/i, '');
+  const clock = (at: number) => clockText(e, at, lang).replace(/:00(?=\s?[ap]\.?\s?m)/i, '');
+  const time = e.startAt === null ? formatTime(e, lang) : clock(ms) + (e.span?.daily ? ` – ${clock(e.endAt!)}` : '');
   return [date, time].filter(Boolean).join(' · ');
 }
 
@@ -276,8 +300,9 @@ export function formatTime(e: SiteEvent, lang = pageLang()): string {
   if (e.startAt === null) return /^\d{1,2}:\d{2}$/.test(e.legacyTime) ? e.legacyTime : '';
   const start = clockText(e, e.startAt, lang);
   if (e.endAt === null) return `${start} ${zoneText(e, e.startAt, lang)}`;
-  const [first, last] = [e.startAt, e.endAt].map((ms) => dayText(e, ms, lang, {}));
   const end = clockText(e, e.endAt, lang);
+  if (e.span?.daily) return t('site.daily', { time: `${start} – ${end} ${zoneText(e, e.endAt, lang)}` }, lang as Lang);
+  const [first, last] = [e.startAt, e.endAt].map((ms) => dayText(e, ms, lang, {}));
   return `${start} – ${first === last ? '' : `${last}, `}${end} ${zoneText(e, e.endAt, lang)}`;
 }
 
@@ -371,12 +396,13 @@ export function eventJsonLd(e: SiteEvent, pageUrl: string): Record<string, unkno
   };
 }
 
-/** A short mark that changes with the content. */
-function hash(text: string): string {
+/** A number that changes with the content. */
+export function mark(text: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
-  return (h >>> 0).toString(36);
+  return h >>> 0;
 }
+const hash = (text: string): string => mark(text).toString(36);
 
 /**
  * To tell what changed since the build. They compare the data and not the texts: the dates
@@ -387,7 +413,7 @@ export const revisionOf = (e: SiteEvent): string => hash(JSON.stringify(e));
 export const lookOf = (e: SiteEvent): string =>
   hash(JSON.stringify([
     e.title, e.startAt, e.timezone, e.legacyDate, e.startAt === null && e.legacyTime, formatWhere(e, 'en'), e.price, e.priceText,
-    e.eventType, e.imageUrl, e.featuredUntil,
+    e.eventType, e.imageUrl, e.featuredUntil, e.span && e.endAt,
   ]));
 
 /** The page that loads an event live: the fixed one is missing or out of date. */
@@ -410,13 +436,14 @@ function dayNumber(ms: number, timeZone: string): number {
   return Date.UTC(+p.year, +p.month - 1, +p.day) / (24 * HOUR);
 }
 
-/** Friday to Sunday of this week, counted in the time zone of the city. */
+/** Friday to Sunday of this week, counted in the time zone of the city. Of several days, one is enough. */
 export function isThisWeekend(e: SiteEvent, now: number, cityTimezone: string): boolean {
   const start = startsAt(e);
   if (start === null) return false;
   const today = dayNumber(now, cityTimezone);
   const weekday = (today + 4) % 7; // Day 0 (1 Jan 1970) was a Thursday; 0 = Sunday.
   const friday = weekday === 0 ? today - 2 : today + (5 - weekday);
-  const day = dayNumber(start, e.startAt !== null ? e.timezone : 'UTC');
-  return day >= friday && day <= friday + 2;
+  const first = dayNumber(start, e.startAt !== null ? e.timezone : 'UTC');
+  const last = e.span ? e.span.last / (24 * HOUR) : first;
+  return first <= friday + 2 && last >= (e.span ? Math.max(friday, today) : friday);
 }

@@ -1,11 +1,11 @@
 ---
 // A page for each city with upcoming events, such as /el-centro-ca/ and /mx/mexicali-bc/,
 // in both languages, and the old URLs of the pilot cities.
+import Moved from '../../components/Moved.astro';
 import { LANGS, type Lang } from '../../i18n/index.ts';
 import { upcomingCities, type City } from '../../lib/cities.ts';
 import { BUILD_TIME, loadEvents } from '../../lib/load-events.ts';
 import { citySlugOf, PILOT_CITIES } from '../../lib/places.ts';
-import { SITE_URL } from '../../lib/site.ts';
 import CityPage from '../../views/City.astro';
 
 type Props = { lang: Lang; city: City; others: City[] } | { redirect: string; exists: boolean };
@@ -33,21 +33,7 @@ const props = Astro.props as Props;
 
 {
   'redirect' in props ? (
-    <html lang="en">
-      <head>
-        <meta charset="utf-8" />
-        <title>EventFinder</title>
-        <meta http-equiv="refresh" content={`0;url=${props.redirect}`} />
-        {props.exists ? (
-          <link rel="canonical" href={SITE_URL + props.redirect} />
-        ) : (
-          <meta name="robots" content="noindex" />
-        )}
-      </head>
-      <body>
-        <p>This page moved. <a href={props.redirect}>Continue to EventFinder</a>.</p>
-      </body>
-    </html>
+    <Moved to={props.redirect} exists={props.exists} />
   ) : (
     <CityPage lang={props.lang} city={props.city} others={props.others} />
   )

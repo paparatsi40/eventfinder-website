@@ -1,0 +1,23 @@
+---
+// GitHub Pages cannot answer "moved": the page says it, and the browser goes on at once.
+import { SITE_URL } from '../lib/site.ts';
+
+interface Props {
+  to: string;
+  /** Without it, "to" is a search and not the same page in another place. */
+  exists: boolean;
+}
+const { to, exists } = Astro.props;
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>EventFinder</title>
+    <meta http-equiv="refresh" content={`0;url=${to}`} />
+    {exists ? <link rel="canonical" href={SITE_URL + to} /> : <meta name="robots" content="noindex" />}
+  </head>
+  <body>
+    <p>This page moved. <a href={to}>Continue to EventFinder</a>.</p>
+  </body>
+</html>

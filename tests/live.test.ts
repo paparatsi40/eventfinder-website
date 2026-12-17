@@ -14,8 +14,10 @@ const doc = (id: string, days: number, more = {}) => ({
     startAt: { integerValue: String(NOW + days * DAY) }, ...more,
   },
 });
-const answer = (body: unknown, status = 200) => {
-  globalThis.fetch = async () => Response.json(body, { status });
+/** The question about the events of several days. */
+const isLong = (init?: RequestInit) => String(init?.body).includes('"orderBy":[{"field":{"fieldPath":"endDate"}');
+const answer = (body: unknown, status = 200, long: unknown = [{ readTime: 'x' }]) => {
+  globalThis.fetch = async (_url, init) => Response.json(isLong(init) ? long : body, { status });
 };
 const row = (document: object) => ({ document, readTime: 'x' });
 
@@ -63,6 +65,16 @@ test('live events: with more than the limit, the days not reached stay as built'
   assert.deepEqual(merged.slice(-2).map((e) => e.id), ['same-day', 'beyond']);
 });
 
+test('live events: the ones of several days that began before are there too', async () => {
+  const end = (days: number) => ({ endAt: { integerValue: String(NOW + days * DAY) } });
+  const fair = row(doc('fair', -10, end(20)));
+  answer([row(doc('a', 2)), row(doc('both', 1, end(9)))], 200, [fair, row(doc('both', 1, end(9))), row(doc('over', -9, end(-1)))]);
+  assert.deepEqual((await loadUpcoming(NOW)).events.map((e) => e.id), ['fair', 'both', 'a']);
+  // When there are too many, what is missing is not taken for deleted.
+  answer([row(doc('a', 2))], 200, Array.from({ length: MAX_READ }, (_, i) => row(doc(`f${i}`, -10, end(i + 1)))));
+  assert.equal((await loadUpcoming(NOW)).until, 0);
+});
+
 test('live events: a city asks only for its own, and answers are kept five minutes', async () => {
   const store = new Map<string, string>();
   globalThis.sessionStorage = new Proxy({} as Storage, {
@@ -77,6 +89,7 @@ test('live events: a city asks only for its own, and answers are kept five minut
     city: { stringValue: city }, state: { stringValue: 'CA' }, citySlug: { stringValue: slug },
   });
   globalThis.fetch = async (_url, init) => {
+    if (isLong(init)) return Response.json([{ readTime: 'x' }]);
     asked.push(JSON.parse(String(init!.body)).structuredQuery);
     return Response.json([
       row(doc('new', 1, place('El Centro', 'el-centro-ca'))), row(doc('old', 2, place('El Centro', 'el-centro'))),

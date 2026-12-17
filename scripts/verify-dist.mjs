@@ -2,6 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SALES_LINK } from '../src/lib/featured-config.ts';
+import { MOVED_SLUGS } from '../src/lib/moved.ts';
 
 const dist = process.argv[2] ?? 'dist';
 const SITE = 'https://geteventfinder.com';
@@ -48,7 +49,7 @@ for (const f of files) {
   const target = html.match(/<meta http-equiv="refresh" content="0;url=([^"]+)"/)?.[1];
   if (target) {
     redirects.push(`${path} -> ${target}`);
-    if (!target.startsWith('/?q=') && !existsSync(join(dist, target, 'index.html'))) problems.push(`${path}: redirects to nothing`);
+    if (!/^(\/\?q=|(\/es)?\/e\/\?id=)/.test(target) && !existsSync(join(dist, target, 'index.html'))) problems.push(`${path}: redirects to nothing`);
     continue;
   }
   (/<meta name="robots" content="noindex"/.test(html) ? hidden : indexable).push(path);
@@ -64,7 +65,11 @@ for (const p of ['/404', '/e/', '/my-events/', '/admin/'].flatMap((x) => [x, `/e
 for (const f of readdirSync(join(dist, '_astro')))
   if (f.endsWith('.js') && read(`_astro/${f}`).includes('demo-eventfinder')) problems.push(`${f}: built for the emulators`);
 
-if (redirects.length !== pilot.length) problems.push(`expected ${pilot.length} redirects, found ${redirects.length}`);
+// The old addresses of events that were joined to another one: a page, or a redirect.
+const moved = MOVED_SLUGS.flatMap(({ slug }) => [`event/${slug}`, `es/event/${slug}`]);
+for (const x of moved) if (!existsSync(join(dist, x, 'index.html'))) problems.push(`/${x}/: missing`);
+const others = redirects.filter((x) => !moved.some((m) => x.startsWith(`/${m}/ `)));
+if (others.length !== pilot.length) problems.push(`expected ${pilot.length} redirects of cities, found ${others.length}`);
 for (const f of files) {
   if (/fonts\.(googleapis|gstatic)\.com/.test(read(f))) problems.push(`${toPath(f)}: asks Google for fonts`);
 }

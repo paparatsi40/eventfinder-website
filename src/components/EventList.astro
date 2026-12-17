@@ -1,8 +1,9 @@
 ---
 import { t, type Lang } from '../i18n/index.ts';
-import { startsAt, type SiteEvent } from '../lib/events.ts';
+import { comesAt, type SiteEvent } from '../lib/events.ts';
 import { isFeatured, lift } from '../lib/featured.ts';
 import { toFeed } from '../lib/feed.ts';
+import { coverSvg } from '../lib/flyer/cover.ts';
 import { BUILD_TIME } from '../lib/load-events.ts';
 import { cardLook, datesMark, moreDates, type Dates } from '../lib/repeats.ts';
 import Featured from './Featured.astro';
@@ -33,14 +34,14 @@ const marked = listed.some((x) => isFeatured(x.event, BUILD_TIME));
           data-dates={datesMark(dates)}
           data-series={featured ? undefined : event.series}
           data-look={cardLook(event, others.length)}
-          data-start={marked ? startsAt(event) : undefined}
+          data-start={marked ? comesAt(event, BUILD_TIME) : undefined}
           data-marked={featured ? '' : undefined}
         >
           <article class="event-card">
             {e.image ? (
               <img src={e.image} alt="" width="640" height="360" loading="lazy" referrerpolicy="no-referrer" />
             ) : (
-              <div class={`noimg type-${e.type}`} aria-hidden="true">{type}</div>
+              <div class="cover" aria-hidden="true" set:html={coverSvg(e)} />
             )}
             <div class="body">
               {featured && <Featured lang={lang} until={event.featuredUntil!} />}

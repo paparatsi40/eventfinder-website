@@ -3,6 +3,7 @@
 // and the file only differ in how many pixels a unit has.
 import { placed, whole, type Framing, type Size } from './framing.ts';
 import { EF, COLORS } from '../brand.ts';
+import { measureFromTable, SvgContext } from './svg.ts';
 
 export const WIDTH = 540;
 
@@ -63,6 +64,7 @@ export interface Block {
 }
 
 export interface Pen {
+  /** A canvas, or an SvgContext in its place. */
   ctx: CanvasRenderingContext2D;
   /** Pixels in a unit. */
   scale: number;
@@ -74,6 +76,9 @@ export interface Pen {
 // Always measured at one size, so that lines break at the same place at any scale.
 const MEASURE_AT = 100;
 let ruler: CanvasRenderingContext2D | undefined;
+/** The pages that draw as SVG do not have the fonts ready: they know the width of each letter. */
+let fromTable = false;
+export const measureWithoutFonts = (): void => void (fromTable = true);
 /** Finding the size of a title asks for the same widths again and again. */
 const measured = new Map<string, TextMetrics>();
 
@@ -81,13 +86,16 @@ const fontOf = (s: TextStyle, size: number) =>
   `${'style' in FONT_FILES[s.font] ? 'italic ' : ''}${s.weight ?? FONT_FILES[s.font].weight} ${size}px flyer-${s.font}, sans-serif`;
 
 function measure(text: string, style: TextStyle): TextMetrics {
-  ruler ??= document.createElement('canvas').getContext('2d')!;
   const font = fontOf(style, MEASURE_AT);
   const key = `${font}|${text}`;
   let known = measured.get(key);
   if (!known) {
-    ruler.font = font;
-    known = ruler.measureText(text);
+    if (fromTable) known = measureFromTable(text, font);
+    else {
+      ruler ??= document.createElement('canvas').getContext('2d')!;
+      ruler.font = font;
+      known = ruler.measureText(text);
+    }
     if (measured.size > 20_000) measured.clear();
     measured.set(key, known);
   }
@@ -123,6 +131,10 @@ function wrap(text: string, style: TextStyle, width: number, breakWords: boolean
   return line ? [...lines, line] : lines;
 }
 
+/** The outline of a drawing, for the context that gets it. */
+const outline = (ctx: Pen['ctx'], path: string): Path2D =>
+  (ctx as unknown) instanceof SvgContext ? (path as unknown as Path2D) : new Path2D(path);
+
 /** Capitals with an accent need more room between lines. */
 const ACCENTS = /[À-ÖØ-Þ]/;
 
@@ -143,7 +155,9 @@ function lines(rows: string[], style: TextStyle, width: number): Block {
         const long = widthOf(row, style);
         const left = x + (style.align === 'center' ? (width - long) / 2 : style.align === 'right' ? width - long : 0);
         const base = y + i * step + baseline;
-        if (style.spacing) {
+        if ((ctx as unknown) instanceof SvgContext) {
+          (ctx as unknown as SvgContext).line(row, left, base, long, (style.spacing ?? 0) * style.size);
+        } else if (style.spacing) {
           // Letter by letter: not every browser has ctx.letterSpacing.
           // The place of each one counts its distance to the one before (kerning).
           const letters = [...row];
@@ -309,6 +323,22 @@ export function qrCode(cells: boolean[][] | null, size: number, color: string, r
       ctx.fillStyle = '#ffffff';
       rounded(ctx, x, y, size, size, radius);
       ctx.fill();
+      if ((ctx as unknown) instanceof SvgContext) {
+        // The dark squares next to each other are one piece: without it, thin lines show between them.
+        const cell = size / (cells.length + 6);
+        const path = cells.map((row, r) => row.map((dark, c) => {
+          if (!dark || row[c - 1]) return '';
+          const end = row.indexOf(false, c);
+          return `M${c} ${r}h${(end < 0 ? row.length : end) - c}v1H${c}z`;
+        }).join('')).join('');
+        ctx.save();
+        ctx.translate(x + 3 * cell, y + 3 * cell);
+        ctx.scale(cell, cell);
+        ctx.fillStyle = color;
+        ctx.fill(outline(ctx, path));
+        ctx.restore();
+        return;
+      }
       const { a: scale, e, f } = ctx.getTransform();
       const exact = (size * scale) / (cells.length + 6);
       const cell = exact < 3 ? exact : Math.floor(exact);
@@ -347,7 +377,7 @@ export function signature(words: string, size: number, color: string): Block {
       ctx.translate((-EF.width * 1.1) / 2, (EF.height * 1.1) / 2);
       ctx.scale(1.1, 1.1);
       ctx.fillStyle = COLORS.ink;
-      ctx.fill(new Path2D(EF.E + EF.F));
+      ctx.fill(outline(ctx, EF.E + EF.F));
       ctx.restore();
       label.draw(pen, x + mark + size * 0.5, y + (mark - label.height) / 2);
     },
@@ -377,6 +407,6 @@ export function icon(ctx: CanvasRenderingContext2D, path: string, x: number, y: 
   ctx.lineWidth = 1.75;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  ctx.stroke(new Path2D(path));
+  ctx.stroke(outline(ctx, path));
   ctx.restore();
 }

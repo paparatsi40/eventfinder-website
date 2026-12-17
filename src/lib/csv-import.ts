@@ -11,7 +11,7 @@ export const CSV_HEADERS = [
   'image_url', 'external_url',
 ] as const;
 /** May be left out of the file. Without a country, it is the US; without a time zone, the one of the place. */
-const OPTIONAL_HEADERS = ['country', 'postal_code', 'timezone', 'latitude', 'longitude'] as const;
+const OPTIONAL_HEADERS = ['end_date', 'country', 'postal_code', 'timezone', 'latitude', 'longitude'] as const;
 
 /** event_type and eventType are the same column. */
 const columnKey = (name: string) => name.trim().toLowerCase().replaceAll('_', '');
@@ -129,6 +129,7 @@ export function readImport(text: string, existing: SiteEvent[], now: number): Im
         description: get('description'),
         eventType: slugBase(get('eventType')),
         date: csvDate(get('date')),
+        endDate: csvDate(get('end_date')),
         startTime: csvTime(get('start_time')),
         endTime: csvTime(get('end_time')),
         country,

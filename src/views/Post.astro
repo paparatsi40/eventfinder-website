@@ -49,10 +49,15 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
         </label>
         <div class="row">
           <label>{tr('page.date')} <input type="date" name="date" required /></label>
+          <label>{tr('page.endDate')} <span class="hint">{tr('page.optional')}</span> <input type="date" name="endDate" aria-describedby="end-date-hint" /></label>
+        </div>
+        <p class="hint" id="end-date-hint">{tr('page.endDateHint')}</p>
+        <div class="row">
           <label>{tr('page.startTime')} <input type="time" name="startTime" required /></label>
           <label>{tr('page.endTime')} <span class="hint">{tr('page.optional')}</span> <input type="time" name="endTime" /></label>
         </div>
         <p class="hint">{tr('page.localTime')}</p>
+        <p class="notice" id="days" role="status" hidden></p>
         <label>
           {tr('page.country')}
           <select name="country" required autocomplete="off">
@@ -126,11 +131,11 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
   import { withUser } from '../lib/auth-gate.ts';
   import { createEvent, getEvent, updateEvent, uploadImage, type OwnedEvent } from '../lib/backend.ts';
   import { COUNTRIES, countryIn, isActive, type CountryCode } from '../lib/countries.ts';
-  import { toLocal, toRaw, validateEvent } from '../lib/event-input.ts';
+  import { daysExplained, toRaw, validateEvent } from '../lib/event-input.ts';
   import { isValidId } from '../lib/events.ts';
   import { compressImage } from '../lib/image.ts';
   import { lookUp, type Coords, type Location, type Place } from '../lib/geocode.ts';
-  import { cleanCity, DEFAULT_TIMEZONE, slugBase } from '../lib/places.ts';
+  import { cleanCity, slugBase } from '../lib/places.ts';
   import { regionsOf } from '../lib/regions.ts';
   import { onlyZone, zoneAt, zoneLabel } from '../lib/timezones.ts';
   import { el, messageFor, node } from '../lib/ui.ts';
@@ -183,6 +188,15 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
     el('zone-field').hidden = !ask;
     el('zone-line').hidden = ask || !zone;
     if (zone) el('zone-name').textContent = zoneLabel(zone, pageLang());
+  }
+
+  /** Says how several days are understood, before it is published. */
+  function showDays() {
+    const [date, endDate, startTime, endTime] = ['date', 'endDate', 'startTime', 'endTime'].map((name) => field(name).value);
+    field('endDate').min = date;
+    const text = endDate > date && startTime && endTime ? daysExplained({ date, endDate, startTime, endTime }, countryNow()) : '';
+    el('days').textContent = text;
+    el('days').hidden = !text;
   }
 
   let finding: Promise<void> = Promise.resolve();
@@ -342,6 +356,7 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
     for (const [name, value] of Object.entries(raw)) field(name).value = value;
     form.querySelector<HTMLInputElement>(`[name=cost][value=${raw.price ? 'paid' : 'free'}]`)!.checked = true;
     showPrice();
+    showDays();
     el('keep-image').hidden = !event.imageUrl;
     el('review-hint').hidden = !event.reviewed;
     const key = keyOf(typedPlace());
@@ -385,10 +400,10 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
       }
       if (last && isActive(last)) field('country').value = last;
       showCountry();
-      field('date').min = toLocal(Date.now(), DEFAULT_TIMEZONE).date;
     }
     form.addEventListener('change', (event) => {
       showPrice();
+      showDays();
       completePlace(event.target);
       if (event.target === field('timezone')) ownZone = cityKey();
       if (['venueName', 'address', 'city', 'state', 'country', 'postalCode'].some((name) => event.target === field(name))) locate(false);
@@ -410,7 +425,7 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
       const validate = () => validateEvent(
         {
           title: get('title'), description: get('description'), eventType: get('eventType'), date: get('date'),
-          startTime: get('startTime'), endTime: get('endTime'), country: get('country'), city: get('city'), state: get('state'),
+          endDate: get('endDate'), startTime: get('startTime'), endTime: get('endTime'), country: get('country'), city: get('city'), state: get('state'),
           postalCode: get('postalCode'), timezone: get('timezone'), venueName: get('venueName'), address: get('address'),
           price: isPaid() ? get('price') : '',
         },

@@ -43,6 +43,19 @@ ten templates, and `export.ts` makes the files. It runs in the browser and sends
 keeps the flyer half done in that browser for 30 days, and `framing.ts` says which part of a picture is seen, or that all of it is. `src/pages/pictures`
 copies the pictures of upcoming events, because Firebase Storage does not let a canvas read them.
 
+An event without a picture gets a flyer of its own: `cover.ts` draws a small one for the cards and the whole one for
+its page, as SVG inside the HTML, with the same templates. `svg.ts` stands in for the canvas, and `widths.ts` has the
+width of each letter, so that it works without a browser: make it again if a file of `public/fonts` changes. The colors
+come from the id of the event. No file is made and nothing is saved.
+
+## Events of several days
+
+`startAt` is the first opening and `endAt` the last closing. `src/lib/clock.ts` tells from the clock whether it opens
+every day at the same hours or does not close. `endDate` (the last day, at UTC midnight) is only there so that the lists
+can ask for the events that began before; `date` and `time` are the first day, for the app.
+
+When an event is joined to another one, add its id and its address to `src/lib/moved.ts`: they lead to the other.
+
 `src/lib/near.ts` sorts events by distance and remembers a city in the browser; the position of a person is never sent. `src/lib/reports.ts` has the brake for reports of events, which go to the collection `reports`: anyone may write one, nobody's account goes with it, and only an admin reads them. Resolved ones are deleted after 90 days, when an admin opens `/admin/`.
 
 A featured event is a published one whose `featuredUntil` (milliseconds) is in the future: `src/lib/featured.ts`. An admin sets it by hand in `/admin/`, which also writes an entry in the collection `featured_log`. `src/lib/featured-config.ts` has the price, the Payment Link of Stripe and the switch to sell them. While it is off, the pages under `/feature/` are not built, and `scripts/verify-dist.mjs` checks that nothing links to them. To sell: create the Payment Link, publish the legal texts, put its URL in that file, and turn on `FEATURED_SALES_ENABLED`.

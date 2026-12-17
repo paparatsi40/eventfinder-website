@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import '../i18n/all.ts'; // Every page of the build reads events.
-import { byStart, FIRESTORE_EVENTS, isVisible, parseEvent, type FirestoreDocument, type SiteEvent } from './events.ts';
+import { byDate, FIRESTORE_EVENTS, isVisible, parseEvent, type FirestoreDocument, type SiteEvent } from './events.ts';
 
 interface Page {
   documents?: FirestoreDocument[];
@@ -44,7 +44,7 @@ async function load(): Promise<SiteEvent[]> {
   }
   const events = docs.map(parseEvent).filter((e): e is SiteEvent => e !== null && isVisible(e));
   console.log(`[events] ${docs.length} documents read, ${events.length} shown`);
-  return events.sort(byStart);
+  return events.sort(byDate(BUILD_TIME));
 }
 
 let cache: Promise<SiteEvent[]> | undefined;

@@ -2,6 +2,7 @@
 // because a flyer can be made in either of them on any page.
 import type { EventType } from '../event-types.ts';
 import { localPath } from '../../i18n/index.ts';
+import { spanOf } from '../clock.ts';
 import { formatPlace, startsAt, type SiteEvent } from '../events.ts';
 import { splitAddress } from '../places.ts';
 import { SITE_URL } from '../site.ts';
@@ -62,8 +63,8 @@ const LABELS: Record<EventType, [string, string]> = {
 };
 
 const WORDS = {
-  en: { free: 'Free', entry: 'Free entry', scan: 'Scan for details', made: 'Made with EventFinder', when: 'When', where: 'Where', title: 'Your event' },
-  es: { free: 'Gratis', entry: 'Entrada gratis', scan: 'Escanea para ver detalles', made: 'Hecho con EventFinder', when: 'Cuándo', where: 'Dónde', title: 'Tu evento' },
+  en: { free: 'Free', entry: 'Free entry', scan: 'Scan for details', made: 'Made with EventFinder', daily: 'daily', when: 'When', where: 'Where', title: 'Your event' },
+  es: { free: 'Gratis', entry: 'Entrada gratis', scan: 'Escanea para ver detalles', made: 'Hecho con EventFinder', daily: 'todos los días', when: 'Cuándo', where: 'Dónde', title: 'Tu evento' },
 };
 
 export const SUGGESTIONS: Record<Language, string[]> = {
@@ -122,13 +123,19 @@ export function contentOf(facts: Facts, language: Language, phrase: string, now:
       ? capital(`${part(ms, { weekday: 'long' })} ${part(ms, { day: 'numeric' })} de ${part(ms, { month: 'long' })}`)
       : format(ms, { weekday: 'long', month: 'long', day: 'numeric' });
   // A party that ends at 2 AM is still one day; a fair of a weekend is not.
-  const days = start !== null && end !== null && end - start > 18 * 3_600_000 ? `${short(start)} – ${short(end)}` : '';
+  const span = start !== null && end !== null && facts.timed ? spanOf(start, end, timeZone) : null;
+  const dayOf = (ms: number, zone: string, options: Intl.DateTimeFormatOptions) =>
+    whole(new Intl.DateTimeFormat(locale, { timeZone: zone, month: 'short', day: 'numeric', ...options }).format(ms).replaceAll('.', ''));
+  // "Sat, Jan 16 – Sun, Jan 17", and without the days of the week when it is longer.
+  const named: Intl.DateTimeFormatOptions = span && span.last - start! < 6 * DAY ? { weekday: 'short' } : {};
+  const days = span ? `${capital(dayOf(start!, timeZone, named))} – ${dayOf(span.last, 'UTC', named)}` : '';
   const clock = (ms: number) =>
     new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' })
       .format(ms).replace(/\s/g, ' ').replace(language === 'en' ? ':00' : /$^/, '');
   const startTime = start !== null && facts.timed ? clock(start) : '';
   const finish = end !== null && facts.timed ? clock(end) : '';
   const oneHalf = startTime.slice(-2) === finish.slice(-2) && language === 'en';
+  const time = whole(finish ? `${oneHalf ? startTime.slice(0, -3) : startTime} – ${finish}` : startTime);
 
   const price =
     facts.priceText ? facts.priceText
@@ -140,13 +147,14 @@ export function contentOf(facts: Facts, language: Language, phrase: string, now:
     title: facts.title || words.title,
     label: LABELS[facts.type][language === 'es' ? 1 : 0],
     city: facts.city,
-    shortDate: start === null ? '' : days || short(start) + year,
-    longDate: start === null ? '' : days || long(start) + year,
+    shortDate: start === null ? '' : days ? days + year : short(start) + year,
+    longDate: start === null ? '' : days ? days + year : long(start) + year,
     weekday: start === null ? '' : part(start, { weekday: 'short' }),
     month: start === null ? '' : part(start, { month: 'short' }),
     day: start === null ? '' : part(start, { day: 'numeric' }),
-    startTime: whole(startTime),
-    time: whole(finish ? `${oneHalf ? startTime.slice(0, -3) : startTime} – ${finish}` : startTime),
+    // Several days open at the same hours: they always go with the dates.
+    startTime: span?.daily ? time : whole(startTime),
+    time: span?.daily ? `${time} ${words.daily}` : time,
     venue: facts.venue,
     address: [facts.street, facts.city.length <= 20 ? whole(facts.city) : facts.city].filter(Boolean).join(', '),
     details: facts.details,

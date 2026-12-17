@@ -2,17 +2,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import '../src/i18n/all.ts';
+import { zonedToUtc } from '../src/lib/clock.ts';
 import { CSV_HEADERS, parseCsv, readImport } from '../src/lib/csv-import.ts';
 import { EVENT_TYPES } from '../src/lib/event-types.ts';
 import {
-  eventFields, moveTo, newEventFields, toRaw, validateEvent, withZone, zonedToUtc, type RawEvent,
+  eventFields, moveTo, newEventFields, toRaw, validateEvent, withZone, type RawEvent,
 } from '../src/lib/event-input.ts';
 import { isIndexable, parseEventData } from '../src/lib/events.ts';
 
 const LA = 'America/Los_Angeles';
 const NOW = Date.parse('2026-12-15T20:00:00Z');
 const raw: RawEvent = {
-  title: ' Concert ', description: 'Live', eventType: 'music', date: '2026-12-18', startTime: '19:00', endTime: '22:00',
+  title: ' Concert ', description: 'Live', eventType: 'music', date: '2026-12-18', endDate: '', startTime: '19:00', endTime: '22:00',
   country: 'US', city: 'el  centro', state: 'california', postalCode: '', timezone: '', venueName: 'Bucklin Park', address: '800 S 8th St', price: '',
 };
 
@@ -35,7 +36,7 @@ test('writes the canonical fields and the ones the app reads', () => {
     startAt: Date.parse('2026-12-19T03:00:00Z'), endAt: Date.parse('2026-12-19T06:00:00Z'),
     timezone: LA, city: 'El Centro', citySlug: 'el-centro-ca', state: 'CA', country: 'US',
     venueName: 'Bucklin Park', address: '800 S 8th St',
-    date: Date.parse('2026-12-18T00:00:00Z'), time: '19:00',
+    date: Date.parse('2026-12-18T00:00:00Z'), endDate: null, time: '19:00',
     location: 'Bucklin Park, 800 S 8th St, El Centro, CA', latitude: 32.78, longitude: -115.56,
     geoApproximate: false,
   });
