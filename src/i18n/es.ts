@@ -63,7 +63,7 @@ export const es: Texts = {
   },
   account: {
     restore: 'Deshacer la cancelación', nowRestored: 'El evento está publicado de nuevo.',
-    sureRestore: '¿Publicar “{title}” de nuevo? Vuelve a las listas. Quienes dijeron que iban a asistir no recibirán un aviso, así que díselo tú.',
+    sureRestore: '¿Publicar “{title}” de nuevo? Vuelve a las listas, y se avisa a quienes dijeron en la app que iban a asistir.',
     sureDeleteOrCancel: '¿Eliminar “{title}”? Eliminar lo quita del todo, sin avisar a nadie, y no se puede deshacer. Si no se va a realizar, elige mejor “Cancelar evento”: su página se queda con un aviso, y se avisa a quienes dijeron en la app que iban a asistir.',
     stateReview: 'En revisión', reviewHint: 'Una revisión automática ocultó este evento. Una persona lo va a mirar. Si crees que es un error, escribe a {email}.',
     deleteConfirm: 'Marca la casilla para confirmar.', deleting: 'Eliminando tu cuenta. No cierres esta página…',

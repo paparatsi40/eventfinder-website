@@ -65,7 +65,7 @@ export const en = {
   /** Signing in, "My events" and the errors of saving. */
   account: {
     restore: 'Undo the cancellation', nowRestored: 'The event is published again.',
-    sureRestore: 'Publish "{title}" again? It returns to the lists. People who said they were going will not get a notice, so tell them yourself.',
+    sureRestore: 'Publish "{title}" again? It returns to the lists, and people who said in the app that they were going are told.',
     sureDeleteOrCancel: 'Delete "{title}"? Deleting removes it completely, without telling anybody, and cannot be undone. If it will not take place, choose “Cancel event” instead: its page stays with a notice, and people who said in the app that they were going are told.',
     stateReview: 'Under review', reviewHint: 'An automatic check hid this event. A person will look at it. If you think it is a mistake, write to {email}.',
     deleteConfirm: 'Check the box to confirm.', deleting: 'Deleting your account. Keep this page open…',
