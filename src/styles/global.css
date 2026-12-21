@@ -311,3 +311,13 @@ main:has(#browse) { flex: 1 0 auto; min-height: 100vh; }
 #flyer-image { margin: 0; display: grid; gap: .5rem; }
 #flyer-image[hidden] { display: none; }
 #flyer-image img { width: 11rem; height: auto; border: var(--border); border-radius: var(--radius); }
+
+/* The numbers of /admin/. A wide table moves inside its box, and the page stays still. */
+.scroll { overflow-x: auto; margin-block: .75rem; border: var(--border); border-radius: var(--radius); background: var(--white); }
+.stats { border-collapse: collapse; width: 100%; font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.stats :is(th, td) { padding: .5rem .625rem; text-align: right; white-space: nowrap; border-top: 1px solid var(--soft); }
+.stats thead th { border-top: 0; font-weight: 800; white-space: normal; vertical-align: bottom; min-width: 3.25rem; }
+.stats :is(th, td):first-child { text-align: left; font-weight: 600; white-space: normal; min-width: 7rem; padding-left: .875rem; }
+.stats .group th { background: var(--soft); font-weight: 800; }
+#stats h3 { margin-top: 1.5rem; }
+#stats-message:empty { display: none; }

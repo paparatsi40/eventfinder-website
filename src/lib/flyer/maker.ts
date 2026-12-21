@@ -9,6 +9,7 @@ import { el, node } from '../ui.ts';
 import { BACKGROUND_NAMES, type Background } from './backgrounds.ts';
 import { contentOf, factsOf, flyerUrl, SUGGESTIONS, type Facts, type Language } from './content.ts';
 import { dropDraft, findPhoto, keepImage, keepPhoto, readDraft, writeDraft, type Draft } from './draft.ts';
+import { count } from '../count.ts';
 import { blobOf, download, fileOf } from './export.ts';
 import { FITS, MAX_ZOOM, moved, zoomed, type Fit, type Framing } from './framing.ts';
 import { loadFonts, WIDTH } from './layout.ts';
@@ -415,6 +416,7 @@ async function start(): Promise<void> {
   }
   const save = (file: File) => {
     download(file);
+    count('flyerDownloads');
     say(t('flyer.saved', { name: file.name }));
   };
   el('flyer-download').addEventListener('click', () => void run(save));
@@ -423,6 +425,7 @@ async function start(): Promise<void> {
       if (!navigator.canShare({ files: [file] })) return save(file);
       try {
         await navigator.share({ files: [file], title: contentNow().title });
+        count('flyerShares');
         say('');
       } catch (error) {
         if ((error as Error).name === 'AbortError') {

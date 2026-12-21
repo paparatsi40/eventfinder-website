@@ -1,6 +1,7 @@
 // Search box, filters and list/map switch of src/components/Browse.astro. The
 // list in the HTML is complete as it is; once the page has loaded, the events
 // that changed since the last build are brought in.
+import { count } from './count.ts';
 import { localPath, pageLang, t } from '../i18n/index.ts';
 import { countryIn } from './countries.ts';
 import { findElsewhere, type Elsewhere } from './elsewhere.ts';
@@ -330,6 +331,7 @@ export function setUpBrowse(): void {
 
     // Only here is the location asked for.
     button.addEventListener('click', () => {
+      count('near');
       if (!('geolocation' in navigator)) return say(t('near.failed'));
       let waiting = true;
       /** The first answer counts. A late one could take away what the person does now. */

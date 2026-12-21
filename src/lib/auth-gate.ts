@@ -5,6 +5,7 @@ import {
 } from 'firebase/auth';
 import { pageLang, t } from '../i18n/index.ts';
 import { auth } from './backend.ts';
+import { countAdmin } from './count.ts';
 import { el, messageFor } from './ui.ts';
 
 /** The person closed the window of Google. */
@@ -54,6 +55,7 @@ export function withUser(run: (user: User) => void | Promise<void>): void {
     // Another account or none: start again so nothing of the previous one stays on screen.
     if (current && user?.uid !== current) return location.reload();
     el('auth-wait').hidden = true;
+    if (!user) countAdmin(false); // Signed out: this browser counts again.
     el('auth-gate').hidden = user !== null;
     el('auth-app').hidden = user === null;
     if (!user || current) return;

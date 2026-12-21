@@ -76,6 +76,17 @@ draft goes to the new event (`giveDraft`), so that the maker opens with the same
 share: no copy of the events from before that mark is used, the lists that are open ask again (`onChange`), and for two hours the
 lists show what changed without waiting for a button.
 
+## Counting how the website is used
+
+`src/lib/count.ts` adds one to counters of the day (`stats/2026-12-17` in Firestore, the day of UTC) and of each city seen that
+day (`stats/2026-12-17/cities/el-centro-ca`). `src/lib/stats.ts` has the closed list of counters, which is also in
+`firestore.rules` of the app's repository: anyone may add one to them, today or yesterday, and only an administrator reads them.
+No cookie, no identifier, nothing about the person or the device. Not counted: browsers that send "Do Not Track" or "Global Privacy
+Control", programs, administrators who are signed in, browsers where one chose "Don't count my visits", and copies of the website
+that are not at its address. What is counted waits in `sessionStorage` and goes together: two seconds after the first page of a
+visit, and when the person leaves. A visit writes one to three documents, and never more than six (`MAX_WRITES`). A sending that
+fails is lost. The numbers are in `/admin/`, "Stats".
+
 ## The installed website
 
 The website can be installed on a phone or a computer. `src/lib/manifest.ts` is what the browser reads, one for each language

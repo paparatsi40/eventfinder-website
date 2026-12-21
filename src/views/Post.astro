@@ -135,6 +135,7 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
   import type { User } from 'firebase/auth';
   import { localPath, pageLang, t } from '../i18n/index.ts';
   import { withUser } from '../lib/auth-gate.ts';
+  import { count } from '../lib/count.ts';
   import { createEvent, getEvent, isBlocked, updateEvent, uploadImage, type OwnedEvent } from '../lib/backend.ts';
   import { COUNTRIES, countryIn, isActive, type CountryCode } from '../lib/countries.ts';
   import { daysExplained, toRaw, validateEvent } from '../lib/event-input.ts';
@@ -562,6 +563,7 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
         let id = editing?.id;
         if (editing) await updateEvent(editing.id, input, place, image);
         else id = await createEvent(user.uid, input, place, image);
+        if (!editing) count('published');
         try {
           localStorage.setItem(LAST_COUNTRY, input.country);
         } catch {

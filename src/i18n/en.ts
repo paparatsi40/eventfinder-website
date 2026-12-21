@@ -148,6 +148,14 @@ export const en = {
     wait: 'You just sent a report. Wait a minute and try again.', failed: 'The report was not sent. Check your connection and try again.',
   },
   admin: {
+    today: 'Today', days7: '7 days', days30: '30 days', dayUtc: 'Day (UTC)', city: 'City', statsLoading: 'Loading the numbers…',
+    gPeople: 'People', gDevice: 'Device', gLanguage: 'Language of the website', gPages: 'Pages and buttons', gResults: 'Results',
+    cVisits: 'Visits', cVisitors: 'Visitors', cApple: 'iPhone or iPad', cDesktop: 'Computer',
+    cInstalled: 'Opened as an installed app', cInApp: 'Opened inside another app',
+    cCityViews: 'City pages seen', cEventViews: 'Event pages seen', cNear: 'Uses of "Events near me"', cCalendar: 'Uses of "Add to calendar"',
+    cDirections: 'Clicks on "Get directions"', cWebsite: 'Clicks on "Event website"', cGetApp: 'Clicks on "Get the app"', cInstallClicks: 'Clicks on "Install app"',
+    cInstalls: 'Installations of the website', cPublished: 'Events posted from the website', cFlyerDownloads: 'Flyers downloaded', cFlyerShares: 'Flyers shared',
+    fPublished: 'Posted', fFlyer: 'Made a flyer', fInstalled: 'Installed',
     block: 'Block organizer', unblock: 'Unblock', noBlocked: 'Nobody is blocked.', blockedOn: 'blocked on {date}', eventCount: 'events: {n}',
     sureBlock: 'Block this organizer? Their events will be hidden (visible now: {n}), and they will not be able to post or edit.',
     sureUnblock: 'Unblock this organizer? They will be able to post again. Their hidden events stay hidden until you show them.',
@@ -253,6 +261,12 @@ export const en = {
   offer: { text: 'EventFinder also speaks English.', link: 'See this page in English', close: 'Close' },
   /** Only for the build: they are in the HTML. */
   page: {
+    stats: 'Stats',
+    statsHint: 'How much the website is used: only totals for each day, in UTC. A visit is one browser session, and a visitor is counted once a day in each browser. No cookies, and nothing about who visits. Browsers that ask not to be tracked are not counted, nor are administrators who are signed in.',
+    statsOff: "Don't count my visits", statsOffHint: 'For this browser, also when you are signed out. Check it in every browser and phone that you use.',
+    statsFunnel: 'From visitor to organizer', statsFunnelHint: 'Visitors are added up day by day: somebody who comes on three days counts three times. The other columns count events, flyers and installations, not people.',
+    statsCities: 'Cities most seen', statsNoCities: 'No city page was seen in these days.', statsDays: 'Day by day',
+    statsCsv: 'Download CSV: days', statsCsvCities: 'Download CSV: cities', statsReload: 'Load again',
     guidelines: 'Community guidelines', theGuidelines: 'community guidelines', the: 'the', publishAccept: 'By publishing you accept the',
     publishThis: 'Publish this event', publishNote: 'Here you make the image. For your event to appear on EventFinder, you have to publish it.',
     flyerImage: 'Your flyer will be the image of the event. If you change the title, the date or the place here, the flyer does not change.', changeFlyer: 'Go back to the flyer',

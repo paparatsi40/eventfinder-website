@@ -3,9 +3,11 @@
 import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, getIdToken, signOut, type User } from 'firebase/auth';
 import {
+  documentId,
   addDoc, collection, connectFirestoreEmulator, deleteDoc, doc, GeoPoint, getDoc, getDocs, getFirestore, query,
   deleteField, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch, type Query,
 } from 'firebase/firestore/lite';
+import type { Counts, DayStats } from './stats.ts';
 import { eventFields, newEventFields, REVIEWED_FIELDS, type EventInput } from './event-input.ts';
 import { parseEventData, type SiteEvent } from './events.ts';
 import { firebaseConfig } from './firebase-config.ts';
@@ -55,6 +57,18 @@ export async function getEvent(id: string): Promise<OwnedEvent | null> {
 
 export async function isAdmin(uid: string): Promise<boolean> {
   return (await getDoc(doc(db, 'users', uid))).data()?.role === 'admin';
+}
+
+/** What was counted from a day on ("2026-12-01"), for an administrator. Cities are read only for days that have them. */
+export async function loadStats(since: string): Promise<DayStats[]> {
+  const days = await getDocs(query(collection(db, 'stats'), where(documentId(), '>=', since)));
+  return Promise.all(
+    days.docs.map(async (day) => {
+      const counts = day.data() as Counts;
+      const cities = counts.cityViews ? (await getDocs(collection(db, 'stats', day.id, 'cities'))).docs : [];
+      return { day: day.id, counts, cities: Object.fromEntries(cities.map((c) => [c.id, Number(c.data().views) || 0])) };
+    }),
+  );
 }
 
 const contentOf = (input: EventInput, location: Location, imageUrl: string): Record<string, unknown> => ({

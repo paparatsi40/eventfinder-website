@@ -65,6 +65,29 @@ const tr = textsOf(lang);
             {tr('page.adminHint')}
           </p>
         </section>
+        <section id="stats">
+          <h2>{tr('page.stats')}</h2>
+          <p class="hint">{tr('page.statsHint')}</p>
+          <label class="inline"><input type="checkbox" id="stats-off" autocomplete="off" /> {tr('page.statsOff')}</label>
+          <p class="hint">{tr('page.statsOffHint')}</p>
+          <p id="stats-message" role="status"></p>
+          <div id="stats-tables" hidden>
+            <div class="scroll"><table class="stats" id="stats-totals"></table></div>
+            <h3>{tr('page.statsFunnel')}</h3>
+            <div class="scroll"><table class="stats" id="stats-funnel"></table></div>
+            <p class="hint">{tr('page.statsFunnelHint')}</p>
+            <h3>{tr('page.statsCities')}</h3>
+            <div class="scroll"><table class="stats" id="stats-cities"></table></div>
+            <p class="hint" id="stats-no-cities" hidden>{tr('page.statsNoCities')}</p>
+            <h3>{tr('page.statsDays')}</h3>
+            <div class="scroll"><table class="stats" id="stats-days"></table></div>
+            <div class="actions">
+              <button class="btn outline" type="button" id="stats-csv">{tr('page.statsCsv')}</button>
+              <button class="btn outline" type="button" id="stats-csv-cities">{tr('page.statsCsvCities')}</button>
+              <button class="link" type="button" id="stats-reload">{tr('page.statsReload')}</button>
+            </div>
+          </div>
+        </section>
         <section class="panel">
           <h2>{tr('page.importHeading')}</h2>
           <p>
@@ -93,6 +116,8 @@ const tr = textsOf(lang);
 <script>
   import { pageLang, t } from '../i18n/index.ts';
   import { withUser } from '../lib/auth-gate.ts';
+  import { countAdmin } from '../lib/count.ts';
+  import { setUpStats } from '../lib/stats-panel.ts';
   import {
     blockOrganizer, createEvent, deleteEvent, deleteOldReports, deleteReport, featureEvent, isAdmin, listActivations, listAllEvents,
     listBlocked, listReports, moderate, movePin, reopenReport, resolveReport, unblockOrganizer, unfeatureEvent,
@@ -596,6 +621,8 @@ const tr = textsOf(lang);
         return;
       }
       me = user.uid;
+      countAdmin(true); // Its visits are not counted.
+      void setUpStats();
       // The panel works even if the old reports cannot be deleted now.
       const problem = await deleteOldReports().then(() => '', messageFor);
       await reload();

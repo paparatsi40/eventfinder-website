@@ -148,7 +148,7 @@ const isHome = path === '/';
           <a href={to('/community-guidelines')}>{tr('page.guidelines')}</a>
           <a href={to('/delete-account')}>{tr('page.deleteAccount')}</a>
           <a href={`mailto:${SUPPORT_EMAIL}`}>{tr('page.contact')}</a>
-          <button class="link" type="button" id="install-link" hidden>{tr('page.install')}</button>
+          <button class="link" type="button" id="install-link" data-count="installClicks" hidden>{tr('page.install')}</button>
         </nav>
         <p class="languages">
           <span>{tr('page.language')}:</span>
@@ -178,8 +178,10 @@ const isHome = path === '/';
 </html>
 
 <script>
+  import { setUpCounting } from '../lib/count.ts';
   import { setUpBack, setUpInstall, setUpOffline } from '../lib/install.ts';
   setUpBack();
   setUpInstall();
   setUpOffline();
+  setUpCounting();
 </script>

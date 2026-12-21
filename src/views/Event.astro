@@ -78,12 +78,13 @@ const description = text ? `${summary}. ${text}`.slice(0, 160) : summary;
         <a
           class="btn outline"
           id="directions"
+          data-count="directions"
           data-target={target}
           href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target)}`}
           {...EXTERNAL}
         >{tr('site.directions')}</a>
       )}
-      {e.externalUrl && <a class="btn outline" href={e.externalUrl} target={EXTERNAL.target} rel={`nofollow ugc ${EXTERNAL.rel}`}>{tr('site.website')}</a>}
+      {e.externalUrl && <a class="btn outline" data-count="website" href={e.externalUrl} target={EXTERNAL.target} rel={`nofollow ugc ${EXTERNAL.rel}`}>{tr('site.website')}</a>}
     </div>
     {dates.length > 0 && (
       <section>
@@ -111,10 +112,12 @@ const description = text ? `${summary}. ${text}`.slice(0, 160) : summary;
 </Base>
 
 <script>
+  import { count } from '../lib/count.ts';
   import { watchFeatured } from '../lib/featured.ts';
   import { directionsUrl, showMapWhenSeen } from '../lib/place-view.ts';
 
   watchFeatured();
+  count('eventViews');
 
   const link = document.querySelector<HTMLAnchorElement>('#directions');
   if (link) link.href = directionsUrl(link.dataset.target!);

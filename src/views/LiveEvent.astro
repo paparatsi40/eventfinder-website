@@ -57,6 +57,7 @@ const to = (path: string) => localPath(path, lang);
 
 <script>
   import { localPath, t, type Key } from '../i18n/index.ts';
+  import { count } from '../lib/count.ts';
   import { fillFlyer } from '../lib/cover-slot.ts';
   import {
     formatDate, formatPlace, formatPrice, formatShort, formatTime, isPast, isValidId, isVisible, livePath,
@@ -87,13 +88,14 @@ const to = (path: string) => localPath(path, lang);
     return Promise.race([found, new Promise<SiteEvent[]>((done) => setTimeout(() => done([]), PATIENCE_MS))]);
   }
 
-  function link(text: string, href: string, rel = EXTERNAL.rel) {
+  function link(text: string, href: string, counter: 'directions' | 'website', rel = EXTERNAL.rel) {
     const a = document.createElement('a');
     a.className = 'btn outline';
     a.textContent = text;
     a.href = href;
     a.target = EXTERNAL.target;
     a.rel = rel;
+    a.dataset.count = counter;
     el('actions').append(a);
   }
 
@@ -134,8 +136,8 @@ const to = (path: string) => localPath(path, lang);
       el('customize').querySelector('a')!.href = localPath(`/flyer-maker/?id=${e.id}`);
     }
     const target = mapTarget(e);
-    if (target) link(t('site.directions'), directionsUrl(target));
-    if (e.externalUrl) link(t('site.website'), e.externalUrl, `nofollow ugc ${EXTERNAL.rel}`);
+    if (target) link(t('site.directions'), directionsUrl(target), 'directions');
+    if (e.externalUrl) link(t('site.website'), e.externalUrl, 'website', `nofollow ugc ${EXTERNAL.rel}`);
     for (const x of dates) {
       const item = node('li');
       item.append(node('a', formatShort(x, Date.now()), { href: livePath(x.id) }));
@@ -160,6 +162,7 @@ const to = (path: string) => localPath(path, lang);
       const event = await loadEvent(id);
       if (!event || !isVisible(event)) return void (el('status').textContent = notFound);
       render(event, await datesOf(event));
+      count('eventViews');
       const saved = SAVED[new URLSearchParams(location.search).get('saved') ?? ''];
       if (saved) {
         el('saved-text').textContent = t(saved);

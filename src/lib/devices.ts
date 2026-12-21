@@ -9,6 +9,30 @@ export const deviceOf = (agent: string, touchPoints: number): Device =>
 const NOT_SAFARI =
   /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|OPX\/|DuckDuckGo|Ddg\/|GSA\/|YaBrowser|Brave|FBAN|FBAV|FB_IAB|Instagram|Threads|Barcelona|Line\/|Twitter|LinkedInApp|Snapchat|Pinterest|TikTok|musical_ly|Bytedance|WhatsApp|MicroMessenger|Telegram/i;
 
+export type InApp = 'facebook' | 'instagram' | 'tiktok' | 'whatsapp' | 'other';
+
+/** Apps that say their name. */
+const APPS: [InApp, RegExp][] = [
+  ['instagram', /Instagram/i],
+  ['facebook', /FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger/],
+  ['tiktok', /TikTok|musical_ly|Bytedance|trill_/i],
+  ['whatsapp', /WhatsApp/i],
+  ['other', /Threads|Barcelona|Line\/|Twitter|LinkedInApp|Snapchat|Pinterest|MicroMessenger|KAKAOTALK|GSA\//i],
+];
+
+/**
+ * The app that shows the page inside itself, or null in a browser. The installed website is not inside
+ * another app, although on iPhone it has the same name as one. Chrome, Firefox and Edge are browsers.
+ */
+export function inAppOf(agent: string, installed = false): InApp | null {
+  if (installed) return null;
+  const named = APPS.find(([, sign]) => sign.test(agent))?.[0];
+  if (named) return named;
+  // Android says "wv" for a page inside an app. On iPhone, only browsers say "Safari".
+  if (/Android/.test(agent)) return /; wv\)/.test(agent) ? 'other' : null;
+  return /iPhone|iPad|iPod/.test(agent) && !/Safari\//.test(agent) ? 'other' : null;
+}
+
 /** On iPhone and iPad. A page inside an app has no "Version" or no "Safari" in its name. */
 export const isSafari = (agent: string): boolean => /Version\/[\d.]+.* Safari\//.test(agent) && !NOT_SAFARI.test(agent);
 
