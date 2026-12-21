@@ -76,6 +76,12 @@ draft goes to the new event (`giveDraft`), so that the maker opens with the same
 share: no copy of the events from before that mark is used, the lists that are open ask again (`onChange`), and for two hours the
 lists show what changed without waiting for a button.
 
+## The draft of the form
+
+What somebody writes in the form to post an event stays in `localStorage` (`src/lib/form-draft.ts`) for seven days after its last change, with the
+position of the pin: loading the page again or going to the flyer maker and back loses nothing. Publishing, "Start over" and
+signing out delete it. Editing an event has no draft.
+
 ## Adding an event to a calendar
 
 `src/lib/calendar.ts` writes an event as a calendar file (.ics), with its time zone explained in the file and, for an event of

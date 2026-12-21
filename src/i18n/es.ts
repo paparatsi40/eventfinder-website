@@ -95,6 +95,8 @@ export const es: Texts = {
     noneYet: 'Todavía no has publicado ningún evento.',
   },
   form: {
+    draftKept: 'Volvimos a poner lo que habías escrito aquí. «Empezar de nuevo», al final del formulario, lo borra.',
+    draftWithFlyer: 'Esto es lo que habías escrito aquí, con tu flyer como está ahora. Si cambiaste el nombre, la fecha o el lugar en el flyer, cámbialos aquí también.',
     fromFlyer: 'Esto es lo que dice tu flyer. Completa lo que falta y publica. Hasta entonces, tu flyer se queda en este navegador.',
     flyerLost: 'No encontramos tu flyer en este navegador. Llena el formulario o vuelve al creador de flyers.',
     flyerNoImage: 'Pusimos lo que dice tu flyer, pero no pudimos traer su imagen. Descarga el flyer y elígelo en “Imagen”.',
@@ -256,6 +258,7 @@ export const es: Texts = {
   },
   offer: { text: 'EventFinder también está en español.', link: 'Ver esta página en español', close: 'Cerrar' },
   page: {
+    draftKept: 'Volvimos a poner lo que habías escrito aquí.', sureStartOver: '¿Borrar todo lo que escribiste en este formulario?',
     inAppSafari: 'Ábrelo en Safari para instalarlo y usarlo mejor.', inAppChrome: 'Ábrelo en Chrome para instalarlo y usarlo mejor.',
     inAppMenuApple: 'Toca ⋯ arriba a la derecha y elige «Abrir en navegador externo» o «Abrir en Safari».',
     inAppMenuAndroid: 'Toca ⋮ arriba a la derecha y elige «Abrir en Chrome» o «Abrir en navegador externo».',

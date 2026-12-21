@@ -34,6 +34,7 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
     <AuthGate lang={lang} reason={tr('page.postReason')}>
       <p><a href={to('/my-events/')}>{tr('page.myEvents')}</a></p>
       <p class="notice" id="from-flyer" hidden></p>
+      <p class="notice" id="draft-note" hidden>{tr('page.draftKept')}</p>
       <p class="error" id="load-error" role="alert" hidden></p>
       <form id="event-form" class="form" novalidate>
         <label>{tr('page.titleField')} <input name="title" maxlength={LIMITS.title} required /></label>
@@ -125,7 +126,10 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
           {tr('page.reviewHint')}
         </p>
         <p class="hint">{tr('page.publishAccept')} <a href={to('/community-guidelines')}>{tr('page.theGuidelines')}</a>.</p>
-        <div class="actions"><button class="btn" id="submit">{tr('page.publish')}</button></div>
+        <div class="actions">
+          <button class="btn" id="submit">{tr('page.publish')}</button>
+          <button class="link" type="button" id="start-over" data-sure={tr('page.sureStartOver')} hidden>{tr('page.draftNew')}</button>
+        </div>
       </form>
     </AuthGate>
   </div>
@@ -141,6 +145,7 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
   import { daysExplained, toRaw, validateEvent } from '../lib/event-input.ts';
   import { isValidId } from '../lib/events.ts';
   import { findImage, giveDraft, readDraft } from '../lib/flyer/draft.ts';
+  import { DRAFT_FIELDS, dropFormDraft, hasText, readFormDraft, writeFormDraft, type FormDraft } from '../lib/form-draft.ts';
   import { fieldsOf, placeOf, priceOf } from '../lib/flyer/to-event.ts';
   import { compressImage } from '../lib/image.ts';
   import { lookUp, type Coords, type Location, type Place } from '../lib/geocode.ts';
@@ -200,6 +205,7 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
     el('zone-field').hidden = !ask;
     el('zone-line').hidden = ask || !zone;
     if (zone) el('zone-name').textContent = zoneLabel(zone, pageLang());
+    saveDraft();
   }
 
   /** Says how several days are understood, before it is published. */
@@ -300,6 +306,7 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
 
   async function showSpot(key: string, location: Location) {
     spot = { key, location };
+    saveDraft();
     setHint(location);
     findZone(key, location.coords);
     el('spot').hidden = false; // Leaflet needs to measure it.
@@ -308,6 +315,7 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
         pickPlace(el('spot-map'), (coords) => {
           if (!spot) return;
           spot = { key: spot.key, location: { coords, approximate: false } };
+          saveDraft();
           setHint(spot.location);
           findZone(spot.key, coords);
         }),
@@ -375,8 +383,70 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
     searching = { key, done };
   }
 
+  // ---------- what is written is kept in this browser until it is published. Only for a new event.
+  let drafting = false;
+  let saving = 0;
+  const fieldsNow = () => Object.fromEntries(DRAFT_FIELDS.map((name) => [name, field(name).value]));
+
+  const draftNow = () => ({
+    fields: fieldsNow(), paid: isPaid(), removeImage: field('removeImage').checked, ownZone: ownZone === cityKey(), spot,
+  });
+  /** As it was saved last: the seven days count from the last change, not from the last look. */
+  let lastDraft = '';
+
+  function saveDraftNow() {
+    clearTimeout(saving);
+    // The city that the form starts with is not worth a draft.
+    if (!drafting || !(hasText(fieldsNow()) || fromFlyer)) return;
+    const draft = draftNow();
+    if (JSON.stringify(draft) === lastDraft) return;
+    lastDraft = JSON.stringify(draft);
+    writeFormDraft(draft);
+    el('start-over').hidden = false;
+  }
+  function saveDraft() {
+    clearTimeout(saving);
+    if (drafting) saving = window.setTimeout(saveDraftNow, 300);
+  }
+  function stopDraft() {
+    drafting = false;
+    clearTimeout(saving);
+    dropFormDraft();
+  }
+
+  /** Everything as it was left: the pin too, without asking where the address is again. */
+  function restoreDraft(draft: FormDraft) {
+    if (isActive(draft.fields.country)) field('country').value = draft.fields.country;
+    showCountry();
+    for (const name of DRAFT_FIELDS) if (name !== 'country' && name !== 'timezone') field(name).value = draft.fields[name];
+    form.querySelector<HTMLInputElement>(`[name=cost][value=${draft.paid ? 'paid' : 'free'}]`)!.checked = true;
+    field('removeImage').checked = draft.removeImage;
+    showPrice();
+    showDays();
+    given = null;
+    if (draft.fields.timezone) {
+      if (draft.ownZone) ownZone = cityKey();
+      setZone(draft.fields.timezone);
+    }
+    const key = keyOf(typedPlace());
+    if (key && draft.spot?.key === key) void showSpot(key, draft.spot.location);
+    else locate(false);
+    el('start-over').hidden = false;
+  }
+
+  /** It came from the flyer maker. */
+  const fromFlyer = new URLSearchParams(location.search).get('from') === 'flyer';
   /** The flyer of the person, which is the image unless they choose another. */
   let flyer: File | null = null;
+
+  /** The flyer as it is now. */
+  async function attachFlyer(): Promise<boolean> {
+    flyer = await findImage();
+    if (!flyer) return false;
+    el('flyer-image').querySelector('img')!.src = URL.createObjectURL(flyer);
+    showFlyer();
+    return true;
+  }
 
   /** Puts in what the flyer says. The address, the country and the map are completed here, as always. */
   async function startWithFlyer(): Promise<void> {
@@ -396,10 +466,7 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
       if (!place.state) completePlace(field('city'));
     }
     locate(false);
-    flyer = await findImage();
-    if (!flyer) return void (el('from-flyer').textContent = t('form.flyerNoImage'));
-    el('flyer-image').querySelector('img')!.src = URL.createObjectURL(flyer);
-    showFlyer();
+    if (!(await attachFlyer())) el('from-flyer').textContent = t('form.flyerNoImage');
   }
 
   /** Another file takes its place. */
@@ -482,9 +549,30 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
       showCountry();
       const asked = new URLSearchParams(location.search);
       const mine = recallPlace();
-      if (asked.get('city')) startWith({ country: asked.get('country') ?? 'US', state: asked.get('state') ?? '', city: asked.get('city')! });
-      else if (mine?.name) startWith({ country: mine.country, ...partsOf(mine) });
-      if (asked.get('from') === 'flyer') await startWithFlyer();
+      const draft = readFormDraft();
+      if (draft) {
+        // What was written here stays, and the flyer comes as it is now.
+        restoreDraft(draft);
+        lastDraft = JSON.stringify(draftNow());
+        const withFlyer = fromFlyer && (await attachFlyer());
+        el('draft-note').textContent = t(withFlyer ? 'form.draftWithFlyer' : 'form.draftKept');
+        el('draft-note').hidden = false;
+      } else {
+        if (asked.get('city')) startWith({ country: asked.get('country') ?? 'US', state: asked.get('state') ?? '', city: asked.get('city')! });
+        else if (mine?.name) startWith({ country: mine.country, ...partsOf(mine) });
+        if (fromFlyer) await startWithFlyer();
+      }
+      drafting = true;
+      if (fromFlyer) saveDraftNow();
+      form.addEventListener('input', saveDraft);
+      addEventListener('pagehide', saveDraftNow);
+      el('start-over').addEventListener('click', () => {
+        if (!confirm(el('start-over').dataset.sure)) return;
+        stopDraft();
+        location.reload();
+      });
+      // Somebody else may use this browser next.
+      el('auth-out').addEventListener('click', stopDraft);
     }
     form.addEventListener('change', (event) => {
       showPrice();
@@ -493,6 +581,7 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
       completePlace(event.target);
       if (event.target === field('timezone')) ownZone = cityKey();
       if (['venueName', 'address', 'city', 'state', 'country', 'postalCode'].some((name) => event.target === field(name))) locate(false);
+      saveDraft();
     });
 
     // Kept between attempts, so that a retry does not upload the picture twice.
@@ -564,6 +653,7 @@ const countries = ACTIVE_COUNTRIES.map((code) => ({ code, name: countryName(code
         if (editing) await updateEvent(editing.id, input, place, image);
         else id = await createEvent(user.uid, input, place, image);
         if (!editing) count('published');
+        if (!editing) stopDraft();
         try {
           localStorage.setItem(LAST_COUNTRY, input.country);
         } catch {

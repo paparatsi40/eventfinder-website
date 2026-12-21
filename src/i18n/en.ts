@@ -98,6 +98,8 @@ export const en = {
   },
   /** The form to post an event, and its errors. */
   form: {
+    draftKept: 'We put back what you had written here. "Start over", at the end of the form, erases it.',
+    draftWithFlyer: 'This is what you had written here, with your flyer as it is now. If you changed the name, the date or the place in the flyer, change them here too.',
     fromFlyer: 'This is what your flyer says. Complete what is missing and publish. Until then, your flyer stays in this browser.',
     flyerLost: 'We could not find your flyer in this browser. Fill in the form, or go back to the flyer maker.',
     flyerNoImage: 'We filled in what your flyer says, but could not bring its image. Download the flyer and choose it under “Image”.',
@@ -262,6 +264,7 @@ export const en = {
   offer: { text: 'EventFinder also speaks English.', link: 'See this page in English', close: 'Close' },
   /** Only for the build: they are in the HTML. */
   page: {
+    draftKept: 'We put back what you had written here.', sureStartOver: 'Erase everything you wrote in this form?',
     inAppSafari: 'Open it in Safari to install it and use it better.', inAppChrome: 'Open it in Chrome to install it and use it better.',
     inAppMenuApple: 'Tap ⋯ at the top right and choose "Open in external browser" or "Open in Safari".',
     inAppMenuAndroid: 'Tap ⋮ at the top right and choose "Open in Chrome" or "Open in external browser".',
