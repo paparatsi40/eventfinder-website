@@ -4,6 +4,7 @@ import Featured from '../components/Featured.astro';
 import Report from '../components/Report.astro';
 import Share from '../components/Share.astro';
 import Base from '../layouts/Base.astro';
+import { hasCalendar, icsName } from '../lib/calendar.ts';
 import { upcomingCities } from '../lib/cities.ts';
 import {
   eventJsonLd, eventPath, formatDate, formatPlace, formatPrice, formatTime,
@@ -74,6 +75,7 @@ const description = text ? `${summary}. ${text}`.slice(0, 160) : summary;
     <div class="actions">
       <a class="btn" href={PLAY_URL} {...EXTERNAL} data-app>{tr('page.app')}</a>
       <Share lang={lang} title={e.title} url={SITE_URL + to(path)} />
+      {hasCalendar(e, BUILD_TIME) && <a class="btn outline" id="calendar" data-count="calendar" href={to(`${path}calendar.ics`)} download={icsName(e)}>{tr('site.addCalendar')}</a>}
       {target && (
         <a
           class="btn outline"
@@ -113,6 +115,7 @@ const description = text ? `${summary}. ${text}`.slice(0, 160) : summary;
 
 <script>
   import { count } from '../lib/count.ts';
+  import { deviceOf } from '../lib/devices.ts';
   import { watchFeatured } from '../lib/featured.ts';
   import { directionsUrl, showMapWhenSeen } from '../lib/place-view.ts';
 
@@ -121,6 +124,9 @@ const description = text ? `${summary}. ${text}`.slice(0, 160) : summary;
 
   const link = document.querySelector<HTMLAnchorElement>('#directions');
   if (link) link.href = directionsUrl(link.dataset.target!);
+
+  // An iPhone offers to add the event when it opens the file. Saved as a download, it would only be a file.
+  if (deviceOf(navigator.userAgent, navigator.maxTouchPoints) === 'apple') document.getElementById('calendar')?.removeAttribute('download');
 
   const map = document.getElementById('place-map');
   if (map) {

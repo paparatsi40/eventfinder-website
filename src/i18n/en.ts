@@ -7,6 +7,7 @@ export const en = {
   },
   /** Cards, lists, search, maps and dates. */
   site: {
+    addCalendar: 'Add to calendar',
     updateFlyer: 'Update your flyer with a QR code',
     free: 'Free',
     noDate: 'Date to be announced',
@@ -261,6 +262,14 @@ export const en = {
   offer: { text: 'EventFinder also speaks English.', link: 'See this page in English', close: 'Close' },
   /** Only for the build: they are in the HTML. */
   page: {
+    inAppSafari: 'Open it in Safari to install it and use it better.', inAppChrome: 'Open it in Chrome to install it and use it better.',
+    inAppMenuApple: 'Tap ⋯ at the top right and choose "Open in external browser" or "Open in Safari".',
+    inAppMenuAndroid: 'Tap ⋮ at the top right and choose "Open in Chrome" or "Open in external browser".',
+    inAppTiktok: 'Tap ⋯ at the top right and choose "Open in browser".',
+    inAppWhatsappApple: 'Tap the compass icon at the bottom of the screen.',
+    inAppOtherApple: 'Look for "Open in Safari" in the menu of this app, or copy the link and paste it in Safari.',
+    inAppOtherAndroid: 'Look for "Open in Chrome" in the menu of this app, or copy the link and paste it in Chrome.',
+    inAppOpen: 'Open in Chrome',
     stats: 'Stats',
     statsHint: 'How much the website is used: only totals for each day, in UTC. A visit is one browser session, and a visitor is counted once a day in each browser. No cookies, and nothing about who visits. Browsers that ask not to be tracked are not counted, nor are administrators who are signed in.',
     statsOff: "Don't count my visits", statsOffHint: 'For this browser, also when you are signed out. Check it in every browser and phone that you use.',

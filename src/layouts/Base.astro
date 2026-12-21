@@ -4,7 +4,7 @@ import Install from '../components/Install.astro';
 import { DICTIONARIES, sectionsOf } from '../i18n/all.ts';
 import { LANGS, localPath, textsOf, type Lang, type Section } from '../i18n/index.ts';
 import { BRAND_CSS, COLORS, FONTS, MARK } from '../lib/brand.ts';
-import { STARTUPS } from '../lib/devices.ts';
+import { inAppOf, STARTUPS } from '../lib/devices.ts';
 import { jsonForScript } from '../lib/events.ts';
 import { SALES_LINK } from '../lib/featured-config.ts';
 import { EXTERNAL, PLAY_URL, SITE_NAME, SITE_URL, SUPPORT_EMAIL } from '../lib/site.ts';
@@ -39,6 +39,35 @@ const pair = path ?? livePath;
 const otherHref = localPath(pair ?? '/', other);
 const notice = DICTIONARIES[other].offer;
 const isHome = path === '/';
+
+/** Before the rest is drawn, so that nothing moves. Facebook, Instagram, TikTok and others show pages inside themselves. */
+const IN_APP_SCRIPT = String((inApp: (agent: string, installed: boolean) => string | null) => {
+  const bar = document.getElementById('in-app')!;
+  const agent = navigator.userAgent;
+  const device = /Android/.test(agent) ? 'android' : /iPhone|iPad|iPod/.test(agent) ? 'apple' : '';
+  const app = inApp(agent, document.documentElement.classList.contains('standalone'));
+  try {
+    if (!app || !device || sessionStorage.getItem('in-app-closed')) return;
+  } catch {
+    return; // It could not be closed.
+  }
+  for (const part of bar.querySelectorAll<HTMLElement>('[data-on]')) part.hidden = part.dataset.on !== device;
+  for (const part of bar.querySelectorAll<HTMLElement>('[data-in]')) part.hidden = !part.dataset.in!.split(' ').includes(app + '-' + device);
+  // Android opens this address in Chrome, when the app lets it.
+  const open = document.getElementById('in-app-open') as HTMLAnchorElement;
+  open.href = 'intent://' + location.host + location.pathname + location.search + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(location.href) + ';end';
+  const copy = document.getElementById('in-app-copy')!;
+  copy.addEventListener('click', () => {
+    const done = () => (copy.textContent = copy.dataset.done!);
+    if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(done, () => (copy.textContent = location.href));
+    else copy.textContent = location.href;
+  });
+  document.getElementById('in-app-close')!.addEventListener('click', () => {
+    bar.hidden = true;
+    sessionStorage.setItem('in-app-closed', '1');
+  });
+  bar.hidden = false;
+});
 ---
 
 <!doctype html>
@@ -119,6 +148,26 @@ const isHome = path === '/';
       </script>
       </>
     )}
+    <aside class="in-app" id="in-app" hidden>
+      <div class="wrap">
+        <p>
+          <strong data-on="apple">{tr('page.inAppSafari')}</strong>
+          <strong data-on="android">{tr('page.inAppChrome')}</strong>{' '}
+          <span data-in="facebook-apple instagram-apple">{tr('page.inAppMenuApple')}</span>
+          <span data-in="facebook-android instagram-android whatsapp-android">{tr('page.inAppMenuAndroid')}</span>
+          <span data-in="tiktok-apple tiktok-android">{tr('page.inAppTiktok')}</span>
+          <span data-in="whatsapp-apple">{tr('page.inAppWhatsappApple')}</span>
+          <span data-in="other-apple">{tr('page.inAppOtherApple')}</span>
+          <span data-in="other-android">{tr('page.inAppOtherAndroid')}</span>
+        </p>
+        <div class="choices">
+          <a class="link" id="in-app-open" data-on="android">{tr('page.inAppOpen')}</a>
+          <button class="link" type="button" id="in-app-copy" data-done={tr('page.linkCopied')}>{tr('page.copyLink')}</button>
+          <button class="link" type="button" id="in-app-close">{tr('page.close')}</button>
+        </div>
+      </div>
+    </aside>
+    <script is:inline set:html={`(${IN_APP_SCRIPT})(${inAppOf.toString()})`} />
     {!isHome && (
       <nav class="app-bar" aria-label={tr('page.appBar')}>
         <button type="button" id="go-back"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.500 7.500 12l7.500 7.500" /></svg>{tr('page.back')}</button>

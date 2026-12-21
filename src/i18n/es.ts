@@ -7,6 +7,7 @@ export const es: Texts = {
     music: 'Música', food: 'Comida y bebida', sports: 'Deportes', arts: 'Arte', business: 'Negocios', festival: 'Festival', other: 'Otro',
   },
   site: {
+    addCalendar: 'Agregar a mi calendario',
     updateFlyer: 'Actualiza tu flyer con un código QR',
     free: 'Gratis',
     noDate: 'Fecha por confirmar',
@@ -255,6 +256,14 @@ export const es: Texts = {
   },
   offer: { text: 'EventFinder también está en español.', link: 'Ver esta página en español', close: 'Cerrar' },
   page: {
+    inAppSafari: 'Ábrelo en Safari para instalarlo y usarlo mejor.', inAppChrome: 'Ábrelo en Chrome para instalarlo y usarlo mejor.',
+    inAppMenuApple: 'Toca ⋯ arriba a la derecha y elige «Abrir en navegador externo» o «Abrir en Safari».',
+    inAppMenuAndroid: 'Toca ⋮ arriba a la derecha y elige «Abrir en Chrome» o «Abrir en navegador externo».',
+    inAppTiktok: 'Toca ⋯ arriba a la derecha y elige «Abrir en el navegador».',
+    inAppWhatsappApple: 'Toca el icono de la brújula, abajo en la pantalla.',
+    inAppOtherApple: 'Busca «Abrir en Safari» en el menú de esta app, o copia el enlace y pégalo en Safari.',
+    inAppOtherAndroid: 'Busca «Abrir en Chrome» en el menú de esta app, o copia el enlace y pégalo en Chrome.',
+    inAppOpen: 'Abrir en Chrome',
     stats: 'Estadísticas',
     statsHint: 'Cuánto se usa el sitio: solo totales de cada día, en UTC. Una visita es una sesión de navegador, y un visitante se cuenta una vez al día en cada navegador. Sin cookies y sin nada sobre quién visita. No se cuentan los navegadores que piden no ser rastreados ni los administradores con la sesión iniciada.',
     statsOff: 'No contar mis visitas', statsOffHint: 'Vale para este navegador, también sin la sesión iniciada. Márcalo en cada navegador y teléfono que uses.',

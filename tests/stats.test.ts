@@ -44,6 +44,9 @@ test('which app a page is inside, and never a browser', () => {
   assert.equal(inAppOf(AGENTS.installedIphone), 'other');
   assert.equal(inAppOf(AGENTS.installedIphone, true), null);
   assert.equal(inAppOf(AGENTS.facebookIphone, true), null);
+  // Every page carries it alone, without the rest of the file.
+  const alone = new Function(`return ${inAppOf.toString()}`)() as typeof inAppOf;
+  for (const agent of Object.values(AGENTS)) assert.equal(alone(agent), inAppOf(agent), agent);
 });
 
 test('what a visit adds, and who is not counted', () => {

@@ -76,6 +76,18 @@ draft goes to the new event (`giveDraft`), so that the maker opens with the same
 share: no copy of the events from before that mark is used, the lists that are open ask again (`onChange`), and for two hours the
 lists show what changed without waiting for a button.
 
+## Adding an event to a calendar
+
+`src/lib/calendar.ts` writes an event as a calendar file (.ics), with its time zone explained in the file and, for an event of
+several days that opens every day, a rule that repeats it. The events of the build have a real file, `/event/<slug>/calendar.ics`
+(`src/lib/calendar-files.ts`); an event that is not in the build yet gets it from the browser. `tests/calendar.test.ts` reads
+the files with ical.js, the calendar code of Thunderbird.
+
+## Inside another app
+
+When Facebook, Instagram, TikTok or another app shows the website inside itself, a bar at the top says how to open it in Safari or
+Chrome: `inAppOf` in `src/lib/devices.ts`, which `src/layouts/Base.astro` writes into every page.
+
 ## Counting how the website is used
 
 `src/lib/count.ts` adds one to counters of the day (`stats/2026-12-17` in Firestore, the day of UTC) and of each city seen that

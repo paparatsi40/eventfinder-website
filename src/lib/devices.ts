@@ -11,22 +11,22 @@ const NOT_SAFARI =
 
 export type InApp = 'facebook' | 'instagram' | 'tiktok' | 'whatsapp' | 'other';
 
-/** Apps that say their name. */
-const APPS: [InApp, RegExp][] = [
-  ['instagram', /Instagram/i],
-  ['facebook', /FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger/],
-  ['tiktok', /TikTok|musical_ly|Bytedance|trill_/i],
-  ['whatsapp', /WhatsApp/i],
-  ['other', /Threads|Barcelona|Line\/|Twitter|LinkedInApp|Snapchat|Pinterest|MicroMessenger|KAKAOTALK|GSA\//i],
-];
-
 /**
  * The app that shows the page inside itself, or null in a browser. The installed website is not inside
  * another app, although on iPhone it has the same name as one. Chrome, Firefox and Edge are browsers.
+ * It uses nothing from outside: src/layouts/Base.astro writes it in every page, to run before the page is drawn.
  */
 export function inAppOf(agent: string, installed = false): InApp | null {
   if (installed) return null;
-  const named = APPS.find(([, sign]) => sign.test(agent))?.[0];
+  // Apps that say their name.
+  const apps: [InApp, RegExp][] = [
+    ['instagram', /Instagram/i],
+    ['facebook', /FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger/],
+    ['tiktok', /TikTok|musical_ly|Bytedance|trill_/i],
+    ['whatsapp', /WhatsApp/i],
+    ['other', /Threads|Barcelona|Line\/|Twitter|LinkedInApp|Snapchat|Pinterest|MicroMessenger|KAKAOTALK|GSA\//i],
+  ];
+  const named = apps.find(([, sign]) => sign.test(agent))?.[0];
   if (named) return named;
   // Android says "wv" for a page inside an app. On iPhone, only browsers say "Safari".
   if (/Android/.test(agent)) return /; wv\)/.test(agent) ? 'other' : null;
